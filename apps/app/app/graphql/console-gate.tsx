@@ -22,16 +22,16 @@ export function ConsoleGate({ userId }: { userId: string }) {
     return (
       <div className="grid flex-1 place-items-center px-6 py-10">
         <div className="flex max-w-[440px] flex-col items-center gap-3 text-center">
-          <div className="grid size-12 place-items-center rounded-[12px] border border-border bg-sunken text-muted-foreground">
+          <div className="border-border bg-sunken text-muted-foreground grid size-12 place-items-center rounded-[12px] border">
             <Lock className="size-[21px]" />
           </div>
-          <h1 className="font-semibold text-xl leading-[1.25] tracking-[-0.01em]">
+          <h1 className="text-xl leading-[1.25] font-semibold tracking-[-0.01em]">
             The GraphQL console isn't available to{" "}
             {organization.role ? `${organization.role}s` : "your role"}
           </h1>
-          <p className="text-pretty text-muted-foreground text-sm leading-[1.55]">
+          <p className="text-muted-foreground text-sm leading-[1.55] text-pretty">
             Running queries needs the{" "}
-            <span className="rounded bg-sunken px-[5px] py-0.5 font-medium text-foreground-2 text-sm tabular-nums">
+            <span className="bg-sunken text-foreground-2 rounded px-[5px] py-0.5 text-sm font-medium tabular-nums">
               graphql:query
             </span>{" "}
             permission. Ask an Owner or Admin in {organization.name} to change

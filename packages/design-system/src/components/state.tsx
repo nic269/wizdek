@@ -12,7 +12,7 @@ import { Button } from "./ui/button";
 
 export const LoadingState = ({ label = "Loading" }: { label?: string }) => (
   <div
-    className="flex items-center gap-2 text-muted-foreground text-sm"
+    className="text-muted-foreground flex items-center gap-2 text-sm"
     role="status"
   >
     <Loader2 className="size-4 animate-spin" />
@@ -59,7 +59,7 @@ export const InlineAlert = ({
 }) => (
   <div
     className={cn(
-      "flex items-start gap-3 rounded-menu border px-3.5 py-3",
+      "rounded-menu flex items-start gap-3 border px-3.5 py-3",
       ALERT_CLASSES[tone],
       className
     )}
@@ -93,7 +93,7 @@ export const ErrorAlert = ({
     action={
       onRetry ? (
         <Button
-          className="text-(--alert-danger-fg) text-sm"
+          className="text-sm text-(--alert-danger-fg)"
           onClick={onRetry}
           size="xs"
           type="button"
@@ -133,12 +133,12 @@ export const ReadOnlyBanner = ({
 }) => (
   <div
     className={cn(
-      "flex items-center gap-2.5 rounded-menu border border-border bg-sunken px-3.5 py-2.5 text-foreground-2 text-sm leading-[1.45] [&_strong]:font-semibold",
+      "rounded-menu border-border bg-sunken text-foreground-2 flex items-center gap-2.5 border px-3.5 py-2.5 text-sm leading-[1.45] [&_strong]:font-semibold",
       className
     )}
     role="note"
   >
-    <Eye aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    <Eye aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
     <span className="flex-1">{children}</span>
   </div>
 );
@@ -185,7 +185,7 @@ export const SkeletonRows = ({
     <div aria-busy="true" aria-label={label} role="status">
       {Array.from({ length: count }, (_, row) => `row-${row}`).map((rowKey) => (
         <div
-          className="grid items-center gap-4 border-border border-b px-4 last:border-b-0"
+          className="border-border grid items-center gap-4 border-b px-4 last:border-b-0"
           key={rowKey}
           style={{ gridTemplateColumns: columns, height: rowHeight }}
         >

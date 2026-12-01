@@ -35,7 +35,7 @@ export function StorePicker({
         return (
           <label
             className={cn(
-              "flex cursor-pointer items-center gap-2.5 rounded-menu border bg-card px-3 py-2.5 text-left transition-shadow",
+              "rounded-menu bg-card flex cursor-pointer items-center gap-2.5 border px-3 py-2.5 text-left transition-shadow",
               selected && prod && "border-[#d98f87] shadow-[0_0_0_3px_#fbeceb]",
               selected &&
                 !prod &&
@@ -55,10 +55,10 @@ export function StorePicker({
               value={store.id}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-sm leading-[1.3]">
+              <span className="block truncate text-sm leading-[1.3] font-semibold">
                 {store.name}
               </span>
-              <span className="block truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">
+              <span className="text-muted-foreground block truncate text-xs leading-[1.3] tabular-nums">
                 {store.shopDomain}
               </span>
             </span>

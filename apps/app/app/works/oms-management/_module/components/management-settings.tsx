@@ -211,7 +211,7 @@ export function ConnectionSettings({
         </div>
         <div>
           <dt className="font-medium">Control database</dt>
-          <dd className="break-all font-mono text-xs">
+          <dd className="font-mono text-xs break-all">
             {settings.controlPath}
           </dd>
         </div>

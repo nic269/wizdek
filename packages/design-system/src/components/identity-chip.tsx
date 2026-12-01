@@ -43,7 +43,7 @@ export const IdentityChip = ({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-grid shrink-0 place-items-center font-semibold leading-none",
+        "inline-grid shrink-0 place-items-center leading-none font-semibold",
         className
       )}
       style={{

@@ -96,7 +96,7 @@ export const listAllPendingItems = async (
   nodeId: string
 ): Promise<FlowRunItemRecord[]> => {
   const items: FlowRunItemRecord[] = [];
-  for (;;) {
+  while (true) {
     const page = await listPendingItems(
       runId,
       nodeId,

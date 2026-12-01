@@ -24,6 +24,9 @@
       },
       "style": {
         "useConsistentMethodSignatures": "off",
+        "useImportType": { "level": "error", "options": { "style": "auto" } },
+        "useUnicodeRegex": "off",
+        "useNamedCaptureGroup": "off",
         "useErrorCause": "off"
       },
       "suspicious": {
@@ -32,6 +35,50 @@
     }
   },
   "overrides": [
+    // Preserve existing module boundaries, grouped errors and design asset fallbacks.
+    {
+      "includes": [
+        "apps/app/app/works/oms-management/_module/components/**",
+        "packages/functions/src/services/{deps,functions}.ts"
+      ],
+      "linter": { "rules": { "suspicious": { "noImportCycles": "off" } } }
+    },
+    {
+      "includes": [
+        "apps/app/public/dashboard-welcome.svg",
+        "packages/design-system/src/styles/wizdek-tokens.css"
+      ],
+      "linter": { "rules": { "suspicious": { "useBaseline": "off" } } }
+    },
+    {
+      "includes": [
+        "packages/flows/src/engine/executor.ts",
+        "packages/flows/src/registry/define-node.ts",
+        "packages/shopify/src/{admin,stores}/errors.ts"
+      ],
+      "linter": { "rules": { "style": { "noExcessiveClassesPerFile": "off" } } }
+    },
+    {
+      // Markdown is prose and records; pnpm owns YAML layout for the workspace
+      // file and lockfile, so neither belongs to the code formatter.
+      "includes": ["**/*.md", "**/*.yaml", "**/*.yml"],
+      "formatter": {
+        "enabled": false
+      },
+      "linter": {
+        "enabled": false
+      }
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveClassesPerFile": "off"
+          }
+        }
+      }
+    },
     {
       "includes": ["**/*.tweakcn.css"],
       "formatter": {
@@ -61,6 +108,7 @@
             "noExcessiveCognitiveComplexity": "off"
           },
           "correctness": {
+            "noComponentHookFactories": "off",
             "noNestedComponentDefinitions": "off",
             "useExhaustiveDependencies": "off"
           },

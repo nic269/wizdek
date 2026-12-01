@@ -39,7 +39,7 @@ export function VersionHistory({
         render={
           <Button
             aria-label={`${label}. Show version history`}
-            className="h-[26px] gap-1.5 px-2 font-normal text-muted-foreground text-sm hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground h-[26px] gap-1.5 px-2 text-sm font-normal"
             size="xs"
             variant="ghost"
           />
@@ -56,7 +56,7 @@ export function VersionHistory({
         <ChevronDown className="size-3" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[300px] gap-0 p-1.5">
-        <div className="px-2 pt-2 pb-1.5 font-medium text-muted-foreground text-xs">
+        <div className="text-muted-foreground px-2 pt-2 pb-1.5 text-xs font-medium">
           Version history · each save is a version
         </div>
         {isDirty ? (
@@ -68,12 +68,12 @@ export function VersionHistory({
           />
         ) : null}
         {versions.isPending ? (
-          <p className="px-2 py-2 text-muted-foreground text-xs">
+          <p className="text-muted-foreground px-2 py-2 text-xs">
             Loading versions…
           </p>
         ) : null}
         {versions.isError ? (
-          <p className="px-2 py-2 text-(--status-danger-fg) text-xs">
+          <p className="px-2 py-2 text-xs text-(--status-danger-fg)">
             Could not load the version history.
           </p>
         ) : null}
@@ -111,17 +111,17 @@ const VersionRow = ({
       current && "bg-hover"
     )}
   >
-    <span className="w-[26px] font-semibold text-foreground-2 text-xs tabular-nums">
+    <span className="text-foreground-2 w-[26px] text-xs font-semibold tabular-nums">
       v{version}
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-medium text-sm leading-[1.3]">
+      <span className="block truncate text-sm leading-[1.3] font-medium">
         {title}
       </span>
-      <span className="block text-muted-foreground text-xs leading-[1.3]">
+      <span className="text-muted-foreground block text-xs leading-[1.3]">
         {when}
       </span>
     </span>
-    <span className="font-medium text-muted-foreground text-xs">{tag}</span>
+    <span className="text-muted-foreground text-xs font-medium">{tag}</span>
   </div>
 );

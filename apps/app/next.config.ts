@@ -1,4 +1,5 @@
 import path from "node:path";
+import { securityHeaderRoutes } from "@repo/config/security-headers";
 import type { NextConfig } from "next";
 import { env } from "./env";
 
@@ -10,6 +11,9 @@ const nextConfig: NextConfig = {
     // trigger waits up to 90 seconds for its run, below Cloudflare's limit
     // of about 100; the console's execute route answers within 25.
     proxyTimeout: 95_000,
+  },
+  async headers() {
+    return securityHeaderRoutes();
   },
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),

@@ -76,8 +76,8 @@ export function WorkflowRunDetailPanel({
   if (!runId) {
     return (
       <div className={cn(PANE, "place-content-center p-8 text-center")}>
-        <h2 className="font-semibold text-sm">Select a workflow run</h2>
-        <p className="mt-1 text-muted-foreground text-sm">
+        <h2 className="text-sm font-semibold">Select a workflow run</h2>
+        <p className="text-muted-foreground mt-1 text-sm">
           Run timeline and error payloads will appear here.
         </p>
       </div>
@@ -124,17 +124,17 @@ export function WorkflowRunDetailPanel({
       aria-label="Workflow detail"
       className="flex min-w-0 flex-[999_1_520px] flex-col"
     >
-      <header className="flex flex-wrap items-start gap-3 border-border border-b px-6 pt-4 pb-3.5">
+      <header className="border-border flex flex-wrap items-start gap-3 border-b px-6 pt-4 pb-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="break-words font-semibold text-sm leading-[22px] tracking-[-0.01em]">
+            <h2 className="text-sm leading-[22px] font-semibold tracking-[-0.01em] break-words">
               {run.title || run.id}
             </h2>
             <StatusBadge status={run.status.toUpperCase()}>
               {formatLogLabel(run.status)}
             </StatusBadge>
           </div>
-          <p className="break-all text-muted-foreground text-xs tabular-nums">
+          <p className="text-muted-foreground text-xs break-all tabular-nums">
             run {run.id}
           </p>
         </div>
@@ -181,7 +181,7 @@ export function WorkflowRunDetailPanel({
         <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <div className="flex min-w-0 flex-col gap-2">
             <h3 className={LABEL}>Run context</h3>
-            <pre className="max-h-[560px] overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <pre className="bg-sunken text-foreground-2 max-h-[560px] overflow-auto rounded-[10px] px-3.5 py-3 font-mono text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
               {json(run.summary)}
             </pre>
           </div>
@@ -189,7 +189,7 @@ export function WorkflowRunDetailPanel({
             <div className="flex min-h-[30px] flex-wrap items-center gap-2">
               <h3 className={cn(LABEL, "flex-1")}>
                 Logs{" "}
-                <span className="normal-case tracking-normal">
+                <span className="tracking-normal normal-case">
                   · {logs.length} loaded
                 </span>
               </h3>
@@ -204,12 +204,12 @@ export function WorkflowRunDetailPanel({
                 value={level}
               />
             </div>
-            <div className="max-h-[760px] overflow-y-auto rounded-card bg-sunken py-1.5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="rounded-card bg-sunken max-h-[760px] overflow-y-auto py-1.5 shadow-[inset_0_0_0_1px_var(--border)]">
               {visibleLogs.map((log) => (
                 <TimelineLog key={log.id} log={log} timeZone={timeZone} />
               ))}
               {visibleLogs.length ? null : (
-                <p className="py-8 text-center text-muted-foreground text-sm">
+                <p className="text-muted-foreground py-8 text-center text-sm">
                   No log entries recorded.
                 </p>
               )}
@@ -268,11 +268,11 @@ function Metric({
   tone?: keyof typeof METRIC_TONES | undefined;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 bg-card px-3.5 py-2.5">
+    <div className="bg-card flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5">
       <dt className={LABEL}>{label}</dt>
       <dd
         className={cn(
-          "break-words text-sm tabular-nums",
+          "text-sm break-words tabular-nums",
           tone && METRIC_TONES[tone]
         )}
       >
@@ -308,12 +308,12 @@ function TimelineLog({
         >
           {log.level}
         </span>
-        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+        <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">
           {log.message}
         </span>
       </div>
-      <div className="flex flex-wrap gap-x-2.5 text-muted-foreground text-xs">
-        <span className="font-medium text-foreground-2">{log.stage}</span>
+      <div className="text-muted-foreground flex flex-wrap gap-x-2.5 text-xs">
+        <span className="text-foreground-2 font-medium">{log.stage}</span>
         <span>#{log.sequence}</span>
         {log.event ? <span>{log.event}</span> : null}
         {log.status ? <span>{log.status}</span> : null}
@@ -329,21 +329,21 @@ function TimelineLog({
         {log.errorCode ? <span>{log.errorCode}</span> : null}
       </div>
       {log.targetId ? (
-        <p className="break-all text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-xs break-all">
           {[log.targetType, log.targetId].filter(Boolean).join(" · ")}
         </p>
       ) : null}
       {log.errorMessage ? (
-        <p className="whitespace-pre-wrap break-words text-prod-ink text-xs">
+        <p className="text-prod-ink text-xs break-words whitespace-pre-wrap">
           {log.errorMessage}
         </p>
       ) : null}
       {hasDetails ? (
         <details className="py-1">
-          <summary className="cursor-pointer font-medium text-xs">
+          <summary className="cursor-pointer text-xs font-medium">
             Payload
           </summary>
-          <pre className="mt-1.5 max-h-72 overflow-auto rounded-[10px] bg-card p-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+          <pre className="bg-card text-foreground-2 mt-1.5 max-h-72 overflow-auto rounded-[10px] p-3 font-mono text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
             {json({ errorDetails: log.errorDetails, metadata: log.metadata })}
           </pre>
         </details>
@@ -362,7 +362,7 @@ function RunMetrics({
   timeZone?: string | undefined;
 }) {
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card bg-border shadow-[0_0_0_1px_var(--border)] md:grid-cols-3 xl:grid-cols-5">
+    <dl className="rounded-card bg-border grid grid-cols-2 gap-px overflow-hidden shadow-[0_0_0_1px_var(--border)] md:grid-cols-3 xl:grid-cols-5">
       <Metric label="Feature" value={run.featureKey} />
       <Metric label="Workflow" value={run.workflowKey} />
       <Metric

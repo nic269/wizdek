@@ -116,7 +116,7 @@ const TokenVerificationPanel = ({
   if (outcome === "verifying") {
     return (
       <div
-        className="flex items-center gap-2.5 text-muted-foreground text-sm"
+        className="text-muted-foreground flex items-center gap-2.5 text-sm"
         role="status"
       >
         <LoaderCircle className="size-4 animate-spin" />

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@repo/api/client", () => ({ apiClient: {} }));
-
 import {
   checkMutation,
   type Draft,
   readResponse,
   validateDrafts,
 } from "./metafields-api";
+
+vi.mock("@repo/api/client", () => ({ apiClient: {} }));
 
 const draft: Draft = {
   description: "",

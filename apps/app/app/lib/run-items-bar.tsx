@@ -35,7 +35,7 @@ export const RunItemsBar = ({
     <div
       aria-hidden="true"
       className={cn(
-        "flex h-1.5 overflow-hidden rounded-full bg-border",
+        "bg-border flex h-1.5 overflow-hidden rounded-full",
         className
       )}
     >

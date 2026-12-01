@@ -8,8 +8,10 @@ import {
   getJobProvider,
   registerJobs,
 } from "@repo/api/jobs";
+import { assertProductionAuthSecret } from "@repo/auth/keys";
 import { env } from "../env";
 
+assertProductionAuthSecret();
 assertApiProviderConfiguration();
 const app = createApiApp();
 const configuredPort =

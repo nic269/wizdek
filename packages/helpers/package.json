@@ -17,13 +17,13 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:unit": "vitest run --passWithNoTests",
-    "test:integration": "echo 'no integration tests for @repo/helpers'"
+    "test:integration": "echo 'no integration tests for @repo/helpers'",
+    "test:unit": "vitest run --passWithNoTests"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9",
-    "zod": "^4.4.3"
+    "vitest": "^4.1.12",
+    "zod": "^4.6.7"
   }
 }

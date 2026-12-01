@@ -123,13 +123,13 @@ const SignedInAs = ({
     }
   };
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-sunken px-3 py-2.5 text-sm leading-[1.4]">
-      <Mail className="size-[15px] shrink-0 text-muted-foreground" />
+    <div className="border-border bg-sunken flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm leading-[1.4]">
+      <Mail className="text-muted-foreground size-[15px] shrink-0" />
       <span className="min-w-0 flex-1 truncate">
         Signed in as <strong className="font-semibold">{email}</strong>
       </span>
       <Button
-        className="h-auto p-0 font-medium text-accent-ink"
+        className="text-accent-ink h-auto p-0 font-medium"
         disabled={isPending}
         onClick={switchAccount}
         variant="link"
@@ -150,8 +150,8 @@ const SignedOut = ({
   const query = `?callbackUrl=${encodeURIComponent(callbackUrl)}`;
   return (
     <>
-      <div className="flex items-center gap-2.5 rounded-lg border border-border bg-sunken px-3 py-2.5 text-sm leading-[1.4]">
-        <Mail className="size-[15px] shrink-0 text-muted-foreground" />
+      <div className="border-border bg-sunken flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm leading-[1.4]">
+        <Mail className="text-muted-foreground size-[15px] shrink-0" />
         <span className="min-w-0 flex-1">
           Sign in or create an account with{" "}
           <strong className="font-semibold">{email}</strong> to accept.
@@ -240,7 +240,7 @@ const PendingInvitation = ({
         <div className="text-muted-foreground text-sm leading-[1.4]">
           Invitation from
           <br />
-          <strong className="font-semibold text-foreground">
+          <strong className="text-foreground font-semibold">
             {preview.invitedBy?.name ?? preview.organization.name}
           </strong>
         </div>
@@ -297,7 +297,7 @@ export function InviteAcceptance({
   if (preview.isPending) {
     return (
       <div
-        className="flex items-center gap-2.5 text-muted-foreground text-sm"
+        className="text-muted-foreground flex items-center gap-2.5 text-sm"
         role="status"
       >
         <LoaderCircle className="size-4 animate-spin" />

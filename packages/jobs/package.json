@@ -11,8 +11,13 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:integration": "vitest run integration/pg-boss.integration.test.ts"
+    "test:integration": "vitest run integration/pg-boss.integration.test.ts",
+    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests"
+  },
+  "dependencies": {
+    "@t3-oss/env-core": "^0.13.11",
+    "pg-boss": "^12.37.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
@@ -21,11 +26,6 @@
     "pg": "^8.22.0",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
-  },
-  "dependencies": {
-    "@t3-oss/env-core": "^0.13.11",
-    "pg-boss": "^12.37.1",
-    "zod": "^4.4.3"
+    "vitest": "^4.1.12"
   }
 }

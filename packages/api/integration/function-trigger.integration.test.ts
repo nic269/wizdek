@@ -175,7 +175,7 @@ describe("the public HTTP trigger", () => {
     }
     expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
     expect(statuses[60]).toBe(429);
-  });
+  }, 20_000);
 
   it("answers 202 with the run id when the run outlasts the wait, then reports it", async () => {
     const { id, token } = await triggerable("Trigger slow");

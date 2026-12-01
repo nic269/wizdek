@@ -72,7 +72,7 @@ const ItemDetail = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
       <div className="flex items-center gap-2">
-        <span className="truncate font-semibold text-sm tabular-nums leading-none">
+        <span className="truncate text-sm leading-none font-semibold tabular-nums">
           {itemTitle(item)}
         </span>
         <span className="text-muted-foreground text-xs">
@@ -81,7 +81,7 @@ const ItemDetail = ({
         <span className="flex-1" />
         {link ? (
           <a
-            className="inline-flex items-center gap-1.5 font-medium text-accent-ink text-sm hover:underline"
+            className="text-accent-ink inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
             href={link}
             rel="noreferrer"
             target="_blank"
@@ -105,7 +105,7 @@ const ItemDetail = ({
       ) : null}
       <Tabs onValueChange={(value) => setTab(String(value))} value={tab}>
         <TabsList
-          className="w-full justify-start gap-0.5 border-border border-b"
+          className="border-border w-full justify-start gap-0.5 border-b"
           variant="line"
         >
           <TabsTrigger className="flex-none px-2.5 text-sm" value="input">
@@ -132,7 +132,7 @@ const ItemDetail = ({
           ] as const
         ).map(([value, text]) => (
           <TabsContent key={value} value={value}>
-            <pre className="m-0 mt-3 overflow-auto whitespace-pre-wrap rounded-menu border border-border bg-sunken p-3 font-mono text-foreground-2 text-xs leading-[1.6]">
+            <pre className="rounded-menu border-border bg-sunken text-foreground-2 m-0 mt-3 overflow-auto border p-3 font-mono text-xs leading-[1.6] whitespace-pre-wrap">
               {text}
             </pre>
           </TabsContent>
@@ -194,9 +194,9 @@ export function RunItemsPanel({
       className="flex min-h-0 flex-col"
       data-testid="run-items-panel"
     >
-      <div className="flex flex-col gap-2.5 border-border border-b px-3.5 pt-3 pb-2.5">
+      <div className="border-border flex flex-col gap-2.5 border-b px-3.5 pt-3 pb-2.5">
         <div className="flex items-center gap-2">
-          <h2 className="flex-1 font-semibold text-sm leading-none">Items</h2>
+          <h2 className="flex-1 text-sm leading-none font-semibold">Items</h2>
           <span className="text-muted-foreground text-xs">
             {selectedStep
               ? `in ${stepNames.get(selectedStep) ?? selectedStep} · click the step again to clear`
@@ -217,7 +217,7 @@ export function RunItemsPanel({
               <Button
                 aria-pressed={active}
                 className={cn(
-                  "h-[26px] gap-1.5 rounded-full px-[9px] font-medium text-xs",
+                  "h-[26px] gap-1.5 rounded-full px-[9px] text-xs font-medium",
                   active
                     ? option.tone
                     : "border-input bg-card text-foreground-2"
@@ -227,7 +227,7 @@ export function RunItemsPanel({
                 variant="outline"
               >
                 {option.label}
-                <span className="font-medium text-xs tabular-nums opacity-75">
+                <span className="text-xs font-medium tabular-nums opacity-75">
                   {count.toLocaleString()}
                 </span>
               </Button>
@@ -235,10 +235,10 @@ export function RunItemsPanel({
           })}
         </fieldset>
       </div>
-      <div className="max-h-[40%] flex-[0_1_auto] overflow-y-auto border-border border-b">
+      <div className="border-border max-h-[40%] flex-[0_1_auto] overflow-y-auto border-b">
         {items.isPending ? (
           <p
-            className="px-3.5 py-3 text-muted-foreground text-xs"
+            className="text-muted-foreground px-3.5 py-3 text-xs"
             role="status"
           >
             Loading items…
@@ -258,7 +258,7 @@ export function RunItemsPanel({
           />
         ) : null}
         {items.isSuccess && rows.length === 0 ? (
-          <p className="px-3.5 py-3 text-muted-foreground text-xs">
+          <p className="text-muted-foreground px-3.5 py-3 text-xs">
             No items to show.
           </p>
         ) : null}
@@ -270,7 +270,7 @@ export function RunItemsPanel({
                 <Button
                   aria-pressed={selected?.id === item.id}
                   className={cn(
-                    "h-auto w-full justify-start gap-2.5 rounded-none border-0 border-border border-b px-3.5 py-2 text-left font-normal",
+                    "border-border h-auto w-full justify-start gap-2.5 rounded-none border-0 border-b px-3.5 py-2 text-left font-normal",
                     selected?.id === item.id
                       ? "bg-accent-soft hover:bg-accent-soft"
                       : ""
@@ -278,13 +278,13 @@ export function RunItemsPanel({
                   onClick={() => setSelectedId(item.id)}
                   variant="ghost"
                 >
-                  <span className="w-[34px] font-medium text-faint text-xs tabular-nums">
+                  <span className="text-faint w-[34px] text-xs font-medium tabular-nums">
                     {row ?? "—"}
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-medium text-sm tabular-nums">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums">
                     {itemTitle(item)}
                   </span>
-                  <span className="truncate text-muted-foreground text-xs">
+                  <span className="text-muted-foreground truncate text-xs">
                     {stepLabel(item)}
                   </span>
                   <StatusBadge
@@ -322,7 +322,7 @@ export function RunItemsPanel({
           stepName={stepNames.get(selected.nodeId) ?? selected.nodeId}
         />
       ) : (
-        <p className="p-3.5 text-muted-foreground text-sm">
+        <p className="text-muted-foreground p-3.5 text-sm">
           Select an item to see its input, output and error.
         </p>
       )}

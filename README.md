@@ -12,14 +12,16 @@ See [docs](./docs/README.md) for the architecture and the accepted decisions.
 
 ## Setup
 
+Use Node.js 24 or newer and pnpm 11.23.0.
+
 ```bash
-corepack pnpm install
+pnpm install
 cp .env.example .env
 docker compose up -d postgres
-corepack pnpm db:generate
-corepack pnpm db:migrate:deploy
-corepack pnpm db:seed
-corepack pnpm dev
+pnpm db:generate
+pnpm db:migrate:deploy
+pnpm db:seed
+pnpm dev
 ```
 
 Set random values of at least 32 characters for `BETTER_AUTH_SECRET` and `SHOPIFY_TOKEN_ENCRYPTION_KEY` in `.env`. If port 5432 is already in use, set `POSTGRES_PORT` and the port in `DATABASE_URL` to a free port before starting Postgres.
@@ -34,9 +36,15 @@ Functions need Docker and the runner agent. Generate one token and set it in `.e
 openssl rand -hex 32
 ```
 
-`corepack pnpm dev` then starts the agent with the other apps; it builds the runtime images on first start. Without `FUNCTIONS_RUNNER_URL` the Functions page says functions are not enabled. For the `wizdek` helpers, also set `FUNCTIONS_RUNTIME_URL=http://host.docker.internal:3004`, the address at which a run's container reaches the API on this machine. See [Functions](./docs/functions.md).
+`pnpm dev` then starts the agent with the other apps; it builds the runtime images on first start. Without `FUNCTIONS_RUNNER_URL` the Functions page says functions are not enabled. For the `wizdek` helpers, also set `FUNCTIONS_RUNTIME_URL=http://host.docker.internal:3004`, the address at which a run's container reaches the API on this machine. See [Functions](./docs/functions.md).
 
-Run `corepack pnpm release:check` before release.
+Run `pnpm release:check` before release.
+
+## Production authentication and API limits
+
+Set `BETTER_AUTH_URL` to the public app URL followed by `/api/auth`. Register the Google callback on that host when social login is enabled. Generate `BETTER_AUTH_SECRET` with `openssl rand -base64 32` and store it in the deployment environment. The API refuses the example secret in production.
+
+Run `pnpm db:migrate:deploy` before starting the updated API. Each authenticated user can create up to 10 organizations and send up to 30 invitations per hour. PostgreSQL shares the counters across API instances. On HTTP 429, use the returned `retryAfterSeconds` before retrying.
 
 ## Origin
 

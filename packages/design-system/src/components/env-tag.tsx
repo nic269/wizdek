@@ -24,7 +24,7 @@ export const EnvTag = ({
 }) => (
   <span
     className={cn(
-      "inline-flex shrink-0 items-center rounded-[5px] font-semibold text-xs uppercase tabular-nums leading-none tracking-[0.05em]",
+      "inline-flex shrink-0 items-center rounded-[5px] text-xs leading-none font-semibold tracking-[0.05em] uppercase tabular-nums",
       compact ? "h-4 px-[5px]" : "h-5 px-[7px]",
       ENV_CLASSES[environment],
       className

@@ -10,7 +10,7 @@ const FAKE_SHOPIFY_PORT = 3999;
 const DEFAULTS = {
   API_INTERNAL_URL: "http://localhost:3002",
   BETTER_AUTH_SECRET: "local-e2e-better-auth-secret-at-least-32",
-  BETTER_AUTH_URL: "http://localhost:3002/api/auth",
+  BETTER_AUTH_URL: "http://localhost:3000/api/auth",
   NEXT_PUBLIC_API_URL: "http://localhost:3002",
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
   NEXT_PUBLIC_WEB_URL: "http://localhost:3001",
@@ -216,7 +216,11 @@ try {
   );
   await run("pnpm", ["db:generate"], env);
   await run("pnpm", ["db:migrate:deploy"], env);
-  await run("pnpm", ["--filter", "@repo/auth", "test:integration"], env);
+  await run(
+    "pnpm",
+    ["--filter", "@repo/auth", "--filter", "@repo/api", "test:integration"],
+    env
+  );
   await run("pnpm", ["test:e2e"], env);
 } catch (error) {
   primaryError = error;

@@ -55,29 +55,29 @@ export function AddTagsForm({ config, disabled, onChange }: ConfigFormProps) {
         />
       </Field>
       <div className="flex flex-col gap-1.5">
-        <span className="font-medium text-sm" id="add-tags-label">
+        <span className="text-sm font-medium" id="add-tags-label">
           Tags <span className="text-(--status-danger-fg)">*</span>
         </span>
         <fieldset
           aria-labelledby="add-tags-label"
           className={cn(
-            "m-0 flex min-h-[34px] min-w-0 flex-wrap items-center gap-[5px] rounded-lg border bg-card px-2 py-1",
+            "bg-card m-0 flex min-h-[34px] min-w-0 flex-wrap items-center gap-[5px] rounded-lg border px-2 py-1",
             missing
               ? "border-[#e8c77c] shadow-[0_0_0_3px_#fdf3dc]"
-              : "border-input focus-within:border-accent focus-within:ring-3 focus-within:ring-ring/15",
+              : "border-input focus-within:border-accent focus-within:ring-ring/15 focus-within:ring-3",
             disabled && "bg-sunken"
           )}
         >
           {tags.map((tag) => (
             <span
-              className="inline-flex items-center gap-[5px] rounded border border-border bg-sunken px-1.5 py-1 font-medium text-xs leading-none"
+              className="border-border bg-sunken inline-flex items-center gap-[5px] rounded border px-1.5 py-1 text-xs leading-none font-medium"
               key={tag}
             >
               {tag}
               {disabled ? null : (
                 <Button
                   aria-label={`Remove tag ${tag}`}
-                  className="size-3.5 rounded-sm p-0 text-muted-foreground"
+                  className="text-muted-foreground size-3.5 rounded-sm p-0"
                   onClick={() =>
                     setTags(tags.filter((current) => current !== tag))
                   }
@@ -105,7 +105,7 @@ export function AddTagsForm({ config, disabled, onChange }: ConfigFormProps) {
           )}
         </fieldset>
         {missing ? (
-          <span className="text-(--status-danger-fg) text-xs leading-[1.4]">
+          <span className="text-xs leading-[1.4] text-(--status-danger-fg)">
             At least one tag is required. Press Enter to add.
           </span>
         ) : null}

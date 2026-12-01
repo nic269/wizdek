@@ -65,11 +65,9 @@
     "@repo/jobs": [],
     "@repo/logger": [],
     "@repo/mail": ["@repo/logger"],
-    "@repo/observability": [],
     "@repo/security": [],
     "@repo/shopify": ["@repo/database", "@repo/logger", "@repo/security"],
     "@repo/storage": [],
-    "@repo/test": [],
     "@repo/typescript-config": []
   }
 }

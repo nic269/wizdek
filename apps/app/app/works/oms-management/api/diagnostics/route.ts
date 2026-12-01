@@ -1,6 +1,7 @@
 import { targetSchema } from "../../_module/lib/contracts";
 import { invariant } from "../../_module/server/errors";
 import { guard } from "../../_module/server/http/guard";
+import { cronWithCatalog } from "../../_module/server/services/cron-catalog";
 import {
   accountOptions,
   maintenance,
@@ -12,8 +13,6 @@ import {
 } from "../../_module/server/services/diagnostics";
 import { readTarget } from "../../_module/server/target/context";
 export const runtime = "nodejs";
-
-import { cronWithCatalog } from "../../_module/server/services/cron-catalog";
 export const dynamic = "force-dynamic";
 export const GET = (request: Request) =>
   guard(request, async ({ actor, config }) => {

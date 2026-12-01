@@ -98,7 +98,7 @@ const Row = ({
   >
     {entry.icon}
     <span className="flex-1 truncate">{entry.label}</span>
-    <span className="font-normal text-muted-foreground text-xs">
+    <span className="text-muted-foreground text-xs font-normal">
       {entry.hint}
     </span>
   </CommandItem>
@@ -166,7 +166,7 @@ export const CommandPalette = ({
       <Command>
         <CommandInput
           endAdornment={
-            <kbd className="rounded border border-border px-[5px] py-[3px] font-medium text-muted-foreground text-xs tabular-nums leading-none">
+            <kbd className="border-border text-muted-foreground rounded border px-[5px] py-[3px] text-xs leading-none font-medium tabular-nums">
               esc
             </kbd>
           }

@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   return (
     <AppShellLayout>
       <section className="@container flex min-h-[55svh] flex-col items-center justify-center gap-8 text-center">
-        <h1 className="font-semibold text-xl">
+        <h1 className="text-xl font-semibold">
           {name ? `Hello, ${name}!` : "Hello!"}
         </h1>
         <picture className="block w-full max-w-3xl">
@@ -29,7 +29,7 @@ export default async function DashboardPage() {
           />
           <Image
             alt="Shopify stores exchange data with Wizdek for GraphQL, Flows and Functions."
-            className="@min-[490px]:aspect-[48/19] aspect-[12/13] h-auto w-full max-w-3xl"
+            className="aspect-[12/13] h-auto w-full max-w-3xl @min-[490px]:aspect-[48/19]"
             height={304}
             loading="eager"
             sizes="(max-width: 768px) 100vw, 768px"

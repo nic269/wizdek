@@ -58,7 +58,7 @@ const RunTableRow = ({ flowId, run }: { flowId: string; run: RunRow }) => {
     <TableRow className="cursor-pointer" onClick={() => router.push(href)}>
       <TableCell className="h-[54px]">
         <Link
-          className="font-medium text-foreground-2 text-sm tabular-nums hover:underline"
+          className="text-foreground-2 text-sm font-medium tabular-nums hover:underline"
           href={href}
           onClick={(event) => event.stopPropagation()}
         >
@@ -69,7 +69,7 @@ const RunTableRow = ({ flowId, run }: { flowId: string; run: RunRow }) => {
         <StatusBadge status={run.status} />
       </TableCell>
       <TableCell>
-        <span className="flex items-center gap-[7px] text-foreground text-sm">
+        <span className="text-foreground flex items-center gap-[7px] text-sm">
           <span className="truncate">{run.storeName}</span>
           <EnvTag compact environment={run.storeEnvironment} />
         </span>
@@ -86,7 +86,7 @@ const RunTableRow = ({ flowId, run }: { flowId: string; run: RunRow }) => {
       <TableCell>
         <span className="flex items-center gap-2.5">
           <RunItemsBar className="flex-1" counts={run.itemCounts} />
-          <span className="whitespace-nowrap font-medium text-muted-foreground text-xs tabular-nums">
+          <span className="text-muted-foreground text-xs font-medium whitespace-nowrap tabular-nums">
             {itemSummary(run.itemCounts)}
           </span>
         </span>
@@ -112,7 +112,7 @@ export const RunsHeader = ({
     ]}
     lead={
       <>
-        <span aria-hidden="true" className="h-5 w-px bg-border" />
+        <span aria-hidden="true" className="bg-border h-5 w-px" />
         <NavTabs
           aria-label="Flow sections"
           linkComponent={Link}
@@ -181,7 +181,7 @@ export function RunsPanel({ flowId }: { flowId: string }) {
       <EmptyState
         action={
           <Link
-            className="font-medium text-accent-ink text-sm hover:underline"
+            className="text-accent-ink text-sm font-medium hover:underline"
             href={`/flows/${flowId}`}
           >
             Open the flow

@@ -91,7 +91,7 @@ export function LogFilters({
   ].filter(Boolean).length;
   return (
     <form
-      className="flex flex-col gap-3 border-border border-b px-5 py-3"
+      className="border-border flex flex-col gap-3 border-b px-5 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(
@@ -112,7 +112,7 @@ export function LogFilters({
         <div className="relative w-full sm:w-[260px]">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint"
+            className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
           />
           <Input
             aria-label="Search runs"

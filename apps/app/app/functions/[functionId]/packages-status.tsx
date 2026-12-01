@@ -13,11 +13,11 @@ import type { CodeFunction } from "./use-function-editor";
 const InstallLog = ({ log, open }: { log: string; open?: boolean }) =>
   log ? (
     <details className="text-xs" open={open}>
-      <summary className="cursor-pointer text-muted-foreground">
+      <summary className="text-muted-foreground cursor-pointer">
         Install log
       </summary>
       <pre
-        className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-sunken p-2 font-mono text-xs leading-[1.45]"
+        className="border-border bg-sunken mt-1.5 max-h-56 overflow-auto rounded-md border p-2 font-mono text-xs leading-[1.45] whitespace-pre-wrap"
         data-testid="packages-log"
       >
         {log}

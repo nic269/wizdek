@@ -102,7 +102,7 @@ function GrantList({
     return <p className="text-muted-foreground text-sm">No connections yet.</p>;
   }
   return (
-    <ul className="divide-y divide-border rounded-md border border-border">
+    <ul className="divide-border border-border divide-y rounded-md border">
       {grants.map((grant) => (
         <li
           className="flex items-center justify-between gap-2 px-3 py-2"
@@ -111,7 +111,7 @@ function GrantList({
         >
           <div className="min-w-0">
             <p className="truncate font-mono text-sm">{grant.alias}</p>
-            <p className="truncate text-muted-foreground text-xs">
+            <p className="text-muted-foreground truncate text-xs">
               {KIND_LABELS[grant.kind]} · {grant.resourceName ?? "Deleted"}
               {grant.detail ? ` · ${grant.detail}` : ""}
             </p>
@@ -276,10 +276,10 @@ export function ConnectionsSection({
 
   return (
     <section
-      className="space-y-3 border-border border-t pt-4"
+      className="border-border space-y-3 border-t pt-4"
       data-testid="function-connections"
     >
-      <h3 className="font-semibold text-sm">Connections</h3>
+      <h3 className="text-sm font-semibold">Connections</h3>
       <p className="text-muted-foreground text-sm">
         Stores and databases this function may use, whatever starts it, e.g.{" "}
         <code className="font-mono">db("analytics")</code> or{" "}

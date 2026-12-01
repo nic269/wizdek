@@ -3,6 +3,9 @@ on:
   pull_request:
     paths: ["apps/app/app/works/**", "apps/app/app/shell/**", "apps/app/app/app-shell-layout.tsx", "apps/app/package.json", "packages/config/src/navigation*", "packages/design-system/src/components/app-shell.tsx", "packages/auth/src/session*", "pnpm-lock.yaml", ".github/workflows/oms-management.yml"]
   workflow_dispatch:
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -21,11 +24,11 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 11.23.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.13.0
           cache: pnpm
@@ -37,6 +40,7 @@ jobs:
       - run: pnpm --filter @repo/app test:oms
       - run: pnpm --filter @repo/app test:oms:integration
         env:
+          TZ: Asia/Saigon
           OMS_TEST_POSTGRES_URL: postgresql://postgres:oms_test_password@127.0.0.1:5432/postgres
       - run: pnpm --filter @repo/app build
       - run: pnpm --filter @repo/app exec playwright install --with-deps chromium

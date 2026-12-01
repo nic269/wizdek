@@ -10,10 +10,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     services:
       postgres:
@@ -36,7 +39,7 @@ jobs:
       NEXT_PUBLIC_WEB_URL: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:3002
       BETTER_AUTH_SECRET: ci-better-auth-secret-at-least-32-chars
-      BETTER_AUTH_URL: http://localhost:3002/api/auth
+      BETTER_AUTH_URL: http://localhost:3000/api/auth
       SHOPIFY_TOKEN_ENCRYPTION_KEY: ci-shopify-encryption-key-at-least-32-chars
       SKIP_ENV_VALIDATION: "false"
       MAIL_OUTBOX_DIR: apps/api/.data/mail
@@ -45,19 +48,22 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: pnpm
 
       - name: Install
         run: pnpm install --frozen-lockfile
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
 
       # Database backup tests run pg_dump against the Postgres 17 service, and
       # pg_dump refuses a server newer than itself.
@@ -96,8 +102,8 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run auth integration
-        run: pnpm --filter @repo/auth test:integration
+      - name: Run auth and API integration
+        run: pnpm --filter @repo/auth --filter @repo/api test:integration
 
       - name: Run database tools integration
         run: pnpm --filter @repo/database-tools test:integration

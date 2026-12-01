@@ -23,11 +23,11 @@ import { sortRoles } from "./access-model";
 
 const LockedRole = ({ name, title }: { name: string; title: string }) => (
   <span
-    className="flex h-8 w-[150px] items-center justify-between gap-2 rounded-md border border-input bg-sunken px-2.5 font-medium text-sm"
+    className="border-input bg-sunken flex h-8 w-[150px] items-center justify-between gap-2 rounded-md border px-2.5 text-sm font-medium"
     title={title}
   >
     <span className="truncate">{name}</span>
-    <Lock aria-hidden="true" className="size-[13px] text-muted-foreground" />
+    <Lock aria-hidden="true" className="text-muted-foreground size-[13px]" />
   </span>
 );
 
@@ -49,20 +49,20 @@ const AssignmentRow = ({
     ? "You can't change your own role."
     : "Changing roles needs members:manage.";
   return (
-    <div className="flex items-center gap-3 border-border border-b px-4 py-[11px] last:border-b-0">
+    <div className="border-border flex items-center gap-3 border-b px-4 py-[11px] last:border-b-0">
       <PersonAvatar id={member.user.id} name={member.user.name} size={30} />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold text-sm leading-[1.3]">
+        <div className="truncate text-sm leading-[1.3] font-semibold">
           {member.user.name}
         </div>
-        <div className="truncate text-muted-foreground text-xs leading-[1.3]">
+        <div className="text-muted-foreground truncate text-xs leading-[1.3]">
           {member.user.email}
         </div>
       </div>
       {canManage && !you ? (
         <OptionSelect
           aria-label={`Role for ${member.user.email}`}
-          className="h-8! w-[150px] font-medium text-sm"
+          className="h-8! w-[150px] text-sm font-medium"
           onValueChange={onChange}
           options={roles.map((role) => ({ label: role.name, value: role.id }))}
           placeholder="No role"

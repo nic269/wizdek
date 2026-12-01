@@ -142,7 +142,7 @@ function GeneralDiagnostics({
         <Panel
           action={
             <Link
-              className="text-accent-ink text-sm hover:text-accent"
+              className="text-accent-ink hover:text-accent text-sm"
               href={`${managementHref("logs", profile.id)}&status=FAILED`}
             >
               Open in Debug logs
@@ -153,7 +153,7 @@ function GeneralDiagnostics({
           title={
             <span className="flex items-center gap-2.5">
               Recent failed workflows
-              <span className="inline-flex h-5 items-center rounded-[5px] bg-hover px-1.5 font-normal text-foreground-2 text-xs tabular-nums">
+              <span className="bg-hover text-foreground-2 inline-flex h-5 items-center rounded-[5px] px-1.5 text-xs font-normal tabular-nums">
                 {failures.length}
               </span>
             </span>
@@ -200,17 +200,17 @@ function Metric({
   detail: string;
 }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-card bg-card p-4 shadow-card">
+    <div className="rounded-card bg-card shadow-card flex flex-col gap-2.5 p-4">
       <div className="flex min-h-[22px] items-center gap-2">
-        <p className="flex-1 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+        <p className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
           {label}
         </p>
         {badge}
       </div>
-      <p className="font-semibold text-foreground text-xl leading-none tracking-[-0.02em]">
+      <p className="text-foreground text-xl leading-none font-semibold tracking-[-0.02em]">
         {value}
       </p>
-      <p className="truncate text-muted-foreground text-xs tabular-nums">
+      <p className="text-muted-foreground truncate text-xs tabular-nums">
         {detail}
       </p>
     </div>
@@ -236,7 +236,7 @@ function FailedRunsTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="px-4 py-10 text-center text-muted-foreground text-sm">
+      <p className="text-muted-foreground px-4 py-10 text-center text-sm">
         No failed workflows. Recent failures will appear here.
       </p>
     );
@@ -276,7 +276,7 @@ function FailedRunsTable({
               <span className="block truncate font-[550]" title={run.title}>
                 {run.title || run.workflowKey}
               </span>
-              <span className="block truncate text-muted-foreground text-xs">
+              <span className="text-muted-foreground block truncate text-xs">
                 {run.workflowKey || run.featureKey}
               </span>
             </TableCell>
@@ -291,7 +291,7 @@ function FailedRunsTable({
                 {failureReason(run)}
               </span>
             </TableCell>
-            <TableCell className="whitespace-nowrap text-right text-muted-foreground text-xs tabular-nums">
+            <TableCell className="text-muted-foreground text-right text-xs whitespace-nowrap tabular-nums">
               {formatLogDate(run.createdAt)}
             </TableCell>
           </TableRow>

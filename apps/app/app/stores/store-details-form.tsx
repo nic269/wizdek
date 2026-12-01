@@ -121,7 +121,7 @@ export const WebhookSecretField = ({
     />
   ) : (
     <div className="flex flex-col gap-1.5">
-      <h3 className="font-semibold text-base">Webhook secret</h3>
+      <h3 className="text-base font-semibold">Webhook secret</h3>
       <span className="text-sm">
         {store.hasWebhookSecret ? "Secret set" : "Missing"}
       </span>
@@ -169,7 +169,7 @@ export const StoreDetailsForm = ({ draft, store }: EditFieldProps) => (
       />
     </Field>
     <Field className="items-start gap-1.5">
-      <span className="font-medium text-sm">Environment</span>
+      <span className="text-sm font-medium">Environment</span>
       <SegmentedControl
         aria-label="Environment"
         className="w-fit max-w-full flex-wrap"

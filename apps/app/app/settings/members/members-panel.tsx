@@ -117,9 +117,9 @@ const InviteCard = ({
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-sunken px-[18px] py-4 shadow-card">
+    <section className="rounded-card bg-sunken shadow-card flex flex-col gap-3 px-[18px] py-4">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h2 className="font-semibold text-sm leading-[1.3]">
+        <h2 className="text-sm leading-[1.3] font-semibold">
           Invite people to {organizationName}
         </h2>
         <p className="text-muted-foreground text-sm leading-[1.4]">
@@ -128,9 +128,9 @@ const InviteCard = ({
         </p>
       </div>
       <form className="flex flex-wrap gap-2" onSubmit={submit}>
-        <InputGroup className="h-9 min-w-[240px] flex-1 bg-card">
+        <InputGroup className="bg-card h-9 min-w-[240px] flex-1">
           <InputGroupAddon>
-            <Mail className="size-[15px] text-muted-foreground" />
+            <Mail className="text-muted-foreground size-[15px]" />
           </InputGroupAddon>
           <InputGroupInput
             aria-label="Email address"
@@ -148,10 +148,10 @@ const InviteCard = ({
         </Button>
       </form>
       {acceptUrl ? (
-        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
           <span>Invite link, if the email doesn't arrive:</span>
           <a
-            className="min-w-0 break-all text-foreground-2 tabular-nums hover:underline"
+            className="text-foreground-2 min-w-0 break-all tabular-nums hover:underline"
             href={acceptUrl}
           >
             {acceptUrl}
@@ -169,24 +169,24 @@ const InviteCard = ({
 
 const MemberRow = ({ member, you }: { member: Member; you: boolean }) => (
   <div
-    className="grid items-center gap-4 border-border border-b px-4 py-3 last:border-b-0"
+    className="border-border grid items-center gap-4 border-b px-4 py-3 last:border-b-0"
     style={{ gridTemplateColumns: MEMBER_COLUMNS }}
   >
     <div className="flex min-w-0 items-center gap-[11px]">
       <PersonAvatar id={member.user.id} name={member.user.name} />
       <div className="min-w-0">
-        <div className="truncate font-semibold text-sm leading-[1.3]">
+        <div className="truncate text-sm leading-[1.3] font-semibold">
           {member.user.name}
           {you ? (
-            <span className="font-normal text-muted-foreground"> · you</span>
+            <span className="text-muted-foreground font-normal"> · you</span>
           ) : null}
         </div>
-        <div className="truncate text-muted-foreground text-xs leading-[1.3]">
+        <div className="text-muted-foreground truncate text-xs leading-[1.3]">
           {member.user.email}
         </div>
       </div>
     </div>
-    <span className="justify-self-start rounded-full border border-input px-2 py-[5px] font-medium text-foreground-2 text-xs leading-none">
+    <span className="border-input text-foreground-2 justify-self-start rounded-full border px-2 py-[5px] text-xs leading-none font-medium">
       {member.role?.name ?? "No role"}
     </span>
     <span className="text-muted-foreground text-sm leading-[1.3]">
@@ -248,16 +248,16 @@ const InvitationRow = ({
   return (
     <div
       className={cn(
-        "grid items-center gap-4 border-border border-b px-4 py-3",
+        "border-border grid items-center gap-4 border-b px-4 py-3",
         !pending && "opacity-70"
       )}
       style={{ gridTemplateColumns: INVITATION_COLUMNS }}
     >
       <div className="min-w-0">
-        <div className="truncate font-medium text-sm leading-[1.3]">
+        <div className="truncate text-sm leading-[1.3] font-medium">
           {invitation.email}
         </div>
-        <div className="truncate text-muted-foreground text-xs leading-[1.3]">
+        <div className="text-muted-foreground truncate text-xs leading-[1.3]">
           Invited by {invitation.invitedBy?.name ?? "a former member"} ·{" "}
           {formatRelative(invitation.createdAt)}
         </div>
@@ -350,7 +350,7 @@ const InvitationsList = ({
             <SkeletonRows columns={INVITATION_COLUMNS} count={3} />
           ) : null}
           {invitations.isSuccess && list.length === 0 ? (
-            <p className="px-4 py-5 text-center text-muted-foreground text-sm">
+            <p className="text-muted-foreground px-4 py-5 text-center text-sm">
               No invitations yet. People you invite show up here until they
               accept.
             </p>
@@ -368,7 +368,7 @@ const InvitationsList = ({
           ))}
           {invitations.hasNextPage ? (
             <Button
-              className="h-10 w-full rounded-none font-medium text-muted-foreground text-sm"
+              className="text-muted-foreground h-10 w-full rounded-none text-sm font-medium"
               disabled={invitations.isFetchingNextPage}
               onClick={() =>
                 notifyLoad(

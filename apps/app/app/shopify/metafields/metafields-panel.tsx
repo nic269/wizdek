@@ -151,7 +151,7 @@ function StorePicker({
         context={
           <div className="flex items-center gap-2">
             <label
-              className="text-faint text-xs uppercase tracking-[0.05em]"
+              className="text-faint text-xs tracking-[0.05em] uppercase"
               htmlFor="metafields-store"
             >
               Store
@@ -176,15 +176,15 @@ function StorePicker({
       <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
         <nav
           aria-label="Resource"
-          className="flex flex-col gap-0.5 md:border-border md:border-r md:pr-3"
+          className="md:border-border flex flex-col gap-0.5 md:border-r md:pr-3"
         >
-          <span className="px-2 pb-2 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+          <span className="text-faint px-2 pb-2 text-xs font-medium tracking-[0.06em] uppercase">
             Resource
           </span>
           {OWNERS.map((owner) => (
             <button
               aria-current={owner.value === ownerType ? "page" : undefined}
-              className="flex h-8 items-center rounded-md px-2 text-left text-foreground-2 text-sm hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:bg-card aria-[current=page]:font-[550] aria-[current=page]:text-foreground aria-[current=page]:shadow-(--sidebar-active-shadow)"
+              className="text-foreground-2 hover:bg-hover hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground flex h-8 items-center rounded-md px-2 text-left text-sm disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:font-[550] aria-[current=page]:shadow-(--sidebar-active-shadow)"
               disabled={busy}
               key={owner.value}
               onClick={() => setOwnerType(owner.value)}
@@ -218,7 +218,7 @@ function StorePicker({
               stores={stores}
             />
           ) : (
-            <p className="rounded-card bg-sunken p-[18px] text-center text-muted-foreground text-sm shadow-[inset_0_0_0_1px_var(--border)]">
+            <p className="rounded-card bg-sunken text-muted-foreground p-[18px] text-center text-sm shadow-[inset_0_0_0_1px_var(--border)]">
               Choose a connected store to view its metafield definitions.
             </p>
           )}
@@ -323,7 +323,7 @@ function DefinitionManager({
         <div className="relative w-full sm:w-[300px]">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint"
+            className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
           />
           <Input
             aria-label="Search definitions"
@@ -795,7 +795,7 @@ function BatchEditor({
                     />
                   </TableCell>
                   {hasResults ? (
-                    <TableCell className="max-w-60 whitespace-normal p-2">
+                    <TableCell className="max-w-60 p-2 whitespace-normal">
                       <span aria-live="polite" className="text-xs">
                         {row.result}
                       </span>
@@ -899,7 +899,7 @@ function BulkBar({
   return (
     <div
       aria-label="Bulk actions"
-      className="sticky bottom-6 z-10 mx-auto flex items-center gap-2.5 rounded-card bg-(--toast-bg) py-1.5 pr-1.5 pl-3.5 text-(--toast-fg) text-sm shadow-toast"
+      className="rounded-card shadow-toast sticky bottom-6 z-10 mx-auto flex items-center gap-2.5 bg-(--toast-bg) py-1.5 pr-1.5 pl-3.5 text-sm text-(--toast-fg)"
       role="toolbar"
     >
       <span className="font-[550] tabular-nums">{count} selected</span>
@@ -944,7 +944,7 @@ function DefinitionsTable({
         <span className="sr-only">Loading definitions…</span>
         {["w-2/5", "w-1/3", "w-1/2", "w-2/5"].map((width, index) => (
           <div
-            className="flex h-11 items-center gap-3 border-border border-b"
+            className="border-border flex h-11 items-center gap-3 border-b"
             // biome-ignore lint/suspicious/noArrayIndexKey: Static placeholder rows.
             key={index}
           >
@@ -1025,7 +1025,7 @@ function DefinitionsTable({
                 <TableCell>
                   <div className="truncate font-[550]">{item.name}</div>
                   {item.description ? (
-                    <p className="truncate text-muted-foreground text-xs">
+                    <p className="text-muted-foreground truncate text-xs">
                       {item.description}
                     </p>
                   ) : null}
@@ -1035,7 +1035,7 @@ function DefinitionsTable({
                 </TableCell>
                 <TableCell>
                   <span
-                    className="inline-flex h-5 max-w-full items-center truncate rounded-[5px] bg-hover px-1.5 text-foreground-2 text-xs tabular-nums"
+                    className="bg-hover text-foreground-2 inline-flex h-5 max-w-full items-center truncate rounded-[5px] px-1.5 text-xs tabular-nums"
                     title={typeLabel(item.type.name)}
                   >
                     {item.type.name}
@@ -1076,7 +1076,7 @@ function DefinitionsTable({
         </TableBody>
       </Table>
       {visible.length === 0 && !error ? (
-        <p className="p-10 text-center text-muted-foreground text-sm">
+        <p className="text-muted-foreground p-10 text-center text-sm">
           {search
             ? "No matching definitions."
             : "No definitions yet for this resource. Create your first batch."}

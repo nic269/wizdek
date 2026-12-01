@@ -137,7 +137,7 @@ export function WorkflowLogs({
     <div
       className={cn(
         "flex min-h-0 flex-1 flex-col",
-        onBack && "overflow-hidden rounded-card bg-card shadow-card"
+        onBack && "rounded-card bg-card shadow-card overflow-hidden"
       )}
     >
       {onBack ? (
@@ -161,7 +161,7 @@ export function WorkflowLogs({
           }}
           trailing={
             <label
-              className="flex items-center gap-2 text-foreground-2 text-sm"
+              className="text-foreground-2 flex items-center gap-2 text-sm"
               htmlFor="workflow-auto-refresh"
             >
               <Switch
@@ -182,10 +182,10 @@ export function WorkflowLogs({
       <div className="flex min-h-0 flex-1 flex-wrap">
         <section
           aria-label="Workflow runs"
-          className="flex min-w-0 flex-[1_1_440px] flex-col border-border border-b min-[1100px]:max-w-[520px] min-[1100px]:border-r min-[1100px]:border-b-0"
+          className="border-border flex min-w-0 flex-[1_1_440px] flex-col border-b min-[1100px]:max-w-[520px] min-[1100px]:border-r min-[1100px]:border-b-0"
         >
-          <header className="flex h-10 flex-none items-center gap-2 border-border border-b px-4">
-            <h2 className="flex-1 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+          <header className="border-border flex h-10 flex-none items-center gap-2 border-b px-4">
+            <h2 className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
               Workflow runs
             </h2>
             <p className="text-faint text-xs tabular-nums">
@@ -224,9 +224,9 @@ export function WorkflowLogs({
                 aria-label={`Open workflow ${run.title || run.id}`}
                 aria-pressed={runId === run.id}
                 className={cn(
-                  "h-auto w-full flex-col items-start justify-start gap-1.5 whitespace-normal rounded-none border-0 border-border border-b px-4 py-3 text-left font-normal hover:bg-sunken",
+                  "border-border hover:bg-sunken h-auto w-full flex-col items-start justify-start gap-1.5 rounded-none border-0 border-b px-4 py-3 text-left font-normal whitespace-normal",
                   runId === run.id &&
-                    "bg-selected shadow-[inset_2px_0_0_var(--accent)] hover:bg-selected"
+                    "bg-selected hover:bg-selected shadow-[inset_2px_0_0_var(--accent)]"
                 )}
                 key={run.id}
                 onClick={() => {
@@ -241,7 +241,7 @@ export function WorkflowLogs({
                     {formatLogLabel(run.status ?? "UNKNOWN")}
                   </StatusBadge>
                   <span className="flex-1" />
-                  <span className="shrink-0 text-faint text-xs tabular-nums">
+                  <span className="text-faint shrink-0 text-xs tabular-nums">
                     {formatLogDate(
                       run.createdAt,
                       false,
@@ -250,15 +250,15 @@ export function WorkflowLogs({
                   </span>
                 </span>
                 <span className="flex w-full min-w-0 flex-col gap-0.5">
-                  <span className="line-clamp-2 break-words font-[550] text-foreground text-sm">
+                  <span className="text-foreground line-clamp-2 text-sm font-[550] break-words">
                     {run.title || run.id}
                   </span>
-                  <span className="truncate text-muted-foreground text-xs tabular-nums">
+                  <span className="text-muted-foreground truncate text-xs tabular-nums">
                     {run.workflowKey || run.featureKey || run.module}
                     {" · "}
                     {run.actor?.email || "system"}
                   </span>
-                  <span className="flex flex-wrap gap-x-3 text-muted-foreground text-xs tabular-nums">
+                  <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs tabular-nums">
                     <span>{formatDuration(run.durationMs)}</span>
                     <span>{run.logCount ?? 0} logs</span>
                     <span
@@ -284,13 +284,13 @@ export function WorkflowLogs({
               </Button>
             ))}
             {!(list.isPending || list.error) && runs.length === 0 ? (
-              <p className="m-4 rounded-card bg-sunken p-[18px] text-center text-muted-foreground text-sm shadow-[inset_0_0_0_1px_var(--border)]">
+              <p className="rounded-card bg-sunken text-muted-foreground m-4 p-[18px] text-center text-sm shadow-[inset_0_0_0_1px_var(--border)]">
                 No workflow runs match these filters.
               </p>
             ) : null}
           </div>
           <footer className="mt-auto flex flex-none items-center gap-2 px-4 py-3">
-            <span className="flex-1 text-faint text-xs tabular-nums">
+            <span className="text-faint flex-1 text-xs tabular-nums">
               {footerLabel}
             </span>
             <Button

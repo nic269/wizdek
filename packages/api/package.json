@@ -19,17 +19,17 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:integration": "vitest run --passWithNoTests"
+    "test:integration": "vitest run integration",
+    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests"
   },
   "dependencies": {
-    "@hono/node-server": "^2.0.8",
-    "@orpc/client": "1.14.7",
-    "@orpc/contract": "1.14.7",
-    "@orpc/openapi": "1.14.7",
-    "@orpc/openapi-client": "1.14.7",
-    "@orpc/server": "1.14.7",
-    "@orpc/zod": "1.14.7",
+    "@hono/node-server": "^2.1.11",
+    "@orpc/client": "1.14.15",
+    "@orpc/contract": "1.14.15",
+    "@orpc/openapi": "1.14.15",
+    "@orpc/openapi-client": "1.14.15",
+    "@orpc/server": "1.14.15",
+    "@orpc/zod": "1.14.15",
     "@repo/access-control": "workspace:*",
     "@repo/auth": "workspace:*",
     "@repo/config": "workspace:*",
@@ -42,12 +42,12 @@
     "@repo/mail": "workspace:*",
     "@repo/shopify": "workspace:*",
     "@repo/storage": "workspace:*",
-    "hono": "^4.12.27",
-    "zod": "^4.4.3"
+    "hono": "^4.13.21",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   }
 }

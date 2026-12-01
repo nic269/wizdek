@@ -78,7 +78,7 @@ export const PersonAvatar = ({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-grid shrink-0 place-items-center rounded-full font-semibold leading-none",
+        "inline-grid shrink-0 place-items-center rounded-full leading-none font-semibold",
         className
       )}
       style={{
@@ -109,7 +109,7 @@ export const ListFrame = ({
   children: ReactNode;
   minWidth: number;
 }) => (
-  <div className="overflow-auto rounded-card bg-card shadow-card">
+  <div className="rounded-card bg-card shadow-card overflow-auto">
     <div style={{ minWidth }}>{children}</div>
   </div>
 );
@@ -123,9 +123,9 @@ export const ListTitle = ({
   title: string;
 }) => (
   <div className="flex items-baseline gap-2">
-    <h2 className="font-semibold text-sm leading-[1.3]">{title}</h2>
+    <h2 className="text-sm leading-[1.3] font-semibold">{title}</h2>
     {count === undefined ? null : (
-      <span className="font-medium text-muted-foreground text-xs tabular-nums">
+      <span className="text-muted-foreground text-xs font-medium tabular-nums">
         {count}
       </span>
     )}

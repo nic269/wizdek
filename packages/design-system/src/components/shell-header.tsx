@@ -47,7 +47,7 @@ const CrumbItem = ({
 }) => {
   if (last) {
     return (
-      <span aria-current="page" className="truncate font-[550] text-foreground">
+      <span aria-current="page" className="text-foreground truncate font-[550]">
         {item.label}
       </span>
     );
@@ -83,7 +83,7 @@ export const Crumbs = ({
 }) => (
   <nav
     aria-label="Breadcrumb"
-    className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-sm"
+    className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm"
   >
     {items.map((item, index) => {
       const last = index === items.length - 1;
@@ -181,7 +181,7 @@ export const ShellHeader = ({
       <div className="flex-none">
         <header
           className={cn(
-            "flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-border border-b py-2 pr-4 pl-5",
+            "border-border flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 pr-4 pl-5",
             risk === "production" && "border-prod-line bg-prod-soft"
           )}
         >
@@ -238,12 +238,12 @@ export const ProductionStrip = ({
 }) => (
   <div
     className={cn(
-      "flex items-center gap-2.5 border-prod-line border-b bg-prod-soft px-5 py-2 text-prod-ink text-sm",
+      "border-prod-line bg-prod-soft text-prod-ink flex items-center gap-2.5 border-b px-5 py-2 text-sm",
       className
     )}
     role="status"
   >
-    <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-prod" />
+    <TriangleAlert aria-hidden="true" className="text-prod size-4 shrink-0" />
     <span className="min-w-0 flex-1">
       {children ?? "Production. Changes here affect live data."}
     </span>
@@ -265,7 +265,7 @@ export const ContextChip = ({
 }) => (
   <span
     className={cn(
-      "inline-flex h-[30px] items-center gap-2 whitespace-nowrap rounded-lg bg-card px-2.5 font-medium text-sm shadow-[0_0_0_1px_var(--input)]",
+      "bg-card inline-flex h-[30px] items-center gap-2 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap shadow-[0_0_0_1px_var(--input)]",
       risk === "production" &&
         "shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)]",
       risk === "staging" && "shadow-[0_0_0_1px_var(--stg-line)]",
@@ -273,7 +273,7 @@ export const ContextChip = ({
     )}
   >
     {label ? (
-      <span className="text-faint text-xs uppercase tracking-[0.05em]">
+      <span className="text-faint text-xs tracking-[0.05em] uppercase">
         {label}
       </span>
     ) : null}

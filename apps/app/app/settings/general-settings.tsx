@@ -25,9 +25,9 @@ const SettingsSection = ({
   description: string;
   title: string;
 }) => (
-  <section className="grid gap-x-6 gap-y-3 border-border border-b pb-[22px] md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
+  <section className="border-border grid gap-x-6 gap-y-3 border-b pb-[22px] md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
     <div>
-      <h2 className="font-semibold text-sm leading-[1.3]">{title}</h2>
+      <h2 className="text-sm leading-[1.3] font-semibold">{title}</h2>
       <p className="text-muted-foreground text-sm leading-normal">
         {description}
       </p>
@@ -43,7 +43,7 @@ const FieldNote = ({
   children: ReactNode;
   icon: ReactNode;
 }) => (
-  <p className="flex items-center gap-1.5 text-muted-foreground text-sm leading-[1.4] [&_svg]:size-[13px]">
+  <p className="text-muted-foreground flex items-center gap-1.5 text-sm leading-[1.4] [&_svg]:size-[13px]">
     {icon}
     {children}
   </p>
@@ -120,7 +120,7 @@ export function GeneralSettings({
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="grid size-11 place-items-center rounded-full bg-[#e9e3dc] font-semibold text-[#5a4636] text-sm leading-none"
+            className="grid size-11 place-items-center rounded-full bg-[#e9e3dc] text-sm leading-none font-semibold text-[#5a4636]"
           >
             {initialsOf(trimmed || user.name)}
           </span>
@@ -143,13 +143,13 @@ export function GeneralSettings({
           <FieldLabel htmlFor="profile-email">Email</FieldLabel>
           <div className="relative">
             <Input
-              className="bg-sunken pr-24 text-muted-foreground"
+              className="bg-sunken text-muted-foreground pr-24"
               id="profile-email"
               readOnly
               value={user.email}
             />
             {user.emailVerified ? (
-              <span className="absolute inset-y-0 right-2.5 inline-flex items-center gap-1 font-medium text-(--status-success-fg) text-xs">
+              <span className="absolute inset-y-0 right-2.5 inline-flex items-center gap-1 text-xs font-medium text-(--status-success-fg)">
                 <BadgeCheck className="size-[13px]" />
                 Verified
               </span>

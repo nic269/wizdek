@@ -11,25 +11,24 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:unit": "vitest run --passWithNoTests",
-    "test:integration": "echo 'mail integration tests require provider credentials'"
+    "test:integration": "echo 'mail integration tests require provider credentials'",
+    "test:unit": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@react-email/components": "^1.0.12",
     "@repo/logger": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "nodemailer": "^7.0.11",
+    "nodemailer": "^10.3.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "resend": "^6.17.1",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
-    "@types/nodemailer": "^7.0.11",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   }
 }

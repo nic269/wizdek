@@ -302,8 +302,8 @@ function EditConnection({
                     onCheckedChange={onDirty}
                   />
                 </div>
-                <details className="rounded-card p-4 shadow-card">
-                  <summary className="cursor-pointer font-medium text-sm">
+                <details className="rounded-card shadow-card p-4">
+                  <summary className="cursor-pointer text-sm font-medium">
                     Optional OMS API connection
                   </summary>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -331,7 +331,7 @@ function EditConnection({
                       type="password"
                     />
                   </div>
-                  <p className="mt-3 text-muted-foreground text-xs">
+                  <p className="text-muted-foreground mt-3 text-xs">
                     We automatically check that the API uses this database. No
                     database or deployment ID is needed.
                   </p>
@@ -431,7 +431,7 @@ function ProfileActions({
     return null;
   }
   return (
-    <div className="flex flex-wrap gap-2 rounded-card border border-(--alert-danger-border) p-3">
+    <div className="rounded-card flex flex-wrap gap-2 border border-(--alert-danger-border) p-3">
       <Button
         disabled={busy}
         onClick={() => onChangeState("disable")}

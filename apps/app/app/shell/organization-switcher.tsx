@@ -117,7 +117,7 @@ export const OrganizationSwitcher = () => {
 
   if (isLoading && !organization) {
     return (
-      <div className="h-12 animate-pulse rounded-[10px] bg-sidebar-field shadow-[0_0_0_1px_var(--border)]" />
+      <div className="bg-sidebar-field h-12 animate-pulse rounded-[10px] shadow-[0_0_0_1px_var(--border)]" />
     );
   }
 
@@ -132,7 +132,7 @@ export const OrganizationSwitcher = () => {
                   ? `Switch organization, current: ${organization.name}`
                   : "Create an organization"
               }
-              className="h-auto w-full justify-start in-data-[collapsed=true]:justify-center gap-2.5 rounded-[10px] border-0 bg-sidebar-field in-data-[collapsed=true]:p-1.5 p-2 text-left font-normal text-sidebar-foreground shadow-[0_0_0_1px_var(--border)] hover:bg-sidebar-field"
+              className="bg-sidebar-field text-sidebar-foreground hover:bg-sidebar-field h-auto w-full justify-start gap-2.5 rounded-[10px] border-0 p-2 text-left font-normal shadow-[0_0_0_1px_var(--border)] in-data-[collapsed=true]:justify-center in-data-[collapsed=true]:p-1.5"
               title="Switch organization"
               variant="outline"
             />
@@ -146,21 +146,21 @@ export const OrganizationSwitcher = () => {
               variant="organization"
             />
           ) : (
-            <span className="grid size-6 place-items-center rounded-md bg-sidebar-hover text-sidebar-muted">
+            <span className="bg-sidebar-hover text-sidebar-muted grid size-6 place-items-center rounded-md">
               <Plus className="size-3.5" />
             </span>
           )}
-          <span className="flex in-data-[collapsed=true]:hidden min-w-0 flex-1 flex-col">
-            <span className="truncate font-[550] text-sm leading-4">
+          <span className="flex min-w-0 flex-1 flex-col in-data-[collapsed=true]:hidden">
+            <span className="truncate text-sm leading-4 font-[550]">
               {organization?.name ?? "No organization"}
             </span>
-            <span className="truncate text-faint text-xs tabular-nums leading-4">
+            <span className="text-faint truncate text-xs leading-4 tabular-nums">
               {organization
                 ? roleAndStores(organization)
                 : "Create one to start"}
             </span>
           </span>
-          <ChevronsUpDown className="in-data-[collapsed=true]:hidden size-3.5 text-faint" />
+          <ChevronsUpDown className="text-faint size-3.5 in-data-[collapsed=true]:hidden" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
@@ -169,7 +169,7 @@ export const OrganizationSwitcher = () => {
         >
           {organizations.length > 0 ? (
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="px-2 pt-2 pb-1.5 font-medium text-muted-foreground text-xs">
+              <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1.5 text-xs font-medium">
                 Organizations
               </DropdownMenuLabel>
               {organizations.map((item) => (
@@ -189,10 +189,10 @@ export const OrganizationSwitcher = () => {
                     variant="organization"
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium text-sm leading-[1.2]">
+                    <span className="truncate text-sm leading-[1.2] font-medium">
                       {item.name}
                     </span>
-                    <span className="truncate text-muted-foreground text-xs leading-[1.2]">
+                    <span className="text-muted-foreground truncate text-xs leading-[1.2]">
                       {organizationMeta(item)}
                     </span>
                   </span>
@@ -205,7 +205,7 @@ export const OrganizationSwitcher = () => {
           ) : null}
           {organizations.length > 0 ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem
-            className="gap-[9px] px-2 py-[7px] font-medium text-sm"
+            className="gap-[9px] px-2 py-[7px] text-sm font-medium"
             onClick={() => setCreating(true)}
           >
             <Plus className="size-[15px]" />

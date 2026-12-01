@@ -7,7 +7,7 @@ import {
   Field as ShadcnField,
 } from "@repo/design-system/components/ui/field";
 import { Label } from "@repo/design-system/components/ui/label";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 export interface ConfigFormProps {
   config: Record<string, unknown>;
@@ -26,7 +26,7 @@ export function Field({
 }) {
   return (
     <ShadcnField className="gap-1.5">
-      <FieldTitle className="font-medium text-sm">{label}</FieldTitle>
+      <FieldTitle className="text-sm font-medium">{label}</FieldTitle>
       {children}
       {hint ? (
         <FieldDescription className="text-xs">{hint}</FieldDescription>
@@ -46,11 +46,13 @@ export function Checkbox({
   label: string;
   onChange: (checked: boolean) => void;
 }) {
+  const id = useId();
   return (
-    <Label className="font-normal">
+    <Label className="font-normal" htmlFor={id}>
       <ShadcnCheckbox
         checked={checked}
         disabled={disabled}
+        id={id}
         onCheckedChange={onChange}
       />
       {label}

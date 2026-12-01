@@ -182,7 +182,7 @@ const waitUntilFinal = async (
   operationId: string,
   pollIntervalSeconds: number
 ): Promise<BulkOperationStatus> => {
-  for (;;) {
+  while (true) {
     const data = await ctx.shopify.request<{
       bulkOperation: BulkOperationStatus | null;
     }>(POLL_QUERY, { id: operationId });

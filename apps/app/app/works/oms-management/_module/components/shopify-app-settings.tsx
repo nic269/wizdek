@@ -75,9 +75,9 @@ export function GeneralSiteSettings({
       }
       title="Site general configurations"
     >
-      <div className="divide-y divide-border">
+      <div className="divide-border divide-y">
         <div className="grid gap-3 pb-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-center">
-          <span className="font-medium text-sm">Shopify API version</span>
+          <span className="text-sm font-medium">Shopify API version</span>
           <TextField
             id="site-shopify-version"
             label={<span className="sr-only">Shopify API version</span>}
@@ -89,7 +89,7 @@ export function GeneralSiteSettings({
           />
         </div>
         <div className="grid gap-3 py-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-center">
-          <label className="font-medium text-sm" htmlFor="site-shopify-scopes">
+          <label className="text-sm font-medium" htmlFor="site-shopify-scopes">
             Shopify required scopes
           </label>
           <Textarea
@@ -102,7 +102,7 @@ export function GeneralSiteSettings({
           />
         </div>
         <div className="grid gap-3 pt-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-center">
-          <span className="font-medium text-sm">Site timezone</span>
+          <span className="text-sm font-medium">Site timezone</span>
           <ChoiceSelect
             choices={timezones}
             id="site-timezone"
@@ -215,7 +215,7 @@ export function ShopifyAppsSettings({
           <div className="space-y-3">
             {apps.map((app) => (
               <div
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
+                className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
                 key={app.id}
               >
                 <button
@@ -224,18 +224,18 @@ export function ShopifyAppsSettings({
                   onClick={() => edit(app)}
                   type="button"
                 >
-                  <span className="block font-semibold text-sm">
+                  <span className="block text-sm font-semibold">
                     {app.name}
                   </span>
-                  <span className="mt-1 block break-all text-muted-foreground text-xs tabular-nums">
+                  <span className="text-muted-foreground mt-1 block text-xs break-all tabular-nums">
                     {app.clientId}
                   </span>
-                  <span className="mt-1 block text-muted-foreground text-xs">
+                  <span className="text-muted-foreground mt-1 block text-xs">
                     {app.availableStoreDomains.length
                       ? app.availableStoreDomains.join(", ")
                       : "No stores assigned"}
                   </span>
-                  <span className="mt-1 block text-muted-foreground text-xs">
+                  <span className="text-muted-foreground mt-1 block text-xs">
                     {app.scopes.length} scopes ·{" "}
                     {app.hasClientSecret
                       ? "Secret configured"
@@ -274,7 +274,7 @@ export function ShopifyAppsSettings({
           </div>
         ) : null}
         {available && apps.length === 0 ? (
-          <p className="py-6 text-center text-muted-foreground text-sm">
+          <p className="text-muted-foreground py-6 text-center text-sm">
             No custom apps configured. Add a custom app to get started.
           </p>
         ) : null}
@@ -410,7 +410,7 @@ export function ShopifyAppsSettings({
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
-              <p className="mb-3 break-all text-xs tabular-nums">
+              <p className="mb-3 text-xs break-all tabular-nums">
                 {deleting.clientId}
               </p>
               <TextField

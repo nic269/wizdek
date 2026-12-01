@@ -40,7 +40,7 @@ export function CronControls({
       <div className="grid items-start gap-x-4 gap-y-3 xl:grid-cols-[minmax(0,1.3fr)_170px_minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-[550] text-sm">
+            <h3 className="text-sm font-[550]">
               {String(job.title ?? jobKey)}
             </h3>
             <StatusBadge tone={enabled ? "success" : "neutral"}>
@@ -52,7 +52,7 @@ export function CronControls({
               {String(job.description)}
             </p>
           ) : null}
-          <p className="font-mono text-faint text-xs tracking-[-0.01em]">
+          <p className="text-faint font-mono text-xs tracking-[-0.01em]">
             {jobKey}
             {job.module ? ` · ${String(job.module)}` : ""}
           </p>
@@ -113,7 +113,7 @@ export function CronControls({
           />
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs tabular-nums">
+      <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
         <span>Checked {formatSiteDate(job.lastCheckedAt, timeZone)}</span>
         <span>Success {formatSiteDate(job.lastSuccessAt, timeZone)}</span>
         <span>Failure {formatSiteDate(job.lastFailureAt, timeZone)}</span>
@@ -124,14 +124,14 @@ export function CronControls({
         ) : null}
         <span className="flex-1" />
         <Link
-          className="font-medium text-accent-ink hover:text-accent"
+          className="text-accent-ink hover:text-accent font-medium"
           href={logHref}
         >
           View Debug Logs
         </Link>
       </div>
       {lastRun?.errorMessage ? (
-        <p className="mt-1 break-words text-(--status-danger-fg) text-xs">
+        <p className="mt-1 text-xs break-words text-(--status-danger-fg)">
           {String(lastRun.errorMessage)}
         </p>
       ) : null}

@@ -59,34 +59,34 @@ export function HistoryTab({
     );
   }
   if (all.length === 0) {
-    return <p className="p-4 text-muted-foreground text-sm">No runs yet.</p>;
+    return <p className="text-muted-foreground p-4 text-sm">No runs yet.</p>;
   }
 
   return (
     <div className="flex flex-col">
-      <ul aria-label="Runs" className="divide-y divide-border">
+      <ul aria-label="Runs" className="divide-border divide-y">
         {all.map((run) => (
           <li key={run.id}>
             <button
               className={cn(
-                "flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-hover",
+                "hover:bg-hover flex w-full items-center gap-3 px-4 py-2.5 text-left",
                 run.id === selectedRunId && "bg-hover"
               )}
               data-testid={`history-run-${run.number}`}
               onClick={() => onSelect(run.id)}
               type="button"
             >
-              <span className="w-9 shrink-0 font-medium text-sm tabular-nums">
+              <span className="w-9 shrink-0 text-sm font-medium tabular-nums">
                 #{run.number}
               </span>
               <StatusBadge status={run.status} />
-              <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
+              <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
                 {run.actionKey ? `${run.actionKey} · ` : ""}
                 {TRIGGER_LABELS[run.trigger]}
                 {run.startedByName ? ` · ${run.startedByName}` : ""} ·{" "}
                 {formatRelative(run.createdAt)}
               </span>
-              <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+              <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                 {formatRunDuration(run.durationMs)}
               </span>
             </button>

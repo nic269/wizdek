@@ -144,11 +144,11 @@ export function ActivationPanel({
           ) : null}
           {error ? <ErrorAlert message={error} title="Not activated." /> : null}
           <div className="flex flex-col gap-2">
-            <span className="font-medium text-sm">Activations</span>
+            <span className="text-sm font-medium">Activations</span>
             {activations.length > 0 ? (
               <ul
                 aria-label="Activations"
-                className="divide-y divide-border overflow-hidden rounded-menu border border-border"
+                className="divide-border rounded-menu border-border divide-y overflow-hidden border"
               >
                 {activations.map((activation) => (
                   <li
@@ -156,7 +156,7 @@ export function ActivationPanel({
                     key={activation.id}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-sm">
+                      <span className="text-sm font-medium">
                         {activation.storeName}
                       </span>
                       <div className="flex items-center gap-2">
@@ -199,7 +199,7 @@ export function ActivationPanel({
                       </div>
                     </div>
                     {activation.error ? (
-                      <p className="whitespace-pre-wrap break-words text-(--status-danger-fg) text-xs">
+                      <p className="text-xs break-words whitespace-pre-wrap text-(--status-danger-fg)">
                         {activation.error}
                       </p>
                     ) : null}
@@ -214,7 +214,7 @@ export function ActivationPanel({
           </div>
           {canManage && stores.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <span className="font-medium text-sm">Activate on</span>
+              <span className="text-sm font-medium">Activate on</span>
               <StorePicker
                 label="Store to activate on"
                 onChange={setStoreId}

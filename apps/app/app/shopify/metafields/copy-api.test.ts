@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@repo/api/client", () => ({ apiClient: {} }));
-
 import {
   buildCopyInput,
   type CopyDefinition,
@@ -10,6 +8,8 @@ import {
 } from "./copy-api";
 import { type Draft, validateDrafts } from "./metafields-api";
 import { referenceValidations } from "./metaobject-validation";
+
+vi.mock("@repo/api/client", () => ({ apiClient: {} }));
 
 const sourceMeta = [
   {

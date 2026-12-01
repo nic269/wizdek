@@ -14,7 +14,7 @@ const ParamsNotice = ({ fn }: { fn: CodeFunction }) => {
   if (fn.paramsError) {
     return (
       <InlineAlert title="Source inspection needs attention." tone="warning">
-        <span className="whitespace-pre-wrap font-mono text-xs">
+        <span className="font-mono text-xs whitespace-pre-wrap">
           {fn.paramsError}
         </span>
         {fn.paramsSchema || fn.actions.length ? null : (
@@ -124,7 +124,7 @@ export function TestTab({
         >
           <Play className="size-[13px]" />
           {isDirty ? "Save and run" : "Run"}
-          <kbd className="font-medium text-xs opacity-70">⌘↵</kbd>
+          <kbd className="text-xs font-medium opacity-70">⌘↵</kbd>
         </Button>
       ) : (
         <p className="text-muted-foreground text-sm">

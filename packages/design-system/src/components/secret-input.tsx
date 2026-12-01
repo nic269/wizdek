@@ -25,7 +25,7 @@ export const SecretInput = ({
     <div className="relative">
       <Lock
         aria-hidden="true"
-        className="pointer-events-none absolute top-[10px] left-2.5 size-3.5 text-muted-foreground"
+        className="text-muted-foreground pointer-events-none absolute top-[10px] left-2.5 size-3.5"
       />
       <Input
         aria-describedby={helper && helperId ? helperId : undefined}

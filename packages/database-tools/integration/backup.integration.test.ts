@@ -168,12 +168,15 @@ beforeAll(async () => {
   });
   connectionId = connection.id;
 
-  for (const method of ["log", "warn", "error"] as const) {
+  const captureLog = (method: "log" | "warn" | "error") => {
     const original = console[method];
     vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       logLines.push(args.map((arg) => JSON.stringify(arg)).join(" "));
       original(...args);
     });
+  };
+  for (const method of ["log", "warn", "error"] as const) {
+    captureLog(method);
   }
 });
 

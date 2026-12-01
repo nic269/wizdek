@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { access, mkdtemp, realpath, rm } from "node:fs/promises";
 import { request as httpsRequest } from "node:https";
@@ -8,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+const authSecret = randomBytes(32).toString("base64url");
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const imagePrefix = `wizloft-boilerplate-${Date.now()}`;
 const networkName = `${imagePrefix}-net`;
@@ -252,8 +254,8 @@ const surfaces = [
       "NEXT_PUBLIC_API_URL=http://api:3002",
       `NEXT_PUBLIC_APP_URL=${urls.app}`,
       `NEXT_PUBLIC_WEB_URL=${authWebUrl}`,
-      "BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters",
-      "BETTER_AUTH_URL=http://api:3002/api/auth",
+      `BETTER_AUTH_SECRET=${authSecret}`,
+      `BETTER_AUTH_URL=${urls.app}/api/auth`,
       `DATABASE_URL=${postgresUrl}`,
       "JOBS_PROVIDER=pgboss",
       "MAIL_PROVIDER=resend",
@@ -278,8 +280,8 @@ const surfaces = [
       `NEXT_PUBLIC_API_URL=${urls.api}`,
       `NEXT_PUBLIC_APP_URL=${urls.app}`,
       `NEXT_PUBLIC_WEB_URL=${authWebUrl}`,
-      "BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters",
-      "BETTER_AUTH_URL=http://api:3002/api/auth",
+      `BETTER_AUTH_SECRET=${authSecret}`,
+      `BETTER_AUTH_URL=${urls.app}/api/auth`,
       `DATABASE_URL=${postgresUrl}`,
     ],
     healthPath: "/sign-in",

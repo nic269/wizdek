@@ -75,7 +75,7 @@ const TokenDialog = ({
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <code
-              className="min-w-0 flex-1 truncate rounded-md border border-border bg-sunken px-2 py-1.5 font-mono text-xs"
+              className="border-border bg-sunken min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 font-mono text-xs"
               data-testid="http-token"
             >
               {token}
@@ -85,7 +85,7 @@ const TokenDialog = ({
               onCopy={() => navigator.clipboard.writeText(token)}
             />
           </div>
-          <pre className="overflow-x-auto rounded-md border border-border bg-sunken p-2 font-mono text-xs leading-[1.45]">
+          <pre className="border-border bg-sunken overflow-x-auto rounded-md border p-2 font-mono text-xs leading-[1.45]">
             {curlOf(functionId, token)}
           </pre>
           <CopyAction
@@ -160,7 +160,7 @@ const HttpTriggerSection = ({
 
   return (
     <section className="space-y-2">
-      <h3 className="font-semibold text-sm">HTTP trigger</h3>
+      <h3 className="text-sm font-semibold">HTTP trigger</h3>
       {state.enabled ? (
         <>
           <p className="text-muted-foreground text-sm">
@@ -286,7 +286,7 @@ const ScheduleForm = ({
 
   return (
     <form
-      className="space-y-3 rounded-md border border-border p-3"
+      className="border-border space-y-3 rounded-md border p-3"
       onSubmit={submit}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -444,8 +444,8 @@ const SchedulesSection = ({
   const count = schedules.data?.length ?? 0;
 
   return (
-    <section className="space-y-2 border-border border-t pt-4">
-      <h3 className="font-semibold text-sm">Schedules</h3>
+    <section className="border-border space-y-2 border-t pt-4">
+      <h3 className="text-sm font-semibold">Schedules</h3>
       <p className="text-muted-foreground text-sm">
         Each schedule starts a run with its own parameters, at most once a
         minute.
@@ -460,7 +460,7 @@ const SchedulesSection = ({
         />
       ) : null}
       {count > 0 ? (
-        <ul className="divide-y divide-border rounded-md border border-border">
+        <ul className="divide-border border-border divide-y rounded-md border">
           {schedules.data?.map((schedule) => (
             <ScheduleRow
               allowEnable={hasMain(fn)}

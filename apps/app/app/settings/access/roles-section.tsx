@@ -104,10 +104,10 @@ const RoleCard = ({
     <button
       aria-pressed={active}
       className={cn(
-        "flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/15",
+        "focus-visible:ring-ring/15 flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-3",
         active
           ? "border-accent bg-card shadow-[0_0_0_3px_var(--accent-soft)]"
-          : "border-border bg-transparent hover:bg-hover"
+          : "border-border hover:bg-hover bg-transparent"
       )}
       onClick={onPick}
       type="button"
@@ -122,10 +122,10 @@ const RoleCard = ({
         <Icon className="size-[13px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold text-sm leading-[1.25]">
+        <span className="block truncate text-sm leading-[1.25] font-semibold">
           {name}
         </span>
-        <span className="block truncate text-muted-foreground text-xs leading-[1.3]">
+        <span className="text-muted-foreground block truncate text-xs leading-[1.3]">
           {meta}
         </span>
       </span>
@@ -148,16 +148,16 @@ const PermissionGrid = ({
       const on = group.items.filter((item) => granted.has(item.key)).length;
       return (
         <fieldset
-          className="flex flex-col gap-[9px] border-border border-r border-b px-4 py-3.5"
+          className="border-border flex flex-col gap-[9px] border-r border-b px-4 py-3.5"
           key={group.group}
         >
           <legend className="contents">
             <span className="flex items-center gap-[7px]">
-              <Icon className="size-3.5 text-muted-foreground" />
-              <span className="flex-1 font-semibold text-sm leading-none">
+              <Icon className="text-muted-foreground size-3.5" />
+              <span className="flex-1 text-sm leading-none font-semibold">
                 {group.group}
               </span>
-              <span className="font-medium text-muted-foreground text-xs tabular-nums leading-none">
+              <span className="text-muted-foreground text-xs leading-none font-medium tabular-nums">
                 {on}/{group.items.length}
               </span>
             </span>
@@ -165,7 +165,7 @@ const PermissionGrid = ({
           {group.items.map((item) => (
             <Label
               className={cn(
-                "gap-[9px] font-normal text-sm leading-[1.3]",
+                "gap-[9px] text-sm leading-[1.3] font-normal",
                 editable ? "cursor-pointer" : "cursor-default"
               )}
               key={item.key}
@@ -182,7 +182,7 @@ const PermissionGrid = ({
                 onCheckedChange={() => onToggle(item.key)}
               />
               <span className="flex-1">{item.label}</span>
-              <span className="text-faint text-xs tabular-nums leading-none">
+              <span className="text-faint text-xs leading-none tabular-nums">
                 {item.key}
               </span>
             </Label>
@@ -199,12 +199,12 @@ const RoleDetail = ({ role }: { role: Role }) => {
     role.permissions.map(({ action, module }) => `${module}:${action}`)
   );
   return (
-    <div className="overflow-hidden rounded-card bg-card shadow-card">
-      <div className="flex flex-wrap items-center gap-3 border-border border-b px-4 py-3.5">
+    <div className="rounded-card bg-card shadow-card overflow-hidden">
+      <div className="border-border flex flex-wrap items-center gap-3 border-b px-4 py-3.5">
         <div className="min-w-[200px] flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="font-semibold text-sm leading-[1.3]">{role.name}</h3>
-            <span className="rounded-[4px] border border-border bg-sunken px-1.5 py-1 font-medium text-muted-foreground text-xs leading-none">
+            <h3 className="text-sm leading-[1.3] font-semibold">{role.name}</h3>
+            <span className="border-border bg-sunken text-muted-foreground rounded-[4px] border px-1.5 py-1 text-xs leading-none font-medium">
               {builtIn ? "Built-in" : "Custom"}
             </span>
           </div>
@@ -214,12 +214,12 @@ const RoleDetail = ({ role }: { role: Role }) => {
               "A custom role for this organization."}
           </p>
         </div>
-        <span className="font-medium text-muted-foreground text-sm tabular-nums">
+        <span className="text-muted-foreground text-sm font-medium tabular-nums">
           {plural(role._count.memberships, "member")}
         </span>
       </div>
       {builtIn ? null : (
-        <p className="border-border border-b bg-sunken px-4 py-2 text-muted-foreground text-sm">
+        <p className="border-border bg-sunken text-muted-foreground border-b px-4 py-2 text-sm">
           A saved custom role can't be edited yet. Create a new role to change
           its permissions.
         </p>
@@ -287,10 +287,10 @@ const DraftDetail = ({
   };
   return (
     <form
-      className="overflow-hidden rounded-card bg-card shadow-card"
+      className="rounded-card bg-card shadow-card overflow-hidden"
       onSubmit={submit}
     >
-      <div className="flex flex-wrap items-end gap-3 border-border border-b px-4 py-3.5">
+      <div className="border-border flex flex-wrap items-end gap-3 border-b px-4 py-3.5">
         <Field className="w-auto min-w-[180px] flex-1 gap-1.5">
           <FieldLabel htmlFor="role-name">Role name</FieldLabel>
           <Input
@@ -345,7 +345,7 @@ const RolesSkeleton = () => (
   >
     {["owner", "admin", "member", "viewer"].map((key) => (
       <div
-        className="flex h-[50px] flex-col justify-center gap-[7px] rounded-lg border border-border px-3"
+        className="border-border flex h-[50px] flex-col justify-center gap-[7px] rounded-lg border px-3"
         key={key}
       >
         <Shimmer className="w-1/2" />
@@ -410,7 +410,7 @@ export function RolesSection({
         ) : null}
         {canManage && !draft ? (
           <Button
-            className="mt-1 h-9 rounded-lg border-dashed bg-transparent text-foreground-2"
+            className="text-foreground-2 mt-1 h-9 rounded-lg border-dashed bg-transparent"
             onClick={() => {
               setDraft(newDraft());
               setSelected(DRAFT);

@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "#lib/utils";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg border bg-clip-padding font-medium text-sm outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg:not([class*='size-'])]:size-[15px] [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/button focus-visible:border-ring focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-destructive/20 inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[15px]",
   {
     // Filled buttons are a pixel wider each side than outlined ones.
     compoundVariants: [
@@ -34,12 +34,12 @@ const buttonVariants = cva(
         default:
           "border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(22,23,26,0.2),inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-[#2a2c31] hover:bg-[#2a2c31]",
         destructive:
-          "border-(--danger-outline) bg-card text-(--status-danger-fg) hover:bg-(--alert-danger-bg) focus-visible:border-destructive/40 focus-visible:ring-destructive/20",
+          "bg-card focus-visible:border-destructive/40 focus-visible:ring-destructive/20 border-(--danger-outline) text-(--status-danger-fg) hover:bg-(--alert-danger-bg)",
         ghost:
-          "border-transparent text-foreground-2 hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground",
-        link: "h-auto border-transparent px-0 text-accent-ink underline-offset-4 hover:underline",
+          "text-foreground-2 hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground border-transparent",
+        link: "text-accent-ink h-auto border-transparent px-0 underline-offset-4 hover:underline",
         outline:
-          "border-input bg-card text-foreground shadow-[0_1px_1px_rgba(22,23,26,0.04)] hover:bg-sunken aria-expanded:bg-hover",
+          "border-input bg-card text-foreground hover:bg-sunken aria-expanded:bg-hover shadow-[0_1px_1px_rgba(22,23,26,0.04)]",
         secondary:
           "border-input bg-card text-foreground hover:bg-hover aria-expanded:bg-hover",
       },

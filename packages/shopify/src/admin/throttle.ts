@@ -197,7 +197,7 @@ export const sendWithRetry = async (
     uncertainRetries: 0,
   };
 
-  for (;;) {
+  while (true) {
     options.signal?.throwIfAborted();
     const hold = waitBeforeRequestMs(shopDomain, options.expectedCost);
     if (hold > 0) {

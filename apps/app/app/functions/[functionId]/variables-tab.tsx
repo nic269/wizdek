@@ -106,7 +106,7 @@ export function VariablesTab({
         />
       ) : null}
       {variables.data && variables.data.length > 0 ? (
-        <ul className="divide-y divide-border rounded-md border border-border">
+        <ul className="divide-border border-border divide-y rounded-md border">
           {variables.data.map((variable) => (
             <li
               className="flex items-center justify-between gap-2 px-3 py-2"

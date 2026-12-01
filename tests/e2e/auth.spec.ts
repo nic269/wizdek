@@ -16,7 +16,7 @@ const APP_ORIGIN = new URL(
   process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
 ).origin;
 const RESET_SUBJECT_PREFIX = "Reset your ";
-const SIGN_IN_URL_PATTERN = /\/sign-in$/;
+const SIGN_IN_URL_PATTERN = /\/sign-in(?:\?|$)/;
 const VERIFICATION_URL_PATTERN = /\/verify-email\?/;
 const WEB_URL_PATTERN = /https?:\/\/\S+/;
 const outboxDirectory = resolve(
@@ -132,6 +132,16 @@ test("user can sign up, view dashboard session, and sign out", async ({
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(SIGN_IN_URL_PATTERN);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+
+  const destination = "/settings?tab=account";
+  await page.goto(destination);
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("callbackUrl") === destination
+  );
+  await page.getByPlaceholder("you@example.com").fill(email);
+  await page.getByPlaceholder("Password").fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(new URL(destination, APP_ORIGIN).href);
 });
 
 test("unverified users cannot open protected app surfaces", async ({

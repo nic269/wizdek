@@ -177,7 +177,7 @@ export function SiteConfig({
                 />
               ))}
               {!cronJobs.length && (
-                <p className="py-6 text-center text-muted-foreground text-sm">
+                <p className="text-muted-foreground py-6 text-center text-sm">
                   No cronjobs are registered.
                 </p>
               )}
@@ -198,12 +198,12 @@ function CronSyntaxHelp() {
   return (
     <aside
       aria-label="Cron syntax help"
-      className="flex flex-col gap-3 rounded-card bg-sunken p-4 shadow-[inset_0_0_0_1px_var(--border)]"
+      className="rounded-card bg-sunken flex flex-col gap-3 p-4 shadow-[inset_0_0_0_1px_var(--border)]"
     >
-      <h3 className="font-medium text-faint text-xs uppercase tracking-[0.06em]">
+      <h3 className="text-faint text-xs font-medium tracking-[0.06em] uppercase">
         Cron syntax
       </h3>
-      <pre className="font-mono text-foreground-2 text-xs leading-[22px] tracking-[-0.01em]">
+      <pre className="text-foreground-2 font-mono text-xs leading-[22px] tracking-[-0.01em]">
         {`┌ minute      0–59
 │ ┌ hour      0–23
 │ │ ┌ day     1–31
@@ -211,7 +211,7 @@ function CronSyntaxHelp() {
 │ │ │ │ ┌ weekday 0–6
 * * * * *`}
       </pre>
-      <div className="h-px bg-border" />
+      <div className="bg-border h-px" />
       <dl className="flex flex-col gap-1.5 text-sm">
         {(
           [
@@ -228,7 +228,7 @@ function CronSyntaxHelp() {
           </div>
         ))}
       </dl>
-      <div className="h-px bg-border" />
+      <div className="bg-border h-px" />
       <p className="text-muted-foreground text-xs">
         Run immediately queues the job once and records an operation. On
         production it asks for confirmation.

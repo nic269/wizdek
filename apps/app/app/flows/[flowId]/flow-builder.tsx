@@ -126,7 +126,7 @@ function BuilderHeader({
             <ListChecks />
             Validate
             {issueCount > 0 ? (
-              <span className="min-w-[18px] rounded-full bg-(--status-warning-bg) px-[5px] text-center font-semibold text-(--status-warning-fg) text-xs leading-[18px]">
+              <span className="min-w-[18px] rounded-full bg-(--status-warning-bg) px-[5px] text-center text-xs leading-[18px] font-semibold text-(--status-warning-fg)">
                 {issueCount}
               </span>
             ) : null}
@@ -142,7 +142,7 @@ function BuilderHeader({
               variant="outline"
             >
               {editor.isSaving ? "Saving…" : "Save"}
-              <kbd className="font-medium text-muted-foreground text-xs tabular-nums">
+              <kbd className="text-muted-foreground text-xs font-medium tabular-nums">
                 ⌘S
               </kbd>
             </Button>
@@ -177,7 +177,7 @@ function BuilderHeader({
         { href: "/flows", label: "Flows" },
         {
           label: (
-            <h1 className="truncate font-[550] text-foreground text-sm">
+            <h1 className="text-foreground truncate text-sm font-[550]">
               {flow.name}
             </h1>
           ),
@@ -187,7 +187,7 @@ function BuilderHeader({
         <div className="flex min-w-0 items-center gap-2.5">
           <StatusBadge status={flow.status} />
           {canManage ? null : (
-            <span className="inline-flex h-[22px] items-center gap-[5px] rounded-full border border-input px-2 font-medium text-foreground-2 text-xs">
+            <span className="border-input text-foreground-2 inline-flex h-[22px] items-center gap-[5px] rounded-full border px-2 text-xs font-medium">
               <Lock className="size-[11px]" />
               Read-only
             </span>
@@ -198,7 +198,7 @@ function BuilderHeader({
             savedAt={editor.savedAt}
             version={editor.version}
           />
-          <span aria-hidden="true" className="h-5 w-px bg-border" />
+          <span aria-hidden="true" className="bg-border h-5 w-px" />
           <NavTabs
             aria-label="Flow sections"
             linkComponent={Link}
@@ -228,11 +228,11 @@ function BuilderHeader({
 const BuilderSkeleton = () => (
   <div className="flex flex-1 flex-col" role="status">
     <span className="sr-only">Loading flow</span>
-    <div className="flex items-center gap-3 border-border border-b px-3.5 py-3.5">
+    <div className="border-border flex items-center gap-3 border-b px-3.5 py-3.5">
       <Shimmer className="w-40" />
       <Shimmer className="w-20" />
     </div>
-    <div className="flex-1 bg-sunken" />
+    <div className="bg-sunken flex-1" />
   </div>
 );
 
@@ -455,7 +455,7 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
               />
             ) : null}
           </div>
-          <div className="flex w-[340px] flex-none flex-col border-border border-l bg-card">
+          <div className="border-border bg-card flex w-[340px] flex-none flex-col border-l">
             {selected ? (
               <NodeConfigPanel
                 action={findFlowAction(

@@ -130,7 +130,7 @@ const FileMenu = ({
       render={
         <Button
           aria-label={`Actions for ${path}`}
-          className="size-6 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
+          className="text-muted-foreground size-6 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
           size="icon-sm"
           variant="ghost"
         />
@@ -177,14 +177,14 @@ export function FileTree({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="flex h-9 items-center justify-between border-border border-b pr-1.5 pl-3">
-        <span className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
+      <div className="border-border flex h-9 items-center justify-between border-b pr-1.5 pl-3">
+        <span className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
           Files
         </span>
         {canManage ? (
           <Button
             aria-label="New file"
-            className="size-7 text-muted-foreground"
+            className="text-muted-foreground size-7"
             onClick={() => setIsAdding(true)}
             size="icon-sm"
             title="New file"
@@ -215,7 +215,7 @@ export function FileTree({
           if (row.kind === "folder") {
             return (
               <div
-                className="flex h-7 items-center truncate text-muted-foreground text-sm"
+                className="text-muted-foreground flex h-7 items-center truncate text-sm"
                 key={`folder:${row.path}`}
                 style={indent}
               >
@@ -249,8 +249,8 @@ export function FileTree({
           return (
             <div
               className={cn(
-                "group flex h-7 items-center gap-1 pr-1.5 text-sm hover:bg-hover",
-                isActive && "bg-hover font-medium text-foreground"
+                "group hover:bg-hover flex h-7 items-center gap-1 pr-1.5 text-sm",
+                isActive && "bg-hover text-foreground font-medium"
               )}
               key={row.path}
               style={indent}
@@ -262,13 +262,13 @@ export function FileTree({
                 onClick={() => editor.open(row.path)}
                 type="button"
               >
-                <FileCode className="size-3.5 shrink-0 text-muted-foreground" />
+                <FileCode className="text-muted-foreground size-3.5 shrink-0" />
                 <span className="truncate">{row.name}</span>
                 {editor.dirtyPaths.has(row.path) ? (
                   <>
                     <span
                       aria-hidden="true"
-                      className="size-1.5 shrink-0 rounded-full bg-foreground-2"
+                      className="bg-foreground-2 size-1.5 shrink-0 rounded-full"
                     />
                     <span className="sr-only">(unsaved)</span>
                   </>

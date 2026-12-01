@@ -36,7 +36,7 @@ function PopoverContent({
       >
         <PopoverPrimitive.Popup
           className={cn(
-            "data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-closed:fade-out-0 z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 rounded-menu border border-border bg-popover p-2.5 text-popover-foreground text-sm shadow-popover outline-hidden duration-100 data-closed:animate-out data-open:animate-in",
+            "data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-closed:fade-out-0 rounded-menu border-border bg-popover text-popover-foreground shadow-popover data-closed:animate-out data-open:animate-in z-50 flex w-72 origin-(--transform-origin) flex-col gap-2.5 border p-2.5 text-sm outline-hidden duration-100",
             className
           )}
           data-slot="popover-content"

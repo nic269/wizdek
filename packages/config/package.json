@@ -10,17 +10,18 @@
     "./navigation": "./src/navigation.ts",
     "./routes": "./src/routes.ts",
     "./plans": "./src/plans.ts",
+    "./security-headers": "./src/security-headers.ts",
     "./templates": "./src/templates.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:unit": "vitest run --passWithNoTests",
-    "test:integration": "echo 'no integration tests for @repo/config'"
+    "test:integration": "echo 'no integration tests for @repo/config'",
+    "test:unit": "vitest run --passWithNoTests"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   }
 }

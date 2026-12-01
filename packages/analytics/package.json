@@ -9,12 +9,12 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:unit": "vitest run --passWithNoTests",
-    "test:integration": "echo 'analytics integration tests require provider credentials'"
+    "test:integration": "echo 'analytics integration tests require provider credentials'",
+    "test:unit": "vitest run --passWithNoTests"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   }
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { GET, POST } from "../../../api/bridge/route";
+import { GET as importGET } from "../../../api/import-file/route";
+
 const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   catalog: vi.fn().mockResolvedValue({ jobs: [], shopify: { stores: [] } }),
@@ -42,9 +45,6 @@ vi.mock("../../server/oms-api/client", () => ({
   },
 }));
 
-import { GET, POST } from "../../../api/bridge/route";
-import { GET as importGET } from "../../../api/import-file/route";
-
 const body = (action: string) =>
   new Request("http://localhost/works/oms-management/api/bridge", {
     body: JSON.stringify({
@@ -86,22 +86,25 @@ describe("direct management routes", () => {
       expect.objectContaining({ outcome: "succeeded" })
     );
   });
-  it.each([
-    "download.original",
-  ])("downloads %s without an API connection", async (action) => {
-    const response = await POST(body(action));
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-disposition")).toContain("attachment");
-    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-  });
-  it.each([
-    "download.waybill",
-    "download.documents",
-  ])("rejects removed action %s", async (action) => {
-    await expect(POST(body(action))).rejects.toMatchObject({
-      name: "ZodError",
-    });
-  });
+  it.each(["download.original"])(
+    "downloads %s without an API connection",
+    async (action) => {
+      const response = await POST(body(action));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-disposition")).toContain(
+        "attachment"
+      );
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+  );
+  it.each(["download.waybill", "download.documents"])(
+    "rejects removed action %s",
+    async (action) => {
+      await expect(POST(body(action))).rejects.toMatchObject({
+        name: "ZodError",
+      });
+    }
+  );
   it("downloads a workflow original using only its DB-scoped service", async () => {
     const response = await importGET(
       new Request(

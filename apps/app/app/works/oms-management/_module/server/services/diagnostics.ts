@@ -3,6 +3,8 @@ import { invariant } from "../errors";
 import type { Connection } from "../profiles/schema";
 import { redact } from "../redact";
 import { probe } from "../target/compatibility";
+
+import { workflowRuns } from "./workflow-logs";
 export async function accountOptions(db: PoolClient, connection: Connection) {
   const result = await db.query(
     `SELECT a.id,a.name,
@@ -23,8 +25,6 @@ export {
   workflowOptions,
   workflowRuns,
 } from "./workflow-logs";
-
-import { workflowRuns } from "./workflow-logs";
 export async function overview(db: PoolClient, connection: Connection) {
   const compatibility = await probe(db);
   const failures = compatibility.features.includes("logs")

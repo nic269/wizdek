@@ -1,13 +1,13 @@
+import { keys } from "./keys";
+import { createLocalStorageProvider } from "./providers/local";
+import { createMemoryStorageProvider } from "./providers/memory";
+import { createS3StorageProvider, isS3StorageConfigured } from "./providers/s3";
+
 export * from "./keys";
 export * from "./provider";
 export * from "./providers/local";
 export * from "./providers/memory";
 export * from "./providers/s3";
-
-import { keys } from "./keys";
-import { createLocalStorageProvider } from "./providers/local";
-import { createMemoryStorageProvider } from "./providers/memory";
-import { createS3StorageProvider, isS3StorageConfigured } from "./providers/s3";
 
 export interface StorageProviderStatus {
   configured: boolean;

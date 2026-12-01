@@ -59,21 +59,21 @@ export const AccountMenu = ({
         render={
           <Button
             aria-label={`Open account menu for ${name}`}
-            className="h-auto w-full justify-start in-data-[collapsed=true]:justify-center gap-2.5 rounded-lg in-data-[collapsed=true]:p-1.5 px-2 py-1.5 text-left font-normal text-sidebar-foreground hover:bg-sidebar-hover aria-expanded:bg-sidebar-hover"
+            className="text-sidebar-foreground hover:bg-sidebar-hover aria-expanded:bg-sidebar-hover h-auto w-full justify-start gap-2.5 rounded-lg px-2 py-1.5 text-left font-normal in-data-[collapsed=true]:justify-center in-data-[collapsed=true]:p-1.5"
             variant="ghost"
           />
         }
       >
         <span
           aria-hidden="true"
-          className="grid size-6 shrink-0 place-items-center rounded-full bg-[#dfe7f6] font-semibold text-(--status-info-fg) text-xs"
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-[#dfe7f6] text-xs font-semibold text-(--status-info-fg)"
         >
           {initialsOf(name)}
         </span>
-        <span className="in-data-[collapsed=true]:hidden min-w-0 flex-1 truncate text-foreground-2 text-sm">
+        <span className="text-foreground-2 min-w-0 flex-1 truncate text-sm in-data-[collapsed=true]:hidden">
           {name}
         </span>
-        <Ellipsis className="in-data-[collapsed=true]:hidden size-3.5 text-faint" />
+        <Ellipsis className="text-faint size-3.5 in-data-[collapsed=true]:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
@@ -82,12 +82,12 @@ export const AccountMenu = ({
         sideOffset={6}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="truncate p-2 font-normal text-muted-foreground text-xs">
+          <DropdownMenuLabel className="text-muted-foreground truncate p-2 text-xs font-normal">
             {email}
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuItem
-          className="gap-[9px] px-2 py-[7px] font-medium text-sm"
+          className="gap-[9px] px-2 py-[7px] text-sm font-medium"
           render={<Link href="/settings" />}
         >
           <Settings className="size-[15px]" />
@@ -95,7 +95,7 @@ export const AccountMenu = ({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="gap-[9px] px-2 py-[7px] font-medium text-sm"
+          className="gap-[9px] px-2 py-[7px] text-sm font-medium"
           disabled={isPending}
           onClick={handleSignOut}
         >

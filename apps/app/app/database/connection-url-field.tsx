@@ -34,7 +34,7 @@ export function ConnectionUrlField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <div className="flex gap-1.5">
         <div className="relative flex-1">
-          <Lock className="pointer-events-none absolute top-[10px] left-2.5 size-3.5 text-muted-foreground" />
+          <Lock className="text-muted-foreground pointer-events-none absolute top-[10px] left-2.5 size-3.5" />
           <Input
             autoComplete="off"
             className="pl-[30px] font-mono text-sm"
@@ -61,7 +61,7 @@ export function ConnectionUrlField({
       </div>
       <p className="text-muted-foreground text-xs leading-[1.4]">{hint}</p>
       {scheme ? (
-        <p className="text-(--status-danger-fg) text-xs leading-[1.4]">
+        <p className="text-xs leading-[1.4] text-(--status-danger-fg)">
           {scheme} databases are not supported yet. Only PostgreSQL URLs
           (postgresql:// or postgres://) can be used.
         </p>

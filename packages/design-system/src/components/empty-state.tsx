@@ -29,15 +29,15 @@ export const EmptyState = ({
   >
     {icon && !iconTile ? <div className="mb-1">{icon}</div> : null}
     {icon && iconTile ? (
-      <div className="grid size-11 place-items-center rounded-card bg-sunken text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] [&_svg]:size-5">
+      <div className="rounded-card bg-sunken text-muted-foreground grid size-11 place-items-center shadow-[inset_0_0_0_1px_var(--border)] [&_svg]:size-5">
         {icon}
       </div>
     ) : null}
-    <h2 className="font-semibold text-sm leading-[22px] tracking-[-0.01em]">
+    <h2 className="text-sm leading-[22px] font-semibold tracking-[-0.01em]">
       {title}
     </h2>
     {description ? (
-      <p className="max-w-[420px] text-pretty text-muted-foreground text-sm leading-normal">
+      <p className="text-muted-foreground max-w-[420px] text-sm leading-normal text-pretty">
         {description}
       </p>
     ) : null}

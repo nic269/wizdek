@@ -110,11 +110,11 @@ export const BrandMark = ({ size = 28 }: { size?: number }) => (
 
 const Indicator = ({ indicator }: { indicator: AppShellIndicator }) =>
   indicator.tone === "warning" ? (
-    <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-(--status-warning-bg) px-[5px] font-semibold text-(--status-warning-fg) text-xs tabular-nums leading-none">
+    <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-(--status-warning-bg) px-[5px] text-xs leading-none font-semibold text-(--status-warning-fg) tabular-nums">
       {indicator.label}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 text-sidebar-muted text-xs tabular-nums leading-none">
+    <span className="text-sidebar-muted inline-flex items-center gap-1.5 text-xs leading-none tabular-nums">
       <span
         aria-hidden="true"
         className={cn(
@@ -157,11 +157,11 @@ const NavLink = ({
   <Link
     aria-current={active ? "page" : undefined}
     className={cn(
-      "flex items-center gap-2.5 rounded-[7px] px-2 font-[450] text-foreground-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+      "text-foreground-2 focus-visible:ring-sidebar-ring flex items-center gap-2.5 rounded-[7px] px-2 text-sm font-[450] transition-colors outline-none focus-visible:ring-2",
       mobile ? "h-11 rounded-lg px-2.5" : "h-8",
-      item.nested && "ml-5 border-sidebar-border border-l pl-3",
+      item.nested && "border-sidebar-border ml-5 border-l pl-3",
       active
-        ? "bg-sidebar-active font-[550] text-foreground shadow-(--sidebar-active-shadow)"
+        ? "bg-sidebar-active text-foreground font-[550] shadow-(--sidebar-active-shadow)"
         : "hover:bg-sidebar-hover hover:text-foreground"
     )}
     href={item.href}
@@ -213,7 +213,7 @@ const NavList = ({
   return (
     <nav
       aria-label="Main"
-      className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]"
+      className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col gap-2.5 overflow-x-hidden overflow-y-auto"
     >
       {groups.map((group) => {
         const open = !closed.includes(group.label);
@@ -222,7 +222,7 @@ const NavList = ({
             {group.label ? (
               <button
                 aria-expanded={open}
-                className="flex h-7 w-full items-center gap-1.5 rounded-[7px] px-2 text-left font-semibold text-faint text-xs uppercase leading-none tracking-[0.06em] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="text-faint hover:text-foreground focus-visible:ring-sidebar-ring flex h-7 w-full items-center gap-1.5 rounded-[7px] px-2 text-left text-xs leading-none font-semibold tracking-[0.06em] uppercase outline-none focus-visible:ring-2"
                 onClick={() => toggle(group.label)}
                 type="button"
               >
@@ -266,7 +266,7 @@ const RailDot = ({ tone }: { tone: AppShellIndicator["tone"] }) => (
   <span
     aria-hidden="true"
     className={cn(
-      "absolute top-[7px] right-[7px] size-[7px] rounded-full border-[1.5px] border-sidebar",
+      "border-sidebar absolute top-[7px] right-[7px] size-[7px] rounded-full border-[1.5px]",
       DOT_TONES[tone]
     )}
   />
@@ -336,11 +336,11 @@ const RailGroup = ({
       <PopoverContent
         align="start"
         alignOffset={-6}
-        className="w-[216px] gap-0.5 rounded-xl border-0 bg-flyout p-1.5 text-flyout-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_18px_40px_-12px_rgba(0,0,0,0.45)]"
+        className="bg-flyout text-flyout-foreground w-[216px] gap-0.5 rounded-xl border-0 p-1.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_18px_40px_-12px_rgba(0,0,0,0.45)]"
         side="right"
         sideOffset={10}
       >
-        <div className="px-2 pt-1.5 pb-1 font-semibold text-flyout-muted text-xs uppercase tracking-[0.06em]">
+        <div className="text-flyout-muted px-2 pt-1.5 pb-1 text-xs font-semibold tracking-[0.06em] uppercase">
           {group.label}
         </div>
         {items.map((item) => {
@@ -349,7 +349,7 @@ const RailGroup = ({
             <Link
               aria-current={current ? "page" : undefined}
               className={cn(
-                "flex h-8 items-center gap-2.5 rounded-lg px-2 font-[450] text-sm outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-[#8fa4f0] [&_svg]:size-4",
+                "flex h-8 items-center gap-2.5 rounded-lg px-2 text-sm font-[450] outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-[#8fa4f0] [&_svg]:size-4",
                 current
                   ? "bg-white/12 font-[550] text-white [&_svg]:text-white"
                   : "[&_svg]:text-flyout-muted"
@@ -361,7 +361,7 @@ const RailGroup = ({
               {item.icon}
               <span className="flex-1 truncate">{item.label}</span>
               {item.indicator ? (
-                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#4a3810] px-[5px] font-semibold text-[#f2cf7a] text-xs tabular-nums">
+                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#4a3810] px-[5px] text-xs font-semibold text-[#f2cf7a] tabular-nums">
                   {item.indicator.label}
                 </span>
               ) : null}
@@ -374,7 +374,7 @@ const RailGroup = ({
 };
 
 const RailRule = () => (
-  <span aria-hidden="true" className="my-1.5 h-px w-5 flex-none bg-input" />
+  <span aria-hidden="true" className="bg-input my-1.5 h-px w-5 flex-none" />
 );
 
 /** The 60px rail: icon logo and version, icons, flyouts for groups. */
@@ -404,7 +404,7 @@ const Rail = ({
             <button
               aria-keyshortcuts="Meta+B"
               aria-label="Expand navigation"
-              className="absolute inset-0.5 grid place-items-center rounded-[10px] bg-card text-foreground opacity-0 shadow-[0_0_0_1px_var(--input),0_1px_2px_rgba(22,23,26,0.06)] outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/logo:opacity-100"
+              className="bg-card text-foreground focus-visible:ring-sidebar-ring absolute inset-0.5 grid place-items-center rounded-[10px] opacity-0 shadow-[0_0_0_1px_var(--input),0_1px_2px_rgba(22,23,26,0.06)] transition-opacity outline-none group-hover/logo:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
               onClick={onExpand}
               type="button"
             />
@@ -419,7 +419,7 @@ const Rail = ({
       </Tooltip>
     </div>
     {brand.version ? (
-      <span className="mb-2 font-medium text-faint text-xs tabular-nums leading-[14px]">
+      <span className="text-faint mb-2 text-xs leading-[14px] font-medium tabular-nums">
         {brand.version}
       </span>
     ) : null}
@@ -531,9 +531,9 @@ export const AppShell = ({
   }, [collapsed, onCollapsedChange]);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-sidebar text-sidebar-foreground min-[820px]:flex-row">
+    <div className="bg-sidebar text-sidebar-foreground flex h-dvh flex-col overflow-hidden min-[820px]:flex-row">
       <a
-        className="sr-only z-50 rounded-lg bg-card px-3 py-2 text-foreground focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="bg-card text-foreground sr-only z-50 rounded-lg px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
         href="#main-content"
       >
         Skip to content
@@ -564,11 +564,11 @@ export const AppShell = ({
                 aria-label={
                   home ? `${brand.name}, go to ${home.label}` : brand.name
                 }
-                className="flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-[7px] py-0.5 text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="text-brand-ink focus-visible:ring-sidebar-ring flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-[7px] py-0.5 outline-none focus-visible:ring-2"
                 href={home?.href ?? "/"}
               >
                 <BrandLogo height={17} />
-                <span className="font-medium text-faint text-xs tabular-nums leading-[14px]">
+                <span className="text-faint text-xs leading-[14px] font-medium tabular-nums">
                   {brand.meta}
                 </span>
               </HomeLink>
@@ -578,7 +578,7 @@ export const AppShell = ({
                     <Button
                       aria-keyshortcuts="Meta+B"
                       aria-label="Collapse navigation"
-                      className="grid size-7 place-items-center rounded-md text-sidebar-muted outline-none hover:bg-sidebar-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                      className="text-sidebar-muted hover:bg-sidebar-hover hover:text-foreground focus-visible:ring-sidebar-ring grid size-7 place-items-center rounded-md outline-none focus-visible:ring-2"
                       onClick={() => onCollapsedChange(true)}
                       type="button"
                       variant="ghost"
@@ -601,14 +601,14 @@ export const AppShell = ({
             <Button
               aria-keyshortcuts="Meta+K"
               aria-label="Search and commands"
-              className="mx-0.5 mb-1.5 flex h-8 items-center gap-2 rounded-[7px] bg-sidebar-field px-2.5 text-faint text-sm shadow-[0_0_0_1px_var(--border)] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="bg-sidebar-field text-faint hover:text-foreground focus-visible:ring-sidebar-ring mx-0.5 mb-1.5 flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-sm shadow-[0_0_0_1px_var(--border)] outline-none focus-visible:ring-2"
               onClick={onSearch}
               type="button"
               variant="ghost"
             >
               <Search className="size-[14px] shrink-0" />
               <span className="flex-1 text-left">Search</span>
-              <kbd className="rounded bg-sunken px-[5px] py-px font-medium text-muted-foreground text-xs leading-[14px] shadow-[0_0_0_1px_var(--border)]">
+              <kbd className="bg-sunken text-muted-foreground rounded px-[5px] py-px text-xs leading-[14px] font-medium shadow-[0_0_0_1px_var(--border)]">
                 ⌘K
               </kbd>
             </Button>
@@ -635,7 +635,7 @@ export const AppShell = ({
       <header className="flex h-[52px] flex-none items-center gap-2.5 px-3 min-[820px]:hidden">
         <Button
           aria-label="Open navigation"
-          className="grid size-9 place-items-center rounded-lg text-sidebar-foreground"
+          className="text-sidebar-foreground grid size-9 place-items-center rounded-lg"
           onClick={() => setSheetOpen(true)}
           type="button"
           variant="ghost"
@@ -645,10 +645,10 @@ export const AppShell = ({
         <span className="text-brand-ink">
           <BrandMark size={26} />
         </span>
-        <div className="flex-1 truncate font-semibold text-sm">{pageTitle}</div>
+        <div className="flex-1 truncate text-sm font-semibold">{pageTitle}</div>
         <Button
           aria-label="Search and commands"
-          className="grid size-9 place-items-center rounded-lg text-sidebar-foreground"
+          className="text-sidebar-foreground grid size-9 place-items-center rounded-lg"
           onClick={onSearch}
           type="button"
           variant="ghost"
@@ -668,17 +668,17 @@ export const AppShell = ({
         open={sheetOpen}
       >
         <SheetContent
-          className="w-[300px] gap-3 rounded-r-[20px] bg-sidebar px-3 py-4 text-sidebar-foreground"
+          className="bg-sidebar text-sidebar-foreground w-[300px] gap-3 rounded-r-[20px] px-3 py-4"
           showCloseButton={false}
           side="left"
         >
-          <div className="flex items-center gap-2 px-1.5 text-brand-ink">
+          <div className="text-brand-ink flex items-center gap-2 px-1.5">
             <BrandLogo height={17} />
             <SheetTitle className="sr-only">{brand.name}</SheetTitle>
             <span className="flex-1" />
             <Button
               aria-label="Close navigation"
-              className="grid size-8 place-items-center text-sidebar-muted"
+              className="text-sidebar-muted grid size-8 place-items-center"
               onClick={() => setSheetOpen(false)}
               type="button"
               variant="ghost"
@@ -709,17 +709,17 @@ export const AppShell = ({
       >
         <div
           className={cn(
-            "relative flex min-w-0 flex-1 flex-col overflow-auto rounded-panel bg-card text-foreground shadow-panel",
+            "rounded-panel bg-card text-foreground shadow-panel relative flex min-w-0 flex-1 flex-col overflow-auto",
             risk === "production" &&
               "shadow-[0_0_0_1px_var(--prod-line),0_0_0_4px_var(--prod-soft),0_12px_32px_-18px_rgba(201,58,44,0.25)]"
           )}
           data-risk={risk}
         >
           <ShellHeaderProvider value={header.slots}>
-            <div className="sticky top-0 z-20 flex-none bg-card">
+            <div className="bg-card sticky top-0 z-20 flex-none">
               <header
                 className={cn(
-                  "flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-border border-b py-2 pr-4 pl-5",
+                  "border-border flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 pr-4 pl-5",
                   risk === "production" && "border-prod-line bg-prod-soft"
                 )}
               >

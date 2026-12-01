@@ -37,18 +37,18 @@ describe("session helpers", () => {
     });
   });
 
-  it.each([
-    "INVITED",
-    "SUSPENDED",
-  ] as const)("returns null for %s users", async (status) => {
-    vi.mocked(auth.api.getSession).mockResolvedValue(session as never);
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      emailVerified: true,
-      status,
-    } as never);
+  it.each(["INVITED", "SUSPENDED"] as const)(
+    "returns null for %s users",
+    async (status) => {
+      vi.mocked(auth.api.getSession).mockResolvedValue(session as never);
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        emailVerified: true,
+        status,
+      } as never);
 
-    await expect(getCurrentSession(new Headers())).resolves.toBeNull();
-  });
+      await expect(getCurrentSession(new Headers())).resolves.toBeNull();
+    }
+  );
 
   it("returns null when the session user no longer exists", async () => {
     vi.mocked(auth.api.getSession).mockResolvedValue(session as never);

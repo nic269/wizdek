@@ -35,7 +35,7 @@ export const SegmentedControl = <Value extends string>({
 }) => (
   <ToggleGroup
     aria-label={ariaLabel}
-    className={cn("gap-0.5 rounded-lg bg-hover p-0.5", className)}
+    className={cn("bg-hover gap-0.5 rounded-lg p-0.5", className)}
     onValueChange={([picked]) => {
       if (picked !== undefined) {
         onValueChange(picked as Value);
@@ -47,7 +47,7 @@ export const SegmentedControl = <Value extends string>({
     {options.map((option) => (
       <ToggleGroupItem
         className={cn(
-          "h-[26px] min-w-0 gap-1.5 rounded-md! px-2.5! font-medium text-muted-foreground text-sm hover:bg-transparent hover:text-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,.06)] [&_svg:not([class*='size-'])]:size-3.5",
+          "text-muted-foreground hover:text-foreground data-pressed:bg-card data-pressed:text-foreground h-[26px] min-w-0 gap-1.5 rounded-md! px-2.5! text-sm font-medium hover:bg-transparent data-pressed:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,.06)] [&_svg:not([class*='size-'])]:size-3.5",
           size === "sm" && "h-[22px] px-2! text-xs"
         )}
         disabled={option.disabled}

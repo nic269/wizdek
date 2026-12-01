@@ -166,13 +166,13 @@ const FlowRow = ({
           />
           <div className="min-w-0">
             <Link
-              className="block truncate font-semibold text-foreground text-sm leading-[1.3] hover:underline"
+              className="text-foreground block truncate text-sm leading-[1.3] font-semibold hover:underline"
               href={href}
               onClick={(event) => event.stopPropagation()}
             >
               {flow.name}
             </Link>
-            <div className="truncate text-muted-foreground text-xs leading-[1.4]">
+            <div className="text-muted-foreground truncate text-xs leading-[1.4]">
               {triggerName(flow.triggerType)} · {flow.stepCount} steps ·{" "}
               {flow.version === null ? "not saved" : `v${flow.version}`}
             </div>
@@ -189,7 +189,7 @@ const FlowRow = ({
           ) : (
             <StatusBadge tone="neutral">No runs</StatusBadge>
           )}
-          <span className="truncate text-muted-foreground text-xs">
+          <span className="text-muted-foreground truncate text-xs">
             {lastRunMeta(flow)}
           </span>
         </div>
@@ -203,7 +203,7 @@ const FlowRow = ({
         <div className="flex justify-end gap-0.5">
           <Link
             aria-label={`Runs of ${flow.name}`}
-            className="grid size-[30px] place-items-center rounded-lg text-muted-foreground hover:bg-border hover:text-foreground"
+            className="text-muted-foreground hover:bg-border hover:text-foreground grid size-[30px] place-items-center rounded-lg"
             href={`/flows/${flow.id}/runs`}
             onClick={(event) => event.stopPropagation()}
             title="Runs"
@@ -530,7 +530,7 @@ export function FlowsPanel() {
       )}
 
       {!isLoading && all.length > 0 && visible.length === 0 ? (
-        <p className="py-6 text-center text-muted-foreground text-sm">
+        <p className="text-muted-foreground py-6 text-center text-sm">
           No{" "}
           {FLOW_FILTERS.find(({ key }) => key === filter)?.label.toLowerCase()}{" "}
           flows.

@@ -88,7 +88,7 @@ export const StatusBadge = ({
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 font-medium text-xs leading-none",
+        "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs leading-none font-medium whitespace-nowrap",
         TONE_CLASSES[resolvedTone],
         className
       )}

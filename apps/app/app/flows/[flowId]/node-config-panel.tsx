@@ -85,7 +85,7 @@ const useSampleFields = (flowId: string, nodeId: string): string[] => {
 };
 
 const Kbd = ({ children }: { children: string }) => (
-  <kbd className="rounded border border-border px-[5px] py-[3px] font-medium text-foreground text-xs tabular-nums leading-none">
+  <kbd className="border-border text-foreground rounded border px-[5px] py-[3px] text-xs leading-none font-medium tabular-nums">
     {children}
   </kbd>
 );
@@ -93,8 +93,8 @@ const Kbd = ({ children }: { children: string }) => (
 /** What the settings panel shows while no step is selected. */
 export function NothingSelected({ canManage }: { canManage: boolean }) {
   return (
-    <div className="flex flex-col gap-3 px-5 py-6 text-muted-foreground text-sm leading-[1.55]">
-      <h2 className="font-semibold text-foreground text-sm leading-[1.3]">
+    <div className="text-muted-foreground flex flex-col gap-3 px-5 py-6 text-sm leading-[1.55]">
+      <h2 className="text-foreground text-sm leading-[1.3] font-semibold">
         Nothing selected
       </h2>
       <p>
@@ -162,17 +162,17 @@ export function NodeConfigPanel({
       className="flex min-h-0 flex-1 flex-col"
       data-testid="node-config-panel"
     >
-      <div className="flex items-center gap-2.5 border-border border-b px-4 py-3.5">
+      <div className="border-border flex items-center gap-2.5 border-b px-4 py-3.5">
         <CategoryChip
           category={category}
           nodeType={node.data.nodeType}
           size={32}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold text-sm leading-[1.25]">
+          <h2 className="truncate text-sm leading-[1.25] font-semibold">
             {node.data.name || nodeType?.label || node.data.nodeType}
           </h2>
-          <p className="line-clamp-2 text-muted-foreground text-xs leading-[1.3]">
+          <p className="text-muted-foreground line-clamp-2 text-xs leading-[1.3]">
             {nodeType?.description}
           </p>
         </div>
@@ -209,9 +209,9 @@ export function NodeConfigPanel({
             </ul>
           </InlineAlert>
         ) : null}
-        <div className="flex flex-col gap-2 border-border border-t pt-3.5">
+        <div className="border-border flex flex-col gap-2 border-t pt-3.5">
           <div className="flex items-center gap-1.5">
-            <span className="flex-1 font-medium text-sm">
+            <span className="flex-1 text-sm font-medium">
               Fields from previous steps
             </span>
             {sampleFields.length > 0 ? (
@@ -224,7 +224,7 @@ export function NodeConfigPanel({
             <div className="flex flex-wrap gap-[5px]">
               {sampleFields.map((field) => (
                 <span
-                  className="inline-flex items-center gap-1 rounded border px-1.5 font-medium text-xs tabular-nums"
+                  className="inline-flex items-center gap-1 rounded border px-1.5 text-xs font-medium tabular-nums"
                   key={field}
                 >
                   {fieldTemplate(field)}

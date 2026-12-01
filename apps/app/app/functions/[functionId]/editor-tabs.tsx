@@ -10,7 +10,7 @@ export function EditorTabs({ editor }: { editor: FunctionEditor }) {
   return (
     <div
       aria-label="Open files"
-      className="flex h-9 shrink-0 overflow-x-auto border-border border-b bg-sunken"
+      className="border-border bg-sunken flex h-9 shrink-0 overflow-x-auto border-b"
       role="tablist"
     >
       {editor.openPaths.map((path) => {
@@ -19,7 +19,7 @@ export function EditorTabs({ editor }: { editor: FunctionEditor }) {
         return (
           <div
             className={cn(
-              "group flex shrink-0 items-center border-border border-r text-sm",
+              "group border-border flex shrink-0 items-center border-r text-sm",
               isActive
                 ? "bg-card text-foreground shadow-[inset_0_-2px_0_var(--foreground)]"
                 : "text-muted-foreground hover:text-foreground"
@@ -39,7 +39,7 @@ export function EditorTabs({ editor }: { editor: FunctionEditor }) {
                 <>
                   <span
                     aria-hidden="true"
-                    className="size-1.5 rounded-full bg-foreground-2"
+                    className="bg-foreground-2 size-1.5 rounded-full"
                   />
                   <span className="sr-only">(unsaved)</span>
                 </>
@@ -47,7 +47,7 @@ export function EditorTabs({ editor }: { editor: FunctionEditor }) {
             </button>
             <button
               aria-label={`Close ${path}`}
-              className="mr-1.5 grid size-5 place-items-center rounded text-muted-foreground opacity-0 hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[active=true]:opacity-100"
+              className="text-muted-foreground hover:bg-hover hover:text-foreground mr-1.5 grid size-5 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[active=true]:opacity-100"
               data-active={isActive}
               onClick={() => editor.close(path)}
               type="button"

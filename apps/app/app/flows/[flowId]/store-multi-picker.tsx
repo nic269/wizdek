@@ -20,7 +20,7 @@ export function StoreMultiPicker({
   return (
     <fieldset
       aria-label={label}
-      className="flex max-h-[260px] flex-col overflow-y-auto rounded-card bg-card shadow-card"
+      className="rounded-card bg-card shadow-card flex max-h-[260px] flex-col overflow-y-auto"
       disabled={disabled}
     >
       {stores.map((store) => {
@@ -28,7 +28,7 @@ export function StoreMultiPicker({
         return (
           <label
             className={cn(
-              "flex cursor-pointer items-center gap-2.5 border-border border-b px-3 py-[9px] text-left text-sm last:border-b-0",
+              "border-border flex cursor-pointer items-center gap-2.5 border-b px-3 py-[9px] text-left text-sm last:border-b-0",
               selected ? "bg-sunken" : "hover:bg-sunken"
             )}
             htmlFor={`store-${store.id}`}

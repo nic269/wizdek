@@ -94,9 +94,12 @@ describe("network policy", () => {
     ["::ffff:127.0.0.1", true, true],
     ["2001:db8::1", false, false],
     ["8.8.8.8", false, false],
-  ])("classifies %s with allowLoopback=%s", (address, allowLoopback, expected) => {
-    expect(forbiddenAddress(address, allowLoopback)).toBe(expected);
-  });
+  ])(
+    "classifies %s with allowLoopback=%s",
+    (address, allowLoopback, expected) => {
+      expect(forbiddenAddress(address, allowLoopback)).toBe(expected);
+    }
+  );
 
   it("accepts an explicitly allowlisted loopback database in local mode", async () => {
     await expect(validateNetwork(connection, config)).resolves.toEqual({

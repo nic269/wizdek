@@ -65,7 +65,7 @@ export const KindBadge = ({ query }: { query: string }) => {
   return (
     <span
       className={cn(
-        "flex-none rounded-[3px] px-1 font-semibold text-xs tabular-nums leading-4",
+        "flex-none rounded-[3px] px-1 text-xs leading-4 font-semibold tabular-nums",
         KIND_BADGES[kind]
       )}
       title={kind}
@@ -118,7 +118,7 @@ const SavedRow = ({
     );
   }
   return (
-    <div className="group flex items-start gap-1 rounded-md hover:bg-hover">
+    <div className="group hover:bg-hover flex items-start gap-1 rounded-md">
       <Button
         aria-label={`Load ${savedQuery.name}`}
         className="h-auto min-w-0 flex-1 items-start justify-start gap-2 px-1.5 py-[7px] text-left font-normal hover:bg-transparent"
@@ -127,10 +127,10 @@ const SavedRow = ({
       >
         <KindBadge query={savedQuery.query} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-sm tabular-nums leading-[1.3]">
+          <span className="block truncate text-sm leading-[1.3] font-medium tabular-nums">
             {savedQuery.name}
           </span>
-          <span className="block text-muted-foreground text-xs leading-[1.35]">
+          <span className="text-muted-foreground block text-xs leading-[1.35]">
             {formatRelative(savedQuery.updatedAt)}
           </span>
         </span>
@@ -140,7 +140,7 @@ const SavedRow = ({
           render={
             <Button
               aria-label={`More actions for ${savedQuery.name}`}
-              className="mt-1 size-6 text-muted-foreground opacity-0 group-hover:opacity-100 aria-expanded:opacity-100"
+              className="text-muted-foreground mt-1 size-6 opacity-0 group-hover:opacity-100 aria-expanded:opacity-100"
               disabled={busy}
               size="icon-xs"
               variant="ghost"
@@ -313,9 +313,9 @@ function SavedQueriesPanel({
 
   return (
     <div className="wizdek-saved-queries flex flex-col gap-2.5 text-sm">
-      <h2 className="font-semibold text-sm leading-none">Saved queries</h2>
+      <h2 className="text-sm leading-none font-semibold">Saved queries</h2>
       <div className="relative">
-        <Search className="pointer-events-none absolute top-2 left-2 size-[13px] text-muted-foreground" />
+        <Search className="text-muted-foreground pointer-events-none absolute top-2 left-2 size-[13px]" />
         <Input
           aria-label="Filter saved queries"
           className="h-[30px] pl-[27px] text-sm"
@@ -341,10 +341,10 @@ function SavedQueriesPanel({
         </Button>
       </form>
       {error ? (
-        <p className="text-(--status-danger-fg) text-xs">{error}</p>
+        <p className="text-xs text-(--status-danger-fg)">{error}</p>
       ) : null}
       {listError ? (
-        <div className="flex items-center gap-2 text-(--status-danger-fg) text-xs">
+        <div className="flex items-center gap-2 text-xs text-(--status-danger-fg)">
           <p role="alert">{listError}</p>
           <Button disabled={busy} onClick={retry} size="xs" variant="outline">
             Retry

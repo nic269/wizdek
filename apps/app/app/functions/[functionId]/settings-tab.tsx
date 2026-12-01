@@ -44,8 +44,8 @@ const DeleteFunction = ({ fn }: { fn: CodeFunction }) => {
     }
   };
   return (
-    <section className="space-y-2 border-border border-t pt-4">
-      <h3 className="font-semibold text-sm">Delete function</h3>
+    <section className="border-border space-y-2 border-t pt-4">
+      <h3 className="text-sm font-semibold">Delete function</h3>
       <p className="text-muted-foreground text-sm">
         Removes its files and run history.
       </p>
@@ -113,8 +113,8 @@ function FlowActionsSection({
     return null;
   }
   return (
-    <section className="space-y-2 border-border border-t pt-4">
-      <h3 className="font-semibold text-sm">Use in Flows</h3>
+    <section className="border-border space-y-2 border-t pt-4">
+      <h3 className="text-sm font-semibold">Use in Flows</h3>
       {fn.actions.map((action) => (
         <Checkbox
           checked={fn.flowActionKeys.includes(action.key)}

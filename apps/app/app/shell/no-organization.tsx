@@ -26,7 +26,7 @@ export const NoOrganization = () => {
         <span className="text-brand-ink">
           <BrandIcon size={40} />
         </span>
-        <h1 className="font-semibold text-xl leading-7 tracking-[-0.018em]">
+        <h1 className="text-xl leading-7 font-semibold tracking-[-0.018em]">
           Create your first organization
         </h1>
         <p className="text-muted-foreground text-sm leading-5">

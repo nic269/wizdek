@@ -54,10 +54,10 @@ const StatusCell = ({ backup }: { backup: DatabaseBackup }) => {
       <StatusBadge status={backup.status} />
       {active ? (
         <div className="flex w-full max-w-[260px] items-center gap-2">
-          <div className="relative h-[5px] flex-1 overflow-hidden rounded-full bg-border">
+          <div className="bg-border relative h-[5px] flex-1 overflow-hidden rounded-full">
             <div className="absolute inset-y-0 w-2/5 animate-[wz-indeterminate_1s_ease-in-out_infinite] rounded-full bg-(--status-info-dot)" />
           </div>
-          <span className="font-medium text-muted-foreground text-xs tabular-nums">
+          <span className="text-muted-foreground text-xs font-medium tabular-nums">
             {backup.status === "QUEUED"
               ? "waiting"
               : formatDuration(backup.startedAt ?? backup.createdAt)}
@@ -65,7 +65,7 @@ const StatusCell = ({ backup }: { backup: DatabaseBackup }) => {
         </div>
       ) : null}
       {backup.status === "FAILED" ? (
-        <span className="whitespace-normal text-(--status-danger-fg) text-xs leading-[1.35]">
+        <span className="text-xs leading-[1.35] whitespace-normal text-(--status-danger-fg)">
           {backup.error ?? "No reason was recorded."}
         </span>
       ) : null}
@@ -182,10 +182,10 @@ export function BackupsTable({
               key={backup.id}
             >
               <TableCell className="h-[62px]">
-                <div className="font-medium text-foreground text-sm">
+                <div className="text-foreground text-sm font-medium">
                   {formatWhen(backup.startedAt ?? backup.createdAt)}
                 </div>
-                <div className="truncate text-muted-foreground text-xs leading-[1.4]">
+                <div className="text-muted-foreground truncate text-xs leading-[1.4]">
                   {showConnection ? `${backup.connectionName} · ` : ""}by{" "}
                   {backup.requestedByName ?? "someone"}
                 </div>

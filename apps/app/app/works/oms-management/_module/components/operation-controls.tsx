@@ -184,18 +184,18 @@ export function OperationButton({
             <DialogBody>
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="min-w-0">
-                  <h3 className="mb-1.5 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+                  <h3 className="text-faint mb-1.5 text-xs font-medium tracking-[0.06em] uppercase">
                     Before
                   </h3>
-                  <pre className="max-h-72 overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <pre className="bg-sunken text-foreground-2 max-h-72 overflow-auto rounded-[10px] px-3.5 py-3 font-mono text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
                     {JSON.stringify(preview.before, null, 2)}
                   </pre>
                 </div>
                 <div className="min-w-0">
-                  <h3 className="mb-1.5 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+                  <h3 className="text-faint mb-1.5 text-xs font-medium tracking-[0.06em] uppercase">
                     After
                   </h3>
-                  <pre className="max-h-72 overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <pre className="bg-sunken text-foreground-2 max-h-72 overflow-auto rounded-[10px] px-3.5 py-3 font-mono text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
                     {JSON.stringify(preview.after, null, 2)}
                   </pre>
                 </div>
@@ -266,7 +266,7 @@ function ConfirmTarget({
   return (
     <>
       {production ? (
-        <div aria-hidden="true" className="h-1 flex-none bg-prod" />
+        <div aria-hidden="true" className="bg-prod h-1 flex-none" />
       ) : null}
       <div className="flex items-center gap-2.5 px-[22px] pt-5">
         <EnvTag environment={production ? "PROD" : "STAGING"} />
@@ -346,7 +346,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
     }
   }
   let historyContent = (
-    <p className="px-4 py-6 text-center text-muted-foreground text-sm">
+    <p className="text-muted-foreground px-4 py-6 text-center text-sm">
       No operations for this connection.
     </p>
   );
@@ -373,7 +373,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
             <TableRow key={op.id}>
               <TableCell className="whitespace-normal">
                 <span className="block font-[550]">{op.action}</span>
-                <span className="block text-muted-foreground text-xs tabular-nums">
+                <span className="text-muted-foreground block text-xs tabular-nums">
                   {op.id}
                 </span>
               </TableCell>

@@ -123,7 +123,7 @@ export function BusinessTools({
         >
           {TOOL_TABS.map(([id, label]) => (
             <TabsTrigger
-              className="h-8 flex-none justify-start rounded-[7px] px-2 font-normal text-foreground-2 text-sm hover:bg-hover data-active:bg-card data-active:font-[550] data-active:text-foreground data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.05)]!"
+              className="text-foreground-2 hover:bg-hover data-active:bg-card data-active:text-foreground h-8 flex-none justify-start rounded-[7px] px-2 text-sm font-normal data-active:font-[550] data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.05)]!"
               key={id}
               value={id}
             >
@@ -182,7 +182,7 @@ export function BusinessTools({
                   {secret !== null && (
                     <Alert>
                       <AlertDescription>
-                        <code className="break-all font-mono text-xs">
+                        <code className="font-mono text-xs break-all">
                           {secret}
                         </code>
                       </AlertDescription>

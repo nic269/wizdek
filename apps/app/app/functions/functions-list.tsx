@@ -48,18 +48,18 @@ const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
     >
       <TableCell className="h-[62px]">
         <div className="flex min-w-0 items-center gap-[11px]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-[7px] bg-sunken text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+          <span className="bg-sunken text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[7px] shadow-[inset_0_0_0_1px_var(--border)]">
             <SquareCode className="size-4" />
           </span>
           <div className="min-w-0">
             <Link
-              className="block truncate font-semibold text-foreground text-sm leading-[1.3] hover:underline"
+              className="text-foreground block truncate text-sm leading-[1.3] font-semibold hover:underline"
               href={href}
               onClick={(event) => event.stopPropagation()}
             >
               {fn.name}
             </Link>
-            <div className="truncate text-muted-foreground text-xs leading-[1.4]">
+            <div className="text-muted-foreground truncate text-xs leading-[1.4]">
               {RUNTIME_LABELS[fn.runtime]}
               {fn.description ? ` · ${fn.description}` : ""}
             </div>
@@ -71,7 +71,7 @@ const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
           {fn.lastRun ? (
             <>
               <StatusBadge status={fn.lastRun.status} />
-              <span className="truncate text-muted-foreground text-xs">
+              <span className="text-muted-foreground truncate text-xs">
                 {formatRelative(fn.lastRun.createdAt)}
               </span>
             </>

@@ -42,7 +42,9 @@ export const createAuthGuard =
     );
 
     if (isProtected && !hasSessionCookie(request)) {
-      return NextResponse.redirect(new URL(paths.signIn, request.url));
+      const signInUrl = new URL(paths.signIn, request.url);
+      signInUrl.searchParams.set("callbackUrl", `${url.pathname}${url.search}`);
+      return NextResponse.redirect(signInUrl);
     }
 
     return NextResponse.next();

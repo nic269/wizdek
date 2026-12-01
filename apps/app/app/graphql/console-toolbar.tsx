@@ -58,21 +58,21 @@ const StorePicker = ({
           <>
             <IdentityChip id={store.id} name={store.name} size={22} />
             <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-              <span className="truncate font-semibold text-sm leading-none">
+              <span className="truncate text-sm leading-none font-semibold">
                 {store.name}
               </span>
-              <span className="truncate text-muted-foreground text-xs tabular-nums leading-none">
+              <span className="text-muted-foreground truncate text-xs leading-none tabular-nums">
                 {store.shopDomain}
               </span>
             </span>
             <EnvTag compact environment={store.environment} />
           </>
         ) : (
-          <span className="flex-1 text-left text-muted-foreground">
+          <span className="text-muted-foreground flex-1 text-left">
             Choose a store
           </span>
         )}
-        <ChevronDown className="size-3.5 text-muted-foreground" />
+        <ChevronDown className="text-muted-foreground size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
@@ -80,7 +80,7 @@ const StorePicker = ({
         sideOffset={6}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 pt-2 pb-1.5 font-medium text-muted-foreground text-xs">
+          <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1.5 text-xs font-medium">
             Connected stores
           </DropdownMenuLabel>
           {stores.map((item) => {
@@ -94,10 +94,10 @@ const StorePicker = ({
               >
                 <IdentityChip id={item.id} name={item.name} size={22} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-sm leading-[1.25]">
+                  <span className="block truncate text-sm leading-[1.25] font-medium">
                     {item.name}
                   </span>
-                  <span className="block truncate text-muted-foreground text-xs leading-[1.3]">
+                  <span className="text-muted-foreground block truncate text-xs leading-[1.3]">
                     {connected
                       ? `Connected · ${item.scopes.length} scopes`
                       : describeStatus(item.status).label}
@@ -138,7 +138,7 @@ export function ConsoleToolbar({
   return (
     <ShellHeader
       actions={
-        <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
+        <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
           <CircleCheck className="size-3.5" />
           Saved queries sync to {organizationName}
         </span>
@@ -160,18 +160,25 @@ export function ConsoleToolbar({
             }))}
             value={apiVersion || null}
           />
-          <Label className="h-[30px] gap-2 px-1 font-medium text-foreground-2 text-sm">
-            <Switch checked={costDebug} onCheckedChange={onCostDebugChange} />
+          <Label
+            className="text-foreground-2 h-[30px] gap-2 px-1 text-sm font-medium"
+            htmlFor="graphql-cost-debug"
+          >
+            <Switch
+              checked={costDebug}
+              id="graphql-cost-debug"
+              onCheckedChange={onCostDebugChange}
+            />
             Detailed cost
           </Label>
-          <span aria-hidden="true" className="h-5 w-px bg-border" />
+          <span aria-hidden="true" className="bg-border h-5 w-px" />
         </>
       }
       crumbs={[
         { label: "Shopify" },
         {
           label: (
-            <h1 className="truncate font-[550] text-foreground text-sm">
+            <h1 className="text-foreground truncate text-sm font-[550]">
               GraphQL console
             </h1>
           ),

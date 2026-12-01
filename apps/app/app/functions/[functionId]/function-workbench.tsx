@@ -39,7 +39,7 @@ import { VariablesTab } from "./variables-tab";
 
 // Monaco needs the browser.
 const CodeEditor = dynamic(() => import("./code-editor"), {
-  loading: () => <div className="h-full bg-card" />,
+  loading: () => <div className="bg-card h-full" />,
   ssr: false,
 });
 
@@ -53,11 +53,11 @@ export interface FunctionWorkbenchProps {
 const WorkbenchSkeleton = () => (
   <div className="flex flex-1 flex-col" role="status">
     <span className="sr-only">Loading function</span>
-    <div className="flex items-center gap-3 border-border border-b px-3.5 py-3.5">
+    <div className="border-border flex items-center gap-3 border-b px-3.5 py-3.5">
       <Shimmer className="w-40" />
       <Shimmer className="w-20" />
     </div>
-    <div className="flex-1 bg-sunken" />
+    <div className="bg-sunken flex-1" />
   </div>
 );
 
@@ -129,7 +129,7 @@ const HeaderActions = ({
         variant="outline"
       >
         {editor.isSaving ? "Saving…" : "Save"}
-        <kbd className="font-medium text-muted-foreground text-xs tabular-nums">
+        <kbd className="text-muted-foreground text-xs font-medium tabular-nums">
           ⌘S
         </kbd>
       </Button>
@@ -158,7 +158,7 @@ const HeaderActions = ({
       >
         <Play className="size-[13px]" />
         Run
-        <kbd className="font-medium text-xs opacity-70">⌘↵</kbd>
+        <kbd className="text-xs font-medium opacity-70">⌘↵</kbd>
       </Button>
     ) : null}
   </>
@@ -328,7 +328,7 @@ export function FunctionWorkbench({
           { href: "/functions", label: "Functions" },
           {
             label: (
-              <h1 className="truncate font-[550] text-foreground text-sm">
+              <h1 className="text-foreground truncate text-sm font-[550]">
                 {fn.name}
               </h1>
             ),
@@ -336,11 +336,11 @@ export function FunctionWorkbench({
         ]}
         lead={
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-[22px] items-center rounded-full border border-input px-2 font-medium text-foreground-2 text-xs">
+            <span className="border-input text-foreground-2 inline-flex h-[22px] items-center rounded-full border px-2 text-xs font-medium">
               {RUNTIME_LABELS[fn.runtime]}
             </span>
             {canManage ? null : (
-              <span className="inline-flex h-[22px] items-center gap-[5px] rounded-full border border-input px-2 font-medium text-foreground-2 text-xs">
+              <span className="border-input text-foreground-2 inline-flex h-[22px] items-center gap-[5px] rounded-full border px-2 text-xs font-medium">
                 <Lock className="size-[11px]" />
                 Read-only
               </span>
@@ -359,7 +359,7 @@ export function FunctionWorkbench({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-[180px] flex-none flex-col border-border border-r bg-card xl:w-[220px]">
+        <div className="border-border bg-card flex w-[180px] flex-none flex-col border-r xl:w-[220px]">
           <FileTree canManage={canManage} editor={editor} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -375,7 +375,7 @@ export function FunctionWorkbench({
                 revision={editor.revision}
               />
             ) : (
-              <p className="p-6 text-muted-foreground text-sm">
+              <p className="text-muted-foreground p-6 text-sm">
                 Choose a file to open it.
               </p>
             )}

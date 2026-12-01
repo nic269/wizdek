@@ -92,15 +92,15 @@ describe("mail provider", () => {
         to: "user@example.com",
       },
     },
-  ])("rejects line breaks in $field before delivery", async ({
-    field,
-    input,
-  }) => {
-    expect(() => sendMail(input)).toThrow(
-      `${field} contains an invalid line break.`
-    );
-    expect(await readdir(outboxRoot)).toEqual([]);
-  });
+  ])(
+    "rejects line breaks in $field before delivery",
+    async ({ field, input }) => {
+      expect(() => sendMail(input)).toThrow(
+        `${field} contains an invalid line break.`
+      );
+      expect(await readdir(outboxRoot)).toEqual([]);
+    }
+  );
 
   it("rejects unsafe headers through the public raw provider", async () => {
     expect(() =>

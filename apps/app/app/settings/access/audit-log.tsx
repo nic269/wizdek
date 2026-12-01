@@ -224,8 +224,8 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
   const Icon = known?.icon ?? Activity;
   const object = objectText(event.metadata, known?.object);
   return (
-    <div className="flex items-start gap-2.5 border-border border-b px-4 py-2.5 last:border-b-0">
-      <span className="mt-px grid size-[22px] shrink-0 place-items-center rounded-md bg-sunken text-foreground-2 shadow-[inset_0_0_0_1px_var(--border)]">
+    <div className="border-border flex items-start gap-2.5 border-b px-4 py-2.5 last:border-b-0">
+      <span className="bg-sunken text-foreground-2 mt-px grid size-[22px] shrink-0 place-items-center rounded-md shadow-[inset_0_0_0_1px_var(--border)]">
         <Icon className="size-3" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -235,12 +235,12 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
           </strong>{" "}
           {known?.what ?? "recorded"}{" "}
           {object ? (
-            <span className="break-all text-foreground-2 text-xs tabular-nums">
+            <span className="text-foreground-2 text-xs break-all tabular-nums">
               {object}
             </span>
           ) : null}
         </span>
-        <span className="flex flex-wrap gap-x-1.5 text-faint text-xs tabular-nums">
+        <span className="text-faint flex flex-wrap gap-x-1.5 text-xs tabular-nums">
           <span className="truncate">{event.action}</span>
           <span aria-hidden="true">·</span>
           <time
@@ -279,7 +279,7 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2.5">
-        <h2 className="flex-1 font-semibold text-sm leading-[1.3]">
+        <h2 className="flex-1 text-sm leading-[1.3] font-semibold">
           Audit log
         </h2>
         <SegmentedControl
@@ -306,7 +306,7 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
             <SkeletonRows columns={COLUMNS} count={5} rowHeight={47} />
           ) : null}
           {events.isSuccess && list.length === 0 ? (
-            <p className="px-4 py-5 text-center text-muted-foreground text-sm">
+            <p className="text-muted-foreground px-4 py-5 text-center text-sm">
               No events match this filter.
             </p>
           ) : null}
@@ -315,7 +315,7 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
           ))}
           {events.hasNextPage ? (
             <Button
-              className="h-10 w-full rounded-none font-medium text-muted-foreground text-sm"
+              className="text-muted-foreground h-10 w-full rounded-none text-sm font-medium"
               disabled={events.isFetchingNextPage}
               onClick={() =>
                 notifyLoad(

@@ -13,7 +13,7 @@ const FlowBuilder = dynamic(
         <div className="border-border border-b px-3.5 py-3.5">
           <Shimmer className="w-40" />
         </div>
-        <div className="flex-1 bg-sunken" />
+        <div className="bg-sunken flex-1" />
       </div>
     ),
     ssr: false,

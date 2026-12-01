@@ -134,7 +134,7 @@ const StepCard = ({
     <Button
       aria-pressed={active}
       className={cn(
-        "mb-3.5 h-auto w-full flex-col items-stretch justify-start gap-2.5 whitespace-normal rounded-card bg-card px-3.5 py-3 text-left font-normal text-foreground hover:bg-card",
+        "rounded-card bg-card text-foreground hover:bg-card mb-3.5 h-auto w-full flex-col items-stretch justify-start gap-2.5 px-3.5 py-3 text-left font-normal whitespace-normal",
         active && "border-accent shadow-[0_0_0_3px_var(--accent-soft)]",
         !active && outcome === "unknown" && "border-(--alert-unknown-border)",
         !active && outcome !== "unknown" && "border-border hover:border-input"
@@ -150,21 +150,21 @@ const StepCard = ({
           size={26}
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold text-sm leading-[1.25]">
+          <span className="block truncate text-sm leading-[1.25] font-semibold">
             {node.name || spec?.label || node.type}
           </span>
-          <span className="block truncate text-muted-foreground text-xs leading-[1.35]">
+          <span className="text-muted-foreground block truncate text-xs leading-[1.35]">
             {summarizeNode(node.type, node.config) || spec?.description}
           </span>
         </span>
-        <span className="font-medium text-muted-foreground text-xs tabular-nums">
+        <span className="text-muted-foreground text-xs font-medium tabular-nums">
           {step?.startedAt
             ? formatDuration(step.startedAt, step.completedAt)
             : "—"}
         </span>
       </span>
       <span className="flex w-full flex-wrap items-center gap-1.5">
-        <span className="mr-1 font-medium text-muted-foreground text-xs tabular-nums">
+        <span className="text-muted-foreground mr-1 text-xs font-medium tabular-nums">
           {received === sent || sent === 0
             ? `${received.toLocaleString()} in`
             : `${received.toLocaleString()} in → ${sent.toLocaleString()} out`}
@@ -172,7 +172,7 @@ const StepCard = ({
         {segments.map((segment) => (
           <span
             className={cn(
-              "inline-flex h-[22px] items-center gap-[5px] rounded-full px-2 font-semibold text-xs leading-none",
+              "inline-flex h-[22px] items-center gap-[5px] rounded-full px-2 text-xs leading-none font-semibold",
               segment.className
             )}
             key={segment.label}
@@ -192,7 +192,7 @@ const StepCard = ({
       </span>
       <span
         aria-hidden="true"
-        className="flex h-[5px] w-full overflow-hidden rounded-full bg-border"
+        className="bg-border flex h-[5px] w-full overflow-hidden rounded-full"
       >
         {segments.map((segment) => (
           <span
@@ -252,7 +252,7 @@ export function RunTimeline({
               {index < steps.length - 1 ? (
                 <span
                   aria-hidden="true"
-                  className="min-h-3.5 w-0.5 flex-1 bg-border"
+                  className="bg-border min-h-3.5 w-0.5 flex-1"
                 />
               ) : null}
             </span>

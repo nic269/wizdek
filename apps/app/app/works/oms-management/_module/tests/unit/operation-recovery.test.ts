@@ -483,62 +483,62 @@ describe("operation persistence and recovery", () => {
     ).toEqual({ state: "completed" });
   });
 
-  it.each([
-    "staging",
-    "production",
-  ])("requires Allow writes at prepare and execute for %s without backup configuration", async (environment) => {
-    store.db
-      .prepare("UPDATE profiles SET safety_class=? WHERE id='custom-op'")
-      .run(environment);
-    const targetFingerprint = databaseFingerprint(connection);
-    const input = {
-      accountId: "account-1",
-      action: "fraud.review" as const,
-      expectedVersion: null,
-      payload: { storeId: "store-1" },
-      profileId: "custom-op",
-      revision: 1,
-    };
-    setWritesAllowed(store, "custom-op", targetFingerprint, false);
-    await expect(prepare(actor, input, config)).rejects.toMatchObject({
-      code: "writes_disabled",
-    });
-    expect(mocks.lease).not.toHaveBeenCalled();
-    setWritesAllowed(store, "custom-op", targetFingerprint, true);
-    mocks.bridgeRequest.mockResolvedValue({ before: null });
-    const preview = await prepare(actor, input, config);
-    setWritesAllowed(store, "custom-op", targetFingerprint, false);
-    await expect(
-      execute(
-        actor,
-        preview.operationId,
-        preview.confirmation,
-        environment,
-        config
-      )
-    ).rejects.toMatchObject({ code: "writes_disabled" });
-    expect(
+  it.each(["staging", "production"])(
+    "requires Allow writes at prepare and execute for %s without backup configuration",
+    async (environment) => {
       store.db
-        .prepare("SELECT state FROM operations WHERE id=?")
-        .get(preview.operationId)
-    ).toEqual({ state: "prepared" });
-    setWritesAllowed(store, "custom-op", targetFingerprint, true);
-    mocks.bridgeRequest.mockResolvedValue({ status: "completed" });
-    if (environment === "production") {
+        .prepare("UPDATE profiles SET safety_class=? WHERE id='custom-op'")
+        .run(environment);
+      const targetFingerprint = databaseFingerprint(connection);
+      const input = {
+        accountId: "account-1",
+        action: "fraud.review" as const,
+        expectedVersion: null,
+        payload: { storeId: "store-1" },
+        profileId: "custom-op",
+        revision: 1,
+      };
+      setWritesAllowed(store, "custom-op", targetFingerprint, false);
+      await expect(prepare(actor, input, config)).rejects.toMatchObject({
+        code: "writes_disabled",
+      });
+      expect(mocks.lease).not.toHaveBeenCalled();
+      setWritesAllowed(store, "custom-op", targetFingerprint, true);
+      mocks.bridgeRequest.mockResolvedValue({ before: null });
+      const preview = await prepare(actor, input, config);
+      setWritesAllowed(store, "custom-op", targetFingerprint, false);
       await expect(
-        execute(actor, preview.operationId, preview.confirmation, "", config)
-      ).rejects.toMatchObject({ code: "production_confirmation_required" });
+        execute(
+          actor,
+          preview.operationId,
+          preview.confirmation,
+          environment,
+          config
+        )
+      ).rejects.toMatchObject({ code: "writes_disabled" });
+      expect(
+        store.db
+          .prepare("SELECT state FROM operations WHERE id=?")
+          .get(preview.operationId)
+      ).toEqual({ state: "prepared" });
+      setWritesAllowed(store, "custom-op", targetFingerprint, true);
+      mocks.bridgeRequest.mockResolvedValue({ status: "completed" });
+      if (environment === "production") {
+        await expect(
+          execute(actor, preview.operationId, preview.confirmation, "", config)
+        ).rejects.toMatchObject({ code: "production_confirmation_required" });
+      }
+      await expect(
+        execute(
+          actor,
+          preview.operationId,
+          preview.confirmation,
+          environment,
+          config
+        )
+      ).resolves.toMatchObject({ status: "completed" });
     }
-    await expect(
-      execute(
-        actor,
-        preview.operationId,
-        preview.confirmation,
-        environment,
-        config
-      )
-    ).resolves.toMatchObject({ status: "completed" });
-  });
+  );
 
   it("blocks execution when another profile identifies this DB as production during binding verification", async () => {
     mocks.bridgeRequest.mockResolvedValue({ before: null });
@@ -696,67 +696,73 @@ describe("operation persistence and recovery", () => {
     ).toEqual({ state: "prepared" });
   });
 
-  it.each([
-    "execute",
-    "reconcile",
-  ])("pins the discovered DB for token-only bridge %s", async (step) => {
-    const tokenOnly = {
-      ...connection,
-      api: { origin: API_ORIGIN, token: "fixture-token" },
-    };
-    store.db
-      .prepare(
-        "UPDATE revisions SET ciphertext=? WHERE profile_id='custom-op' AND revision=1"
-      )
-      .run(
-        store.vault.seal(
-          { compatibility: null, connection: tokenOnly },
-          "profile:custom-op:1"
-        )
-      );
-    mocks.bridgeRequest.mockResolvedValue({
-      before: { updatedAt: "2030-01-01T00:00:00.000Z" },
-    });
-    const prepared = await prepare(
-      actor,
-      {
-        accountId: "account-1",
-        action: "fraud.review",
-        expectedVersion: null,
-        payload: { orderId: "order-1", riskLevel: "LOW" },
-        profileId: "custom-op",
-        revision: 1,
-      },
-      config
-    );
-    const row = store.db
-      .prepare("SELECT request_cipher FROM operations WHERE id=?")
-      .get(prepared.operationId) as { request_cipher: string };
-    expect(
-      store.vault.open<{ databaseIdentity: string }>(
-        row.request_cipher,
-        `operation:${prepared.operationId}`
-      ).databaseIdentity
-    ).toBe(DATABASE_ID);
-    mocks.bridgeRequest.mockClear();
-    mocks.probe.mockResolvedValue({
-      databaseIdentity: OTHER_DATABASE_ID,
-      features: ["logs"],
-    });
-    if (step === "reconcile") {
+  it.each(["execute", "reconcile"])(
+    "pins the discovered DB for token-only bridge %s",
+    async (step) => {
+      const tokenOnly = {
+        ...connection,
+        api: { origin: API_ORIGIN, token: "fixture-token" },
+      };
       store.db
-        .prepare("UPDATE operations SET state='unknown' WHERE id=?")
-        .run(prepared.operationId);
-      await expect(
-        reconcile(actor, prepared.operationId, config)
-      ).rejects.toMatchObject({ code: "database_identity_mismatch" });
-    } else {
-      await expect(
-        execute(actor, prepared.operationId, prepared.confirmation, "", config)
-      ).rejects.toMatchObject({ code: "operation_rejected" });
+        .prepare(
+          "UPDATE revisions SET ciphertext=? WHERE profile_id='custom-op' AND revision=1"
+        )
+        .run(
+          store.vault.seal(
+            { compatibility: null, connection: tokenOnly },
+            "profile:custom-op:1"
+          )
+        );
+      mocks.bridgeRequest.mockResolvedValue({
+        before: { updatedAt: "2030-01-01T00:00:00.000Z" },
+      });
+      const prepared = await prepare(
+        actor,
+        {
+          accountId: "account-1",
+          action: "fraud.review",
+          expectedVersion: null,
+          payload: { orderId: "order-1", riskLevel: "LOW" },
+          profileId: "custom-op",
+          revision: 1,
+        },
+        config
+      );
+      const row = store.db
+        .prepare("SELECT request_cipher FROM operations WHERE id=?")
+        .get(prepared.operationId) as { request_cipher: string };
+      expect(
+        store.vault.open<{ databaseIdentity: string }>(
+          row.request_cipher,
+          `operation:${prepared.operationId}`
+        ).databaseIdentity
+      ).toBe(DATABASE_ID);
+      mocks.bridgeRequest.mockClear();
+      mocks.probe.mockResolvedValue({
+        databaseIdentity: OTHER_DATABASE_ID,
+        features: ["logs"],
+      });
+      if (step === "reconcile") {
+        store.db
+          .prepare("UPDATE operations SET state='unknown' WHERE id=?")
+          .run(prepared.operationId);
+        await expect(
+          reconcile(actor, prepared.operationId, config)
+        ).rejects.toMatchObject({ code: "database_identity_mismatch" });
+      } else {
+        await expect(
+          execute(
+            actor,
+            prepared.operationId,
+            prepared.confirmation,
+            "",
+            config
+          )
+        ).rejects.toMatchObject({ code: "operation_rejected" });
+      }
+      expect(mocks.bridgeRequest).not.toHaveBeenCalled();
     }
-    expect(mocks.bridgeRequest).not.toHaveBeenCalled();
-  });
+  );
 
   it("rejects the same endpoint when its database identity changes", async () => {
     mocks.bridgeRequest.mockResolvedValue({

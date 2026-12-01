@@ -129,9 +129,9 @@ export function AddConnection({
           onChange={onDirty}
           onSubmit={submit}
         >
-          <div className="flex items-center border-border border-b px-5 py-[18px]">
+          <div className="border-border flex items-center border-b px-5 py-[18px]">
             <div className="flex-1">
-              <SheetTitle className="font-semibold text-base">
+              <SheetTitle className="text-base font-semibold">
                 Add a connection
               </SheetTitle>
               <SheetDescription className="text-muted-foreground text-xs">
@@ -166,7 +166,7 @@ export function AddConnection({
               <FieldLabel htmlFor="oms-database-url">Database URL</FieldLabel>
               <div className="flex gap-1.5">
                 <div className="relative flex-1">
-                  <Lock className="pointer-events-none absolute top-[10px] left-2.5 size-3.5 text-muted-foreground" />
+                  <Lock className="text-muted-foreground pointer-events-none absolute top-[10px] left-2.5 size-3.5" />
                   <Input
                     autoComplete="off"
                     className="pl-[30px] font-mono text-sm"
@@ -213,10 +213,10 @@ export function AddConnection({
               value={environment}
             />
             <details
-              className="rounded-card p-4 shadow-card"
+              className="rounded-card shadow-card p-4"
               onToggle={(event) => setApiOpen(event.currentTarget.open)}
             >
-              <summary className="cursor-pointer font-medium text-sm">
+              <summary className="cursor-pointer text-sm font-medium">
                 Optional OMS API connection
               </summary>
               <div className="mt-4 flex flex-col gap-4">
@@ -259,7 +259,7 @@ export function AddConnection({
               added later.
             </p>
           </div>
-          <div className="flex justify-end gap-2 border-border border-t px-5 py-3.5">
+          <div className="border-border flex justify-end gap-2 border-t px-5 py-3.5">
             <Button
               disabled={busy}
               onClick={() => setOpen(false)}

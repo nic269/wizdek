@@ -181,14 +181,15 @@ export const startFlowRun = async (
   const trigger = definition.nodes.find(
     (node) => registry.get(node.type)?.category === "trigger"
   );
-  if (trigger?.type !== MANUAL_TRIGGER) {
+  const manualTrigger = registry.get(MANUAL_TRIGGER);
+  if (!manualTrigger || trigger?.type !== MANUAL_TRIGGER) {
     throw new FlowServiceError(
       "FLOW_INVALID",
       "This flow does not start manually."
     );
   }
   const declared = (
-    registry.get(MANUAL_TRIGGER)?.configSchema.parse(trigger.config) as {
+    manualTrigger.configSchema.parse(trigger.config) as {
       inputs: ManualInput[];
     }
   ).inputs;

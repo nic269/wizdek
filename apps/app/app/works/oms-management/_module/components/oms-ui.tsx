@@ -45,7 +45,7 @@ export function Panel({
   return (
     <Card className={cn("gap-4", className)}>
       {title || description || action ? (
-        <CardHeader className="grid-cols-[1fr_auto] items-center gap-x-4 border-border border-b pb-3.5">
+        <CardHeader className="border-border grid-cols-[1fr_auto] items-center gap-x-4 border-b pb-3.5">
           {title ? (
             <CardTitle className="col-start-1">{title}</CardTitle>
           ) : null}

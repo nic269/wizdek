@@ -37,22 +37,22 @@ export function ValidationPopover({
   return (
     <section
       aria-label="Validation"
-      className="fade-in-0 slide-in-from-bottom-2 absolute bottom-3.5 left-4 z-10 w-[330px] animate-in overflow-hidden rounded-card bg-card shadow-card shadow-popover duration-150"
+      className="fade-in-0 slide-in-from-bottom-2 animate-in rounded-card bg-card shadow-card shadow-popover absolute bottom-3.5 left-4 z-10 w-[330px] overflow-hidden duration-150"
     >
-      <div className="flex items-center gap-2 border-border border-b px-3.5 py-[11px]">
+      <div className="border-border flex items-center gap-2 border-b px-3.5 py-[11px]">
         {count > 0 ? (
           <TriangleAlert className="size-[15px] text-(--status-warning-dot)" />
         ) : (
           <CircleCheck className="size-[15px] text-(--status-success-dot)" />
         )}
-        <h2 className="flex-1 font-semibold text-sm leading-none" role="status">
+        <h2 className="flex-1 text-sm leading-none font-semibold" role="status">
           {count > 0
             ? `${count} issue${count === 1 ? "" : "s"} to fix before running`
             : "No issues — ready to run"}
         </h2>
         <Button
           aria-label="Close validation"
-          className="size-6 text-muted-foreground"
+          className="text-muted-foreground size-6"
           onClick={onClose}
           size="icon-xs"
           variant="ghost"
@@ -87,15 +87,15 @@ export function ValidationPopover({
                     <span className="size-[22px]" />
                   )}
                   <span className="min-w-0 flex-1 whitespace-normal">
-                    <span className="block font-semibold text-sm leading-[1.3]">
+                    <span className="block text-sm leading-[1.3] font-semibold">
                       {node?.name ?? "Flow"}
                     </span>
-                    <span className="block text-muted-foreground text-sm leading-[1.4]">
+                    <span className="text-muted-foreground block text-sm leading-[1.4]">
                       {issueText(issue)}
                     </span>
                   </span>
                   {issue.nodeId ? (
-                    <ArrowRight className="mt-1 size-[13px] text-muted-foreground" />
+                    <ArrowRight className="text-muted-foreground mt-1 size-[13px]" />
                   ) : null}
                 </Button>
               </li>

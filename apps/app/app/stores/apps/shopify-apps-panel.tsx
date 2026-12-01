@@ -110,47 +110,47 @@ const AppCard = ({
 }) => {
   const inUse = app.storeCount > 0;
   return (
-    <article className="flex flex-col gap-3.5 rounded-card p-4 shadow-card">
+    <article className="rounded-card shadow-card flex flex-col gap-3.5 p-4">
       <div className="flex items-center gap-2.5">
-        <span className="grid size-[34px] place-items-center rounded-lg bg-accent-soft text-accent-ink">
+        <span className="bg-accent-soft text-accent-ink grid size-[34px] place-items-center rounded-lg">
           <Box className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold text-sm leading-[1.3]">
+          <h2 className="truncate text-sm leading-[1.3] font-semibold">
             {app.name}
           </h2>
-          <p className="truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">
+          <p className="text-muted-foreground truncate text-xs leading-[1.3] tabular-nums">
             client_id {shortId(app.clientId)}
           </p>
         </div>
-        <span className="inline-flex h-[22px] items-center rounded-full border border-border bg-sunken px-2 font-medium text-foreground-2 text-xs">
+        <span className="border-border bg-sunken text-foreground-2 inline-flex h-[22px] items-center rounded-full border px-2 text-xs font-medium">
           {app.tokenMode === "EXPIRING"
             ? "Expiring offline"
             : "Non-expiring offline"}
         </span>
       </div>
-      <dl className="grid grid-cols-3 gap-2.5 border-border border-y py-2.5">
+      <dl className="border-border grid grid-cols-3 gap-2.5 border-y py-2.5">
         <div>
-          <dt className="mb-1.5 text-muted-foreground text-xs leading-none">
+          <dt className="text-muted-foreground mb-1.5 text-xs leading-none">
             Stores
           </dt>
-          <dd className="font-semibold text-sm leading-none">
+          <dd className="text-sm leading-none font-semibold">
             {app.storeCount}
           </dd>
         </div>
         <div>
-          <dt className="mb-1.5 text-muted-foreground text-xs leading-none">
+          <dt className="text-muted-foreground mb-1.5 text-xs leading-none">
             Scopes
           </dt>
-          <dd className="font-semibold text-sm leading-none">
+          <dd className="text-sm leading-none font-semibold">
             {app.scopes.length}
           </dd>
         </div>
         <div>
-          <dt className="mb-1.5 text-muted-foreground text-xs leading-none">
+          <dt className="text-muted-foreground mb-1.5 text-xs leading-none">
             Client secret
           </dt>
-          <dd className="flex items-center gap-[5px] font-medium text-foreground-2 text-sm leading-none">
+          <dd className="text-foreground-2 flex items-center gap-[5px] text-sm leading-none font-medium">
             <Lock className="size-3" />
             Encrypted
           </dd>
@@ -262,9 +262,9 @@ const AppSheet = ({
         side="right"
       >
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={save}>
-          <div className="flex items-center border-border border-b px-5 py-[18px]">
+          <div className="border-border flex items-center border-b px-5 py-[18px]">
             <div className="flex-1">
-              <SheetTitle className="font-semibold text-base leading-[1.3]">
+              <SheetTitle className="text-base leading-[1.3] font-semibold">
                 {editing ? `Edit ${editing.name}` : "Register an app"}
               </SheetTitle>
               <SheetDescription className="text-muted-foreground text-sm leading-[1.4]">
@@ -344,7 +344,7 @@ const AppSheet = ({
             <Field className="gap-1.5">
               <FieldLabel htmlFor="app-install-link">
                 Install link{" "}
-                <span className="font-normal text-muted-foreground">
+                <span className="text-muted-foreground font-normal">
                   · optional
                 </span>
               </FieldLabel>
@@ -360,7 +360,7 @@ const AppSheet = ({
               />
             </Field>
             <div className="flex flex-col gap-2">
-              <span className="font-medium text-sm">Token mode</span>
+              <span className="text-sm font-medium">Token mode</span>
               <RadioGroup
                 aria-label="Token mode"
                 className="flex flex-col gap-2"
@@ -372,7 +372,7 @@ const AppSheet = ({
                 {TOKEN_MODES.map((mode) => (
                   <label
                     className={cn(
-                      "flex cursor-pointer gap-2.5 rounded-menu border bg-card px-3 py-[11px]",
+                      "rounded-menu bg-card flex cursor-pointer gap-2.5 border px-3 py-[11px]",
                       form.tokenMode === mode.value
                         ? "border-accent"
                         : "border-border"
@@ -386,10 +386,10 @@ const AppSheet = ({
                       value={mode.value}
                     />
                     <span>
-                      <span className="block font-medium text-sm leading-[1.3]">
+                      <span className="block text-sm leading-[1.3] font-medium">
                         {mode.label}
                       </span>
-                      <span className="block text-muted-foreground text-xs leading-[1.4]">
+                      <span className="text-muted-foreground block text-xs leading-[1.4]">
                         {mode.description}
                       </span>
                     </span>
@@ -398,7 +398,7 @@ const AppSheet = ({
               </RadioGroup>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-border border-t px-5 py-3.5">
+          <div className="border-border flex justify-end gap-2 border-t px-5 py-3.5">
             <Button
               onClick={() => setOpen(false)}
               type="button"
@@ -486,8 +486,8 @@ export function ShopifyAppsPanel() {
           role="status"
         >
           <span className="sr-only">Loading Shopify apps</span>
-          <Shimmer className="h-40 rounded-card" />
-          <Shimmer className="h-40 rounded-card" />
+          <Shimmer className="rounded-card h-40" />
+          <Shimmer className="rounded-card h-40" />
         </div>
       ) : null}
       {!(isLoading || apps.isError) && list.length === 0 ? (

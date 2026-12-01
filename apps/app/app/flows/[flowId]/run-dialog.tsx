@@ -68,19 +68,19 @@ const FileInputRow = ({
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-col gap-2">
-      <span className="font-medium text-sm">
+      <span className="text-sm font-medium">
         {input.label}{" "}
-        <span className="font-normal text-muted-foreground">
+        <span className="text-muted-foreground font-normal">
           · trigger input
         </span>
       </span>
-      <div className="flex items-center gap-2.5 rounded-menu border border-input border-dashed bg-sunken p-3">
+      <div className="rounded-menu border-input bg-sunken flex items-center gap-2.5 border border-dashed p-3">
         <CategoryChip category="data" nodeType="data.parseCsv" size={32} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-sm leading-[1.3]">
+          <span className="block truncate text-sm leading-[1.3] font-medium">
             {preview?.file.name ?? "No file chosen"}
           </span>
-          <span className="block truncate text-muted-foreground text-xs leading-[1.3]">
+          <span className="text-muted-foreground block truncate text-xs leading-[1.3]">
             {preview
               ? `${plural(preview.rows, "row")}${preview.columns.length ? ` · columns ${preview.columns.join(", ")}` : ""}`
               : "A CSV file, up to 10 MB."}
@@ -262,7 +262,7 @@ export function RunDialog({
           <DialogBody>
             <div className="flex flex-col gap-2">
               <div className="flex min-h-7 items-center gap-2">
-                <span className="flex-1 font-medium text-foreground-2 text-sm">
+                <span className="text-foreground-2 flex-1 text-sm font-medium">
                   Stores
                 </span>
                 {connected.length > 1 ? (
@@ -322,7 +322,7 @@ export function RunDialog({
                 <Field className="gap-2" key={input.key}>
                   <FieldLabel htmlFor={`run-input-${input.key}`}>
                     {input.label}{" "}
-                    <span className="font-normal text-muted-foreground">
+                    <span className="text-muted-foreground font-normal">
                       · trigger input
                     </span>
                   </FieldLabel>
@@ -342,7 +342,7 @@ export function RunDialog({
               )
             )}
             {liveStores.length > 0 ? (
-              <div className="flex gap-2.5 rounded-[10px] bg-(--alert-warning-bg) px-3.5 py-3 text-(--alert-warning-fg) text-sm shadow-[inset_0_0_0_1px_var(--alert-warning-border)]">
+              <div className="flex gap-2.5 rounded-[10px] bg-(--alert-warning-bg) px-3.5 py-3 text-sm text-(--alert-warning-fg) shadow-[inset_0_0_0_1px_var(--alert-warning-border)]">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
                   <strong className="font-semibold">
@@ -358,7 +358,7 @@ export function RunDialog({
             ) : null}
           </DialogBody>
           <DialogFooter className="sm:items-center">
-            <span className="flex-1 text-faint text-xs tabular-nums">
+            <span className="text-faint flex-1 text-xs tabular-nums">
               {plural(selectedStores.length, "store")} selected
             </span>
             <Button

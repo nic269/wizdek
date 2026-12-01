@@ -19,7 +19,7 @@ function Command({
   return (
     <CommandPrimitive
       className={cn(
-        "flex size-full flex-col overflow-hidden rounded-panel! bg-popover p-1 text-popover-foreground",
+        "rounded-panel! bg-popover text-popover-foreground flex size-full flex-col overflow-hidden p-1",
         className
       )}
       data-slot="command"
@@ -46,7 +46,7 @@ function CommandDialog({
     <Dialog {...props}>
       <DialogContent
         className={cn(
-          "top-[14vh] w-[min(560px,calc(100vw-32px))] max-w-none! translate-y-0 overflow-hidden rounded-panel! border border-border p-0 sm:max-w-none",
+          "rounded-panel! border-border top-[14vh] w-[min(560px,calc(100vw-32px))] max-w-none! translate-y-0 overflow-hidden border p-0 sm:max-w-none",
           className
         )}
         showCloseButton={showCloseButton}
@@ -70,13 +70,13 @@ function CommandInput({
 }) {
   return (
     <div
-      className="flex items-center gap-2.5 border-border border-b px-3.5"
+      className="border-border flex items-center gap-2.5 border-b px-3.5"
       data-slot="command-input-wrapper"
     >
-      <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+      <SearchIcon className="text-muted-foreground size-4 shrink-0" />
       <CommandPrimitive.Input
         className={cn(
-          "h-[50px] w-full flex-1 bg-transparent text-foreground text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+          "text-foreground placeholder:text-muted-foreground h-[50px] w-full flex-1 bg-transparent text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         data-slot="command-input"
@@ -94,7 +94,7 @@ function CommandList({
   return (
     <CommandPrimitive.List
       className={cn(
-        "no-scrollbar max-h-[360px] scroll-py-1.5 overflow-y-auto overflow-x-hidden p-1.5 outline-none",
+        "no-scrollbar max-h-[360px] scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none",
         className
       )}
       data-slot="command-list"
@@ -109,7 +109,7 @@ function CommandEmpty({
 }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
   return (
     <CommandPrimitive.Empty
-      className={cn("p-7 text-center text-muted-foreground text-sm", className)}
+      className={cn("text-muted-foreground p-7 text-center text-sm", className)}
       data-slot="command-empty"
       {...props}
     />
@@ -123,7 +123,7 @@ function CommandGroup({
   return (
     <CommandPrimitive.Group
       className={cn(
-        "overflow-hidden text-foreground **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:pt-2.5 **:[[cmdk-group-heading]]:pb-1.5 **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group-heading]]:text-xs",
+        "text-foreground **:[[cmdk-group-heading]]:text-muted-foreground overflow-hidden **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:pt-2.5 **:[[cmdk-group-heading]]:pb-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium",
         className
       )}
       data-slot="command-group"
@@ -138,7 +138,7 @@ function CommandSeparator({
 }: React.ComponentProps<typeof CommandPrimitive.Separator>) {
   return (
     <CommandPrimitive.Separator
-      className={cn("-mx-1 h-px bg-border", className)}
+      className={cn("bg-border -mx-1 h-px", className)}
       data-slot="command-separator"
       {...props}
     />
@@ -153,7 +153,7 @@ function CommandItem({
   return (
     <CommandPrimitive.Item
       className={cn(
-        "group/command-item relative flex cursor-default select-none items-center gap-2.5 rounded-[7px] px-2.5 py-[9px] font-medium text-sm leading-[1.2] outline-hidden data-[disabled=true]:pointer-events-none data-[selected=true]:bg-hover data-[selected=true]:text-foreground data-[disabled=true]:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+        "group/command-item data-[selected=true]:bg-hover data-[selected=true]:text-foreground [&_svg]:text-muted-foreground relative flex cursor-default items-center gap-2.5 rounded-[7px] px-2.5 py-[9px] text-sm leading-[1.2] font-medium outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       data-slot="command-item"
@@ -172,7 +172,7 @@ function CommandShortcut({
   return (
     <span
       className={cn(
-        "ml-auto text-muted-foreground text-xs tracking-widest group-data-[selected=true]/command-item:text-foreground",
+        "text-muted-foreground group-data-[selected=true]/command-item:text-foreground ml-auto text-xs tracking-widest",
         className
       )}
       data-slot="command-shortcut"

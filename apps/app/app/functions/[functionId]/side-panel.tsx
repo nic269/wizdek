@@ -31,7 +31,7 @@ export function SidePanel({
   tab: SidePanelTab;
 }) {
   return (
-    <aside className="flex w-[320px] flex-none flex-col border-border border-l bg-card xl:w-[380px]">
+    <aside className="border-border bg-card flex w-[320px] flex-none flex-col border-l xl:w-[380px]">
       <NavTabs
         aria-label="Function panel"
         className="shrink-0 px-3 xl:px-4"

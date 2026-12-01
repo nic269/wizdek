@@ -29,7 +29,7 @@ export const formatRunDuration = (ms: number | null) => {
 const Fact = ({ label, value }: { label: string; value: string }) => (
   <div className="min-w-0">
     <dt className="text-muted-foreground text-xs">{label}</dt>
-    <dd className="truncate font-medium text-sm tabular-nums">{value}</dd>
+    <dd className="truncate text-sm font-medium tabular-nums">{value}</dd>
   </div>
 );
 
@@ -55,7 +55,7 @@ export function OutputTab({
 
   if (!run) {
     return (
-      <p className="p-4 text-muted-foreground text-sm">
+      <p className="text-muted-foreground p-4 text-sm">
         {state.runId
           ? "Loading the run…"
           : "Run the function to see its output here."}
@@ -67,7 +67,7 @@ export function OutputTab({
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-sm">Run #{run.number}</span>
+          <span className="text-sm font-semibold">Run #{run.number}</span>
           <StatusBadge status={run.status} />
         </div>
         {canRun && state.isActive ? (
@@ -101,17 +101,17 @@ export function OutputTab({
       {state.error ? <ErrorAlert message={state.error} /> : null}
       {run.error ? (
         <InlineAlert title="Error" tone="danger">
-          <span className="whitespace-pre-wrap font-mono text-xs">
+          <span className="font-mono text-xs whitespace-pre-wrap">
             {run.error}
           </span>
         </InlineAlert>
       ) : null}
       <section className="flex min-h-[160px] flex-1 flex-col gap-1.5">
-        <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
+        <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
           Output
         </h3>
         <pre
-          className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-menu border border-border bg-sunken p-3 font-mono text-xs leading-relaxed"
+          className="rounded-menu border-border bg-sunken min-h-0 flex-1 overflow-auto border p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap"
           data-testid="run-output"
           ref={outputRef}
         >
@@ -125,11 +125,11 @@ export function OutputTab({
       </section>
       {run.result === undefined || run.result === null ? null : (
         <section className="flex flex-col gap-1.5">
-          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
+          <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
             Return value
           </h3>
           <pre
-            className="max-h-[240px] overflow-auto whitespace-pre-wrap break-words rounded-menu border border-border bg-sunken p-3 font-mono text-xs"
+            className="rounded-menu border-border bg-sunken max-h-[240px] overflow-auto border p-3 font-mono text-xs break-words whitespace-pre-wrap"
             data-testid="run-result"
           >
             {JSON.stringify(run.result, null, 2)}

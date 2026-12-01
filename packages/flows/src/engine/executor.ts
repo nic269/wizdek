@@ -336,7 +336,7 @@ const processItem = async (
 /** Items go through the node a few at a time, each with its own checkpoint. */
 const runItemMode = async (context: RunContext, nodeRun: NodeRun) => {
   const batchSize = Math.max(1, nodeRun.definition.concurrency ?? 1);
-  for (;;) {
+  while (true) {
     await assertNotStopping(context);
     const batch = await listPendingItems(
       context.run.id,

@@ -37,7 +37,7 @@ export const SectionLabel = ({
 }) => (
   <div
     className={cn(
-      "font-(family-name:--label-font) text-(length:--label-size) font-medium text-faint leading-none tracking-(--label-tracking) [text-transform:var(--label-transform)]",
+      "text-faint font-(family-name:--label-font) leading-none font-medium tracking-(--label-tracking) text-(length:--label-size) [text-transform:var(--label-transform)]",
       className
     )}
   >
@@ -80,7 +80,7 @@ export const PageHeader = ({
         </SectionLabel>
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        <h1 className="m-0 font-semibold text-foreground text-xl leading-7 tracking-tight">
+        <h1 className="text-foreground m-0 text-xl leading-7 font-semibold tracking-tight">
           {title}
         </h1>
         {titleAdornment}
@@ -88,7 +88,7 @@ export const PageHeader = ({
       {description ? (
         <p
           className={cn(
-            "max-w-[640px] text-pretty text-muted-foreground text-sm leading-normal",
+            "text-muted-foreground max-w-[640px] text-sm leading-normal text-pretty",
             size === "display" ? "mt-1.5" : "mt-1"
           )}
         >
@@ -115,7 +115,7 @@ export const SectionHeader = ({
 }) => (
   <div className={cn("flex flex-wrap items-end gap-3", className)}>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <h2 className="m-0 font-semibold text-sm leading-[22px] tracking-[-0.01em]">
+      <h2 className="m-0 text-sm leading-[22px] font-semibold tracking-[-0.01em]">
         {title}
       </h2>
       {description ? (

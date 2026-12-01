@@ -149,9 +149,9 @@ const AddConnectionSheet = ({
         side="right"
       >
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-          <div className="flex items-center border-border border-b px-5 py-[18px]">
+          <div className="border-border flex items-center border-b px-5 py-[18px]">
             <div className="flex-1">
-              <SheetTitle className="font-semibold text-base leading-[1.3]">
+              <SheetTitle className="text-base leading-[1.3] font-semibold">
                 Add a connection
               </SheetTitle>
               <SheetDescription className="text-muted-foreground text-sm leading-[1.4]">
@@ -184,7 +184,7 @@ const AddConnectionSheet = ({
             </Field>
             <ConnectionUrlField onChange={setUrl} value={url} />
             <div className="flex flex-col gap-1.5">
-              <span className="font-medium text-sm">Environment</span>
+              <span className="text-sm font-medium">Environment</span>
               <SegmentedControl
                 aria-label="Environment"
                 className="self-start"
@@ -199,7 +199,7 @@ const AddConnectionSheet = ({
               <code className="font-mono">schema</code> are ignored.
             </p>
           </div>
-          <div className="flex justify-end gap-2 border-border border-t px-5 py-3.5">
+          <div className="border-border flex justify-end gap-2 border-t px-5 py-3.5">
             <Button onClick={onClose} type="button" variant="outline">
               Cancel
             </Button>
@@ -233,7 +233,7 @@ const ConnectionRow = ({
           <DatabaseChip />
           <div className="min-w-0">
             <div className="flex items-center gap-[7px]">
-              <span className="truncate font-semibold text-foreground text-sm leading-[1.3]">
+              <span className="text-foreground truncate text-sm leading-[1.3] font-semibold">
                 {connection.name}
               </span>
               <EnvTag compact environment={connection.environment} />
@@ -246,11 +246,11 @@ const ConnectionRow = ({
       </TableCell>
       <TableCell>
         <div className="min-w-0">
-          <div className="truncate font-medium text-foreground text-sm tabular-nums leading-[1.3]">
+          <div className="text-foreground truncate text-sm leading-[1.3] font-medium tabular-nums">
             {connection.databaseName}
           </div>
           <div
-            className="truncate text-muted-foreground text-xs tabular-nums leading-[1.4]"
+            className="text-muted-foreground truncate text-xs leading-[1.4] tabular-nums"
             title={`${connection.host}:${connection.port}`}
           >
             {connection.host}
@@ -282,7 +282,7 @@ const ConnectionRow = ({
         )}
       </TableCell>
       <TableCell>
-        <ChevronRight className="size-4 text-muted-foreground" />
+        <ChevronRight className="text-muted-foreground size-4" />
       </TableCell>
     </TableRow>
   );
@@ -443,7 +443,7 @@ export function ConnectionsPanel({
             description="Kept until you delete them."
             title="Backups of deleted connections"
           />
-          <div className="overflow-x-auto rounded-card bg-card shadow-card">
+          <div className="rounded-card bg-card shadow-card overflow-x-auto">
             <BackupsTable
               backups={orphaned}
               canBackup={can("databases:backup")}

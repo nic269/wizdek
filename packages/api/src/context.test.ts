@@ -54,23 +54,22 @@ describe("API request context", () => {
     });
   });
 
-  it.each([
-    "contains spaces",
-    "üñïcode",
-    "x".repeat(129),
-  ])("replaces unsafe caller request ID %s", async (supplied) => {
-    const response = await createTestApp().request("/ok", {
-      headers: { "x-request-id": supplied },
-    });
-    const requestId = response.headers.get("x-request-id");
+  it.each(["contains spaces", "üñïcode", "x".repeat(129)])(
+    "replaces unsafe caller request ID %s",
+    async (supplied) => {
+      const response = await createTestApp().request("/ok", {
+        headers: { "x-request-id": supplied },
+      });
+      const requestId = response.headers.get("x-request-id");
 
-    expect(requestId).toMatch(UUID_PATTERN);
-    expect(requestId).not.toBe(supplied);
-    expect(loggerMocks.createLogger).toHaveBeenCalledWith({
-      requestId,
-      route: "/ok",
-    });
-  });
+      expect(requestId).toMatch(UUID_PATTERN);
+      expect(requestId).not.toBe(supplied);
+      expect(loggerMocks.createLogger).toHaveBeenCalledWith({
+        requestId,
+        route: "/ok",
+      });
+    }
+  );
 
   it("logs one completion event with the final error status", async () => {
     const response = await createTestApp().request("/error");

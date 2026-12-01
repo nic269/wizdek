@@ -24,10 +24,10 @@ const ProductPreview = () => (
   <div className="relative flex w-full max-w-[440px] flex-col gap-3.5">
     <div className={`${PREVIEW_CARD} gap-2.5`}>
       <div className="flex items-center">
-        <span className="flex-1 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+        <span className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
           Target
         </span>
-        <span className="font-mono text-faint text-xs">always visible</span>
+        <span className="text-faint font-mono text-xs">always visible</span>
       </div>
       <div className="flex flex-wrap gap-2">
         <ContextChip>
@@ -46,12 +46,12 @@ const ProductPreview = () => (
     </div>
     <div className={`${PREVIEW_CARD} ml-12 gap-2`}>
       <div className="flex items-center">
-        <span className="flex-1 font-medium text-faint text-xs uppercase tracking-[0.06em]">
+        <span className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
           Run · Add tags
         </span>
         <StatusBadge tone="info">Running</StatusBadge>
       </div>
-      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-[3px] bg-muted">
+      <div className="bg-muted flex h-1.5 gap-0.5 overflow-hidden rounded-[3px]">
         {RUN_SEGMENTS.map((segment) => (
           <span
             key={segment.color}
@@ -65,7 +65,7 @@ const ProductPreview = () => (
         <StatusBadge tone="unknown">3 unknown</StatusBadge>
       </div>
     </div>
-    <p className="mt-6 text-pretty font-[550] text-foreground-2 text-xl leading-[30px] tracking-[-0.02em]">
+    <p className="text-foreground-2 mt-6 text-xl leading-[30px] font-[550] tracking-[-0.02em] text-pretty">
       Every store, every run, every environment —{" "}
       <span className="text-foreground">
         and always the one you're about to change.
@@ -80,11 +80,11 @@ const ProductPreview = () => (
  */
 export function AuthSplit({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-screen bg-card text-foreground md:grid-cols-2">
+    <div className="bg-card text-foreground grid min-h-screen md:grid-cols-2">
       <div className="flex min-h-screen flex-col px-4 py-8 sm:px-10">
         <div className="flex items-center gap-2.5 self-start">
           <BrandLogo height={22} label={appConfig.name} />
-          <span className="inline-flex h-5 items-center rounded-[5px] bg-hover px-1.5 font-medium text-foreground-2 text-xs">
+          <span className="bg-hover text-foreground-2 inline-flex h-5 items-center rounded-[5px] px-1.5 text-xs font-medium">
             devkit
           </span>
         </div>
@@ -93,7 +93,7 @@ export function AuthSplit({ children }: { children: ReactNode }) {
             {children}
           </div>
         </main>
-        <footer className="flex items-center font-mono text-faint text-xs">
+        <footer className="text-faint flex items-center font-mono text-xs">
           <span>{appConfig.versionLabel}</span>
           <span className="flex-1" />
           <span>© {new Date().getFullYear()} Wizloft</span>
@@ -101,7 +101,7 @@ export function AuthSplit({ children }: { children: ReactNode }) {
       </div>
       <aside
         aria-hidden="true"
-        className="relative hidden items-center justify-center overflow-hidden bg-background p-12 md:flex"
+        className="bg-background relative hidden items-center justify-center overflow-hidden p-12 md:flex"
       >
         <div className="absolute inset-0 bg-[linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] opacity-60" />
         <ProductPreview />
@@ -119,11 +119,11 @@ export const AuthHeading = ({
   title: string;
 }) => (
   <div>
-    <h1 className="m-0 font-semibold text-xl leading-[1.15] tracking-[-0.02em]">
+    <h1 className="m-0 text-xl leading-[1.15] font-semibold tracking-[-0.02em]">
       {title}
     </h1>
     {children ? (
-      <p className="mt-1.5 text-muted-foreground text-sm leading-normal [&_strong]:font-semibold [&_strong]:text-foreground">
+      <p className="text-muted-foreground [&_strong]:text-foreground mt-1.5 text-sm leading-normal [&_strong]:font-semibold">
         {children}
       </p>
     ) : null}

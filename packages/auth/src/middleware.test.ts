@@ -5,12 +5,12 @@ const guard = createAuthGuard({ dashboard: "/dashboard", signIn: "/sign-in" });
 
 describe("createAuthGuard", () => {
   it("redirects protected routes without a Better Auth session cookie", () => {
-    const request = new Request("http://localhost:3000/dashboard");
+    const request = new Request("http://localhost:3000/dashboard?tab=recent");
     const response = guard(request);
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
-      "http://localhost:3000/sign-in"
+      "http://localhost:3000/sign-in?callbackUrl=%2Fdashboard%3Ftab%3Drecent"
     );
   });
 

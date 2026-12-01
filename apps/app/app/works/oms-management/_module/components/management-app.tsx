@@ -344,8 +344,8 @@ function ManagementContent({
               aria-label="Environment"
               className={
                 production
-                  ? "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-sm shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)] sm:w-auto sm:min-w-48"
-                  : "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-sm shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
+                  ? "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)] sm:w-auto sm:min-w-48"
+                  : "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
               }
               size="sm"
             >
@@ -376,7 +376,7 @@ function ManagementContent({
           <>
             <span
               aria-hidden="true"
-              className="hidden h-5 w-px bg-border xl:block"
+              className="bg-border hidden h-5 w-px xl:block"
             />
             <NavTabs
               aria-label="OMS sections"
@@ -538,7 +538,7 @@ function SectionHeading({
     <PageHeader
       aside={
         actor ? (
-          <span className="flex items-center gap-2 text-muted-foreground text-sm">
+          <span className="text-muted-foreground flex items-center gap-2 text-sm">
             <StatusBadge tone="success">Session verified</StatusBadge>
             <span className="tabular-nums">{actor.email}</span>
           </span>
@@ -581,7 +581,7 @@ function ManagementView({
   if (error) {
     return (
       <p
-        className="rounded-lg border border-destructive/30 p-4 text-destructive"
+        className="border-destructive/30 text-destructive rounded-lg border p-4"
         role="alert"
       >
         {error.message}
@@ -643,13 +643,13 @@ function ManagementView({
         .filter((p) => p.enabled)
         .map((p) => (
           <Button
-            className="h-auto flex-col items-start gap-1 rounded-card p-4 text-left"
+            className="rounded-card h-auto flex-col items-start gap-1 p-4 text-left"
             key={p.id}
             onClick={() => onSelect(p.id)}
             variant="outline"
           >
             <span className="font-semibold">{p.name}</span>
-            <span className="mt-2 text-muted-foreground text-sm">
+            <span className="text-muted-foreground mt-2 text-sm">
               {p.databaseLabel}
             </span>
             <EnvTag

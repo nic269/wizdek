@@ -5,6 +5,7 @@ import { MAX_WEBHOOK_BYTES } from "@repo/flows";
 import { HTTP_TRIGGER } from "@repo/functions/definition";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
 import { requestContext } from "./context";
 import {
@@ -140,6 +141,13 @@ export const createApiApp = (options: ApiAppOptions = {}) => {
   const app = new Hono();
 
   app.use("*", requestContext);
+  app.use(
+    "*",
+    secureHeaders({
+      referrerPolicy: "strict-origin-when-cross-origin",
+      xFrameOptions: "DENY",
+    })
+  );
   app.use(
     "/api/*",
     bodyLimit({

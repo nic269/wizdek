@@ -137,19 +137,19 @@ const SummaryTile = ({
   <Button
     aria-pressed={active}
     className={cn(
-      "h-auto justify-start gap-2.5 rounded-menu px-3 py-2.5 text-left [&_svg:not([class*='size-'])]:size-[17px]",
+      "rounded-menu h-auto justify-start gap-2.5 px-3 py-2.5 text-left [&_svg:not([class*='size-'])]:size-[17px]",
       className,
-      active && "ring-3 ring-ring/15"
+      active && "ring-ring/15 ring-3"
     )}
     onClick={onPick}
     variant="outline"
   >
     {icon}
     <span className="flex-1">
-      <span className="block font-semibold text-xl leading-[1.1] tracking-[-0.01em]">
+      <span className="block text-xl leading-[1.1] font-semibold tracking-[-0.01em]">
         {count.toLocaleString()}
       </span>
-      <span className="block font-medium text-xs leading-[1.3] opacity-85">
+      <span className="block text-xs leading-[1.3] font-medium opacity-85">
         {label}
       </span>
     </span>
@@ -271,7 +271,7 @@ const TraceTitleBar = ({
         { href: `/flows/${flowId}/runs`, label: "Runs" },
         {
           label: (
-            <h1 className="truncate font-[550] text-foreground text-sm">
+            <h1 className="text-foreground truncate text-sm font-[550]">
               Run #{run.number}
             </h1>
           ),
@@ -297,10 +297,10 @@ const MetaItem = ({
   label: string;
 }) => (
   <div className="flex flex-col gap-0.5">
-    <dt className="font-medium text-faint text-xs uppercase leading-4 tracking-[0.06em]">
+    <dt className="text-faint text-xs leading-4 font-medium tracking-[0.06em] uppercase">
       {label}
     </dt>
-    <dd className="flex items-center gap-1.5 text-foreground text-sm tabular-nums leading-5">
+    <dd className="text-foreground flex items-center gap-1.5 text-sm leading-5 tabular-nums">
       {children}
     </dd>
   </div>
@@ -494,7 +494,7 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
   return (
     <RunOverlayContext.Provider value={overlays}>
       <div className="flex min-h-[640px] flex-1 flex-col">
-        <div className="flex flex-col gap-3 border-border border-b px-5 pt-4 pb-3.5">
+        <div className="border-border flex flex-col gap-3 border-b px-5 pt-4 pb-3.5">
           <TraceTitleBar
             canRun={canRun}
             detail={detail}
@@ -537,7 +537,7 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(340px,38%)]">
-          <div className="min-h-0 min-w-0 overflow-auto border-border border-r">
+          <div className="border-border min-h-0 min-w-0 overflow-auto border-r">
             {view === "timeline" ? (
               <RunTimeline
                 nodes={detail.nodes}

@@ -58,10 +58,10 @@ export function NodePalette({
   return (
     <aside
       aria-label="Node palette"
-      className="flex min-h-0 w-[232px] flex-none flex-col border-border border-r"
+      className="border-border flex min-h-0 w-[232px] flex-none flex-col border-r"
     >
       <div className="relative p-3">
-        <Search className="pointer-events-none absolute top-[21px] left-[21px] size-3.5 text-muted-foreground" />
+        <Search className="text-muted-foreground pointer-events-none absolute top-[21px] left-[21px] size-3.5" />
         <Input
           aria-label="Add a step"
           className="h-8 pl-[30px] text-sm"
@@ -81,13 +81,13 @@ export function NodePalette({
           }
           return (
             <section key={group.id}>
-              <h2 className="font-(family-name:--label-font) text-(length:--label-size) px-1.5 pt-2.5 pb-1.5 font-medium text-faint leading-none tracking-(--label-tracking) [text-transform:var(--label-transform)]">
+              <h2 className="text-faint px-1.5 pt-2.5 pb-1.5 font-(family-name:--label-font) leading-none font-medium tracking-(--label-tracking) text-(length:--label-size) [text-transform:var(--label-transform)]">
                 {group.label}
               </h2>
               {entries.map((nodeType) => (
                 <Button
                   aria-label={`Add ${group.id === "function" ? `${nodeType.description} / ` : ""}${nodeType.label}`}
-                  className="min-h-8 w-full cursor-grab justify-start gap-2.5 rounded-md px-2 text-left font-normal text-foreground text-sm"
+                  className="text-foreground min-h-8 w-full cursor-grab justify-start gap-2.5 rounded-md px-2 text-left text-sm font-normal"
                   draggable
                   key={nodeType.id}
                   onClick={() => onAdd(nodeType.id)}
@@ -111,7 +111,7 @@ export function NodePalette({
                   <span className="min-w-0 flex-1 truncate">
                     <span className="block truncate">{nodeType.label}</span>
                     {group.id === "function" ? (
-                      <span className="block truncate text-muted-foreground text-xs">
+                      <span className="text-muted-foreground block truncate text-xs">
                         {nodeType.description}
                       </span>
                     ) : null}
@@ -122,12 +122,12 @@ export function NodePalette({
           );
         })}
         {actionsError ? (
-          <p className="px-1.5 py-2 text-muted-foreground text-xs">
+          <p className="text-muted-foreground px-1.5 py-2 text-xs">
             Function actions unavailable. {actionsError}
           </p>
         ) : null}
         {matches.length === 0 ? (
-          <p className="px-1.5 py-6 text-center text-muted-foreground text-xs">
+          <p className="text-muted-foreground px-1.5 py-6 text-center text-xs">
             No step matches “{query}”.
           </p>
         ) : null}

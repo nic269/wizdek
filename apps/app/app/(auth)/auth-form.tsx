@@ -51,7 +51,7 @@ export const AuthLink = ({
   href: string;
 }) => (
   <Link
-    className="font-medium text-accent-ink underline-offset-2 hover:underline"
+    className="text-accent-ink font-medium underline-offset-2 hover:underline"
     href={href}
   >
     {children}

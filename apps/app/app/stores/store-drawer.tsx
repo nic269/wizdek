@@ -44,11 +44,11 @@ const VISIBLE_SCOPES = 10;
 export { ENVIRONMENT_OPTIONS } from "./store-labels";
 
 const Fact = ({ children, label }: { children: ReactNode; label: string }) => (
-  <div className="min-w-0 bg-card px-3.5 py-3">
-    <div className="mb-2 text-muted-foreground text-xs leading-none">
+  <div className="bg-card min-w-0 px-3.5 py-3">
+    <div className="text-muted-foreground mb-2 text-xs leading-none">
       {label}
     </div>
-    <div className="font-medium text-sm leading-[1.3]">{children}</div>
+    <div className="text-sm leading-[1.3] font-medium">{children}</div>
   </div>
 );
 
@@ -63,7 +63,7 @@ const Section = ({
 }) => (
   <section className="flex flex-col gap-2.5">
     <div className="flex items-center gap-2">
-      <h3 className="flex-1 font-semibold text-base leading-[1.2]">{title}</h3>
+      <h3 className="flex-1 text-base leading-[1.2] font-semibold">{title}</h3>
       {aside}
     </div>
     {children}
@@ -113,16 +113,16 @@ const DrawerHeader = ({
   onClose: () => void;
   store: Store;
 }) => (
-  <div className="flex items-start gap-3 border-border border-b px-5 pt-[18px] pb-4">
+  <div className="border-border flex items-start gap-3 border-b px-5 pt-[18px] pb-4">
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-2">
-        <SheetTitle className="truncate font-semibold text-base leading-[1.25] tracking-[-0.01em]">
+        <SheetTitle className="truncate text-base leading-[1.25] font-semibold tracking-[-0.01em]">
           {store.name}
         </SheetTitle>
         <EnvTag environment={store.environment} />
       </div>
-      <SheetDescription className="flex items-center gap-1.5 text-muted-foreground text-sm tabular-nums leading-[1.4]">
-        <span className="wrap-anywhere min-w-0">{store.shopDomain}</span>
+      <SheetDescription className="text-muted-foreground flex items-center gap-1.5 text-sm leading-[1.4] tabular-nums">
+        <span className="min-w-0 wrap-anywhere">{store.shopDomain}</span>
         <CopyAction
           iconOnly
           label="Copy domain"
@@ -190,7 +190,7 @@ const ScopesSection = ({ store }: { store: Store }) => {
   return (
     <Section
       aside={
-        <span className="font-medium text-muted-foreground text-xs tabular-nums">
+        <span className="text-muted-foreground text-xs font-medium tabular-nums">
           {store.scopes.length} granted
         </span>
       }
@@ -200,7 +200,7 @@ const ScopesSection = ({ store }: { store: Store }) => {
         {scopes.map((scope) => (
           <span
             className={cn(
-              "rounded border px-[7px] py-[5px] font-medium text-xs tabular-nums leading-none",
+              "rounded border px-[7px] py-[5px] text-xs leading-none font-medium tabular-nums",
               isWriteScope(scope)
                 ? "border-[oklch(0.9_0.05_60)] bg-[oklch(0.96_0.03_60)] text-[oklch(0.42_0.1_55)]"
                 : "border-border bg-sunken text-foreground-2"
@@ -212,7 +212,7 @@ const ScopesSection = ({ store }: { store: Store }) => {
         ))}
         {store.scopes.length > VISIBLE_SCOPES ? (
           <Button
-            className="h-auto rounded border-dashed px-2 py-[5px] font-medium text-accent-ink text-xs"
+            className="text-accent-ink h-auto rounded border-dashed px-2 py-[5px] text-xs font-medium"
             onClick={() => setAllScopes((current) => !current)}
             type="button"
             variant="outline"
@@ -312,7 +312,7 @@ function OpenStoreDrawer({
           }}
         >
           <ReconnectAlert canManage={canManage} store={store} />
-          <div className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-menu border border-border bg-border">
+          <div className="rounded-menu border-border bg-border grid shrink-0 grid-cols-2 gap-px overflow-hidden border">
             <Fact label="Status">
               <StatusBadge status={store.status} />
             </Fact>
@@ -322,7 +322,7 @@ function OpenStoreDrawer({
                 : "Not run yet"}
             </Fact>
             <Fact label="Connection">
-              <span className="flex items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
+              <span className="[&_svg]:text-muted-foreground flex items-center gap-1.5 [&_svg]:size-3.5">
                 {STRATEGY_ICONS[store.strategy]}
                 {STRATEGY_LABELS[store.strategy]}
               </span>
@@ -364,9 +364,9 @@ function OpenStoreDrawer({
           ) : null}
           <ScopesSection store={store} />
         </form>
-        <footer className="shrink-0 border-border border-t px-5 py-4">
+        <footer className="border-border shrink-0 border-t px-5 py-4">
           {canManage && draft.validationError ? (
-            <p className="mb-2 text-destructive text-xs" role="status">
+            <p className="text-destructive mb-2 text-xs" role="status">
               {draft.validationError}
             </p>
           ) : null}

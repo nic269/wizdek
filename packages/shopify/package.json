@@ -20,8 +20,8 @@
     "check-types": "tsc --noEmit",
     "fake-server": "tsx src/testing/run-fake-shopify-server.ts",
     "test": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:integration": "vitest run integration/token-resolver.integration.test.ts"
+    "test:integration": "vitest run integration/token-resolver.integration.test.ts",
+    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests"
   },
   "dependencies": {
     "@repo/database": "workspace:*",
@@ -29,13 +29,13 @@
     "@repo/security": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
     "graphql": "^16.11.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^26.1.0",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   }
 }

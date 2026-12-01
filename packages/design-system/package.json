@@ -21,8 +21,8 @@
     "check-types": "tsc --noEmit",
     "gen-components": "pnpm dlx shadcn@latest add",
     "test": "vitest run tooling",
-    "test:unit": "vitest run tooling",
-    "test:integration": "echo 'no integration tests for @repo/design-system'"
+    "test:integration": "echo 'no integration tests for @repo/design-system'",
+    "test:unit": "vitest run tooling"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -37,7 +37,7 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^1.23.0",
     "next-themes": "^0.4.6",
-    "postcss": "8.5.16",
+    "postcss": "8.5.30",
     "react-day-picker": "^10.0.1",
     "react-resizable-panels": "^4.12.1",
     "recharts": "3.9.2",
@@ -51,7 +51,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "react": "^19.0.0",

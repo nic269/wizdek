@@ -11,23 +11,23 @@
   "scripts": {
     "build": "echo '@repo/functions is source-only'",
     "check-types": "tsc --noEmit",
+    "fake-runner": "tsx src/testing/run-fake-runner.ts",
     "test": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests",
     "test:integration": "vitest run integration",
-    "fake-runner": "tsx src/testing/run-fake-runner.ts"
+    "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests"
   },
   "dependencies": {
     "@repo/database": "workspace:*",
     "@repo/jobs": "workspace:*",
     "@repo/security": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^26.1.0",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   }
 }

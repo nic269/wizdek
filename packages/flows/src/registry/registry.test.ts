@@ -49,9 +49,9 @@ describe("node registry", () => {
     ]);
     // Fields with defaults are optional for whoever fills the form in.
     const parseCsv = metadata.find(({ type }) => type === "data.parseCsv");
-    expect((parseCsv?.configSchema as { required: string[] }).required).toEqual(
-      ["file"]
-    );
+    expect(
+      (parseCsv?.configSchema as { required: string[] } | undefined)?.required
+    ).toEqual(["file"]);
     expect(() => JSON.stringify(metadata)).not.toThrow();
     // Outputs and repeat-safety that depend on configuration are reported as unknown.
     expect(

@@ -216,65 +216,71 @@ describe("Postgres target isolation", () => {
     expect(JSON.parse(restored.rows[0].value)).toEqual(before);
   });
 
-  it.each([
-    "staging",
-    "production",
-  ])("requires only Allow writes for %s and rechecks it at execution", async (environment) => {
-    const profileId = `write-toggle-${environment}`;
-    const fp = databaseFingerprint(maintenanceConnection);
-    const now = new Date().toISOString();
-    store.db
-      .prepare("INSERT INTO profiles VALUES(?,?,?,?,?,1,?,0,?)")
-      .run(profileId, 1, "Write control test", environment, null, null, now);
-    store.db.prepare("INSERT INTO revisions VALUES(?,?,?,?,?)").run(
-      profileId,
-      1,
-      store.vault.seal(
-        {
-          compatibility: null,
-          connection: maintenanceConnection,
-        },
-        `profile:${profileId}:1`
-      ),
-      1,
-      now
-    );
-    await resetMaintenance(null);
-    const input = {
-      action: "maintenance.update" as const,
-      expectedVersion: null,
-      payload: { enabled: true, exceptions: [] },
-      profileId,
-      revision: 1,
-    };
-    await expect(prepare(actor, input, config)).rejects.toMatchObject({
-      code: "writes_disabled",
-    });
-    setWritesAllowed(store, profileId, fp, true);
-    const prepared = await prepare(actor, input, config);
-    const run = (ack: string) =>
-      execute(actor, prepared.operationId, prepared.confirmation, ack, config);
-    setWritesAllowed(store, profileId, fp, false);
-    await expect(run(environment)).rejects.toMatchObject({
-      code: "writes_disabled",
-    });
-    expect(
-      (
-        await targetAdmin.query(
-          "SELECT value FROM site_setting WHERE key='maintenanceMode'"
-        )
-      ).rows
-    ).toHaveLength(0);
-    setWritesAllowed(store, profileId, fp, true);
-    if (environment === "production") {
-      await expect(run("")).rejects.toMatchObject({
-        code: "production_confirmation_required",
+  it.each(["staging", "production"])(
+    "requires only Allow writes for %s and rechecks it at execution",
+    async (environment) => {
+      const profileId = `write-toggle-${environment}`;
+      const fp = databaseFingerprint(maintenanceConnection);
+      const now = new Date().toISOString();
+      store.db
+        .prepare("INSERT INTO profiles VALUES(?,?,?,?,?,1,?,0,?)")
+        .run(profileId, 1, "Write control test", environment, null, null, now);
+      store.db.prepare("INSERT INTO revisions VALUES(?,?,?,?,?)").run(
+        profileId,
+        1,
+        store.vault.seal(
+          {
+            compatibility: null,
+            connection: maintenanceConnection,
+          },
+          `profile:${profileId}:1`
+        ),
+        1,
+        now
+      );
+      await resetMaintenance(null);
+      const input = {
+        action: "maintenance.update" as const,
+        expectedVersion: null,
+        payload: { enabled: true, exceptions: [] },
+        profileId,
+        revision: 1,
+      };
+      await expect(prepare(actor, input, config)).rejects.toMatchObject({
+        code: "writes_disabled",
+      });
+      setWritesAllowed(store, profileId, fp, true);
+      const prepared = await prepare(actor, input, config);
+      const run = (ack: string) =>
+        execute(
+          actor,
+          prepared.operationId,
+          prepared.confirmation,
+          ack,
+          config
+        );
+      setWritesAllowed(store, profileId, fp, false);
+      await expect(run(environment)).rejects.toMatchObject({
+        code: "writes_disabled",
+      });
+      expect(
+        (
+          await targetAdmin.query(
+            "SELECT value FROM site_setting WHERE key='maintenanceMode'"
+          )
+        ).rows
+      ).toHaveLength(0);
+      setWritesAllowed(store, profileId, fp, true);
+      if (environment === "production") {
+        await expect(run("")).rejects.toMatchObject({
+          code: "production_confirmation_required",
+        });
+      }
+      await expect(run(environment)).resolves.toMatchObject({
+        status: "completed",
       });
     }
-    await expect(run(environment)).resolves.toMatchObject({
-      status: "completed",
-    });
-  });
+  );
 
   it("rejects stale maintenance CAS without changing the target", async () => {
     const before = { enabled: false, exceptions: [] };

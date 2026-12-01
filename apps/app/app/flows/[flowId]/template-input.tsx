@@ -75,14 +75,14 @@ export function TemplateInput({
           {parts.map((part) =>
             part.template ? (
               <span
-                className="shrink-0 rounded bg-accent-soft px-1.5 py-1 font-medium text-accent-ink text-xs tabular-nums leading-none"
+                className="bg-accent-soft text-accent-ink shrink-0 rounded px-1.5 py-1 text-xs leading-none font-medium tabular-nums"
                 key={part.key}
               >
                 {part.text}
               </span>
             ) : (
               <span
-                className="font-mono text-foreground text-sm"
+                className="text-foreground font-mono text-sm"
                 key={part.key}
               >
                 {part.text}

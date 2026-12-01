@@ -181,7 +181,7 @@ const StoresTable = ({
       {!isLoading && rows.length === 0 ? (
         <TableRow className="hover:bg-transparent">
           <TableCell
-            className="h-auto py-8 text-center text-muted-foreground text-sm"
+            className="text-muted-foreground h-auto py-8 text-center text-sm"
             colSpan={6}
           >
             No stores match this filter.
@@ -329,7 +329,7 @@ export function StoresPanel() {
       {showTable ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[200px] flex-[0_1_300px]">
-            <Search className="pointer-events-none absolute top-[9.5px] left-2.5 size-[15px] text-muted-foreground" />
+            <Search className="text-muted-foreground pointer-events-none absolute top-[9.5px] left-2.5 size-[15px]" />
             <Input
               aria-label="Filter stores"
               className="pl-8"

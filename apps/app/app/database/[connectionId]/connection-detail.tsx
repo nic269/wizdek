@@ -166,7 +166,7 @@ function EditConnectionForm({
 
   return (
     <form
-      className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4 rounded-card p-[18px] shadow-card"
+      className="rounded-card shadow-card grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-4 p-[18px]"
       onSubmit={submit}
     >
       {error ? (
@@ -195,7 +195,7 @@ function EditConnectionForm({
         value={url}
       />
       <div className="flex flex-col gap-1.5">
-        <span className="font-medium text-sm">Environment</span>
+        <span className="text-sm font-medium">Environment</span>
         <SegmentedControl
           aria-label="Environment"
           className="self-start"
@@ -260,15 +260,15 @@ const FactsStrip = ({
     ["Port · SSL", `${connection.port} · ${sslLabel(connection.sslMode)}`],
   ];
   return (
-    <section className="overflow-hidden rounded-card shadow-card">
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-px bg-border">
+    <section className="rounded-card shadow-card overflow-hidden">
+      <dl className="bg-border grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-px">
         {facts.map(([label, value]) => (
-          <div className="min-w-0 bg-card px-4 py-3.5" key={label}>
-            <dt className="mb-2 text-muted-foreground text-xs leading-none">
+          <div className="bg-card min-w-0 px-4 py-3.5" key={label}>
+            <dt className="text-muted-foreground mb-2 text-xs leading-none">
               {label}
             </dt>
             <dd
-              className="truncate font-medium text-sm tabular-nums leading-[1.3]"
+              className="truncate text-sm leading-[1.3] font-medium tabular-nums"
               title={value}
             >
               {value}
@@ -276,9 +276,9 @@ const FactsStrip = ({
           </div>
         ))}
       </dl>
-      <div className="flex flex-wrap items-center gap-2.5 border-border border-t bg-sunken px-4 py-2.5">
-        <Activity className="size-3.5 text-muted-foreground" />
-        <span className="flex-1 text-muted-foreground text-sm leading-[1.4]">
+      <div className="border-border bg-sunken flex flex-wrap items-center gap-2.5 border-t px-4 py-2.5">
+        <Activity className="text-muted-foreground size-3.5" />
+        <span className="text-muted-foreground flex-1 text-sm leading-[1.4]">
           {isChecking
             ? "Checking connection…"
             : `Last checked ${formatDateTime(connection.lastCheckedAt)}`}
@@ -332,25 +332,25 @@ const BackupConfirm = ({
         <AlertDialogHeader className="border-b-0 pb-0">
           <AlertDialogTitle>Back up {connection.name} now?</AlertDialogTitle>
           <AlertDialogDescription className="text-sm">
-            Runs <span className="font-mono text-foreground-2">pg_dump</span>{" "}
+            Runs <span className="text-foreground-2 font-mono">pg_dump</span>{" "}
             against the {ENVIRONMENT_WORDS[connection.environment]} database.
             Read-only, but it adds load{expectation}.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="pt-3">
-          <div className="flex items-center gap-2.5 rounded-menu border border-border bg-sunken px-3 py-2.5">
+          <div className="rounded-menu border-border bg-sunken flex items-center gap-2.5 border px-3 py-2.5">
             <DatabaseChip size={28} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-sm tabular-nums leading-[1.3]">
+              <span className="block truncate text-sm leading-[1.3] font-semibold tabular-nums">
                 {connection.databaseName}
               </span>
-              <span className="block truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">
+              <span className="text-muted-foreground block truncate text-xs leading-[1.3] tabular-nums">
                 {connection.host}
               </span>
             </span>
             <EnvTag environment={connection.environment} />
           </div>
-          <p className="flex items-center gap-2 text-muted-foreground text-sm leading-[1.4]">
+          <p className="text-muted-foreground flex items-center gap-2 text-sm leading-[1.4]">
             {prod ? (
               <TriangleAlert className="size-3.5" />
             ) : (
@@ -399,9 +399,9 @@ const DangerZone = ({
     }
   };
   return (
-    <section className="flex flex-wrap items-center gap-4 rounded-card p-4 shadow-[inset_0_0_0_1px_var(--prod-line)]">
+    <section className="rounded-card flex flex-wrap items-center gap-4 p-4 shadow-[inset_0_0_0_1px_var(--prod-line)]">
       <div className="min-w-[240px] flex-1">
-        <h2 className="font-semibold text-foreground text-sm leading-[1.3] tracking-[-0.01em]">
+        <h2 className="text-foreground text-sm leading-[1.3] font-semibold tracking-[-0.01em]">
           Delete connection
         </h2>
         <p className="text-muted-foreground text-sm leading-normal">
@@ -462,7 +462,7 @@ const BackupsSection = ({
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[240px] flex-1">
-          <h2 className="font-semibold text-sm leading-[22px] tracking-[-0.01em]">
+          <h2 className="text-sm leading-[22px] font-semibold tracking-[-0.01em]">
             Backups
           </h2>
           <p className="text-muted-foreground text-sm leading-normal">

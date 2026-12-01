@@ -137,7 +137,7 @@ const DomainInput = ({
 }) => (
   <Field className="gap-1.5">
     <FieldLabel htmlFor={id}>{label}</FieldLabel>
-    <InputGroup className="overflow-hidden bg-card">
+    <InputGroup className="bg-card overflow-hidden">
       <InputGroupInput
         aria-label={label}
         autoComplete="off"
@@ -151,7 +151,7 @@ const DomainInput = ({
       />
       <InputGroupAddon
         align="inline-end"
-        className="h-full self-stretch rounded-none border-input border-l bg-sunken px-2.5 text-muted-foreground text-sm tabular-nums"
+        className="border-input bg-sunken text-muted-foreground h-full self-stretch rounded-none border-l px-2.5 text-sm tabular-nums"
       >
         {SHOPIFY_SUFFIX}
       </InputGroupAddon>
@@ -167,7 +167,7 @@ const EnvironmentField = ({
   value: Environment;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <span className="font-medium text-sm">Environment</span>
+    <span className="text-sm font-medium">Environment</span>
     <SegmentedControl
       aria-label="Environment"
       className="self-start"
@@ -194,7 +194,7 @@ const AppPicker = ({
     <p className="text-muted-foreground text-sm">
       No Shopify app is registered yet.{" "}
       <Link
-        className="font-medium text-accent-ink hover:underline"
+        className="text-accent-ink font-medium hover:underline"
         href="/stores/apps"
       >
         Register an app
@@ -235,7 +235,7 @@ const MethodCards = ({
       return (
         <label
           className={cn(
-            "flex cursor-pointer flex-col gap-2 rounded-[9px] border bg-card p-3.5 transition-shadow",
+            "bg-card flex cursor-pointer flex-col gap-2 rounded-[9px] border p-3.5 transition-shadow",
             selected
               ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]"
               : "border-border hover:border-input"
@@ -253,7 +253,7 @@ const MethodCards = ({
             >
               {option.icon}
             </span>
-            <span className="flex-1 font-semibold text-sm leading-[1.2]">
+            <span className="flex-1 text-sm leading-[1.2] font-semibold">
               {option.name}
             </span>
             <RadioGroupItem
@@ -264,8 +264,8 @@ const MethodCards = ({
           <span className="text-muted-foreground text-sm leading-[1.45]">
             {option.best}
           </span>
-          <span className="flex items-center gap-[5px] font-medium text-foreground-2 text-xs leading-[1.3]">
-            <Clock className="size-3 text-muted-foreground" />
+          <span className="text-foreground-2 flex items-center gap-[5px] text-xs leading-[1.3] font-medium">
+            <Clock className="text-muted-foreground size-3" />
             {option.time}
           </span>
         </label>
@@ -281,9 +281,9 @@ const MethodGuide = ({
   method: Method;
   onPick: (method: Method) => void;
 }) => (
-  <aside className="sticky top-5 flex flex-col gap-3 rounded-card bg-sunken p-4 shadow-card">
-    <h2 className="flex items-center gap-2 font-semibold text-sm leading-[1.2]">
-      <Info className="size-4 text-muted-foreground" />
+  <aside className="rounded-card bg-sunken shadow-card sticky top-5 flex flex-col gap-3 p-4">
+    <h2 className="flex items-center gap-2 text-sm leading-[1.2] font-semibold">
+      <Info className="text-muted-foreground size-4" />
       Which method?
     </h2>
     <p className="text-muted-foreground text-sm leading-[1.45]">
@@ -293,7 +293,7 @@ const MethodGuide = ({
       <Button
         aria-pressed={entry.method === method}
         className={cn(
-          "h-auto flex-col items-start gap-1.5 whitespace-normal rounded-menu bg-card px-3 py-[11px] text-left font-normal hover:bg-card",
+          "rounded-menu bg-card hover:bg-card h-auto flex-col items-start gap-1.5 px-3 py-[11px] text-left font-normal whitespace-normal",
           entry.method === method
             ? "border-accent"
             : "border-border hover:border-input"
@@ -303,7 +303,7 @@ const MethodGuide = ({
         variant="outline"
       >
         <span className="text-sm leading-[1.45]">{entry.situation}</span>
-        <span className="font-semibold text-accent-ink text-xs leading-none">
+        <span className="text-accent-ink text-xs leading-none font-semibold">
           → {entry.answer}
         </span>
       </Button>
@@ -312,10 +312,10 @@ const MethodGuide = ({
 );
 
 const ResultList = ({ results }: { results: ConnectResult[] }) => (
-  <ul className="overflow-hidden rounded-menu border border-border">
+  <ul className="rounded-menu border-border overflow-hidden border">
     {results.map((result) => (
       <li
-        className="flex items-center gap-2.5 border-border border-b px-3 py-2.5 last:border-b-0"
+        className="border-border flex items-center gap-2.5 border-b px-3 py-2.5 last:border-b-0"
         key={result.shopDomain}
       >
         {result.ok ? (
@@ -372,8 +372,8 @@ const FormIntro = ({
   title: string;
 }) => (
   <div>
-    <h2 className="font-semibold text-sm leading-[1.3]">{title}</h2>
-    <p className="mt-0.5 text-muted-foreground text-sm leading-normal">
+    <h2 className="text-sm leading-[1.3] font-semibold">{title}</h2>
+    <p className="text-muted-foreground mt-0.5 text-sm leading-normal">
       {children}
     </p>
   </div>
@@ -505,13 +505,13 @@ const CredentialsForm = ({
       <Field className="gap-1.5">
         <FieldLabel htmlFor="shop-domains">
           Store domains{" "}
-          <span className="font-normal text-muted-foreground">
+          <span className="text-muted-foreground font-normal">
             · one per line
           </span>
         </FieldLabel>
         <Textarea
           aria-label="Shop domains"
-          className="text-sm tabular-nums leading-[1.6]"
+          className="text-sm leading-[1.6] tabular-nums"
           id="shop-domains"
           onChange={(event) => setDomainList(event.target.value)}
           placeholder={"store-one.myshopify.com\nstore-two.myshopify.com"}
@@ -573,8 +573,8 @@ const OAuthForm = ({
       {error ? (
         <ErrorAlert message={error} title="Couldn't start the install." />
       ) : null}
-      <div className="flex gap-2.5 rounded-menu border border-border bg-sunken px-3.5 py-3">
-        <Info className="mt-0.5 size-[15px] shrink-0 text-accent-ink" />
+      <div className="rounded-menu border-border bg-sunken flex gap-2.5 border px-3.5 py-3">
+        <Info className="text-accent-ink mt-0.5 size-[15px] shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-sm leading-normal">
             Add this redirect URL to the app's{" "}
@@ -584,7 +584,7 @@ const OAuthForm = ({
             in the Shopify Dev Dashboard first.
           </p>
           <div className="flex gap-1.5">
-            <code className="min-w-0 flex-1 truncate rounded-lg border border-input bg-card px-2.5 font-mono text-sm leading-8">
+            <code className="border-input bg-card min-w-0 flex-1 truncate rounded-lg border px-2.5 font-mono text-sm leading-8">
               {redirectUrl}
             </code>
             <CopyAction
@@ -603,7 +603,7 @@ const OAuthForm = ({
       />
       <EnvironmentField onChange={onEnvironmentChange} value={environment} />
       {oauthStart ? (
-        <div className="flex flex-col gap-2.5 rounded-menu border border-border p-3.5 text-sm">
+        <div className="rounded-menu border-border flex flex-col gap-2.5 border p-3.5 text-sm">
           <p>
             {oauthStart.store.shopDomain} is waiting for the install. The link
             is valid for 10 minutes and works once.
@@ -685,7 +685,7 @@ export function ConnectStoreForm() {
         <SectionLabel>1 · Method</SectionLabel>
         <MethodCards method={method} onChange={setMethod} />
         <SectionLabel className="mt-1.5">2 · Details</SectionLabel>
-        <div className="flex flex-col gap-4 rounded-card p-5 shadow-card">
+        <div className="rounded-card shadow-card flex flex-col gap-4 p-5">
           {organizationId ? (
             <MethodForm
               appId={appId}
