@@ -22,6 +22,53 @@ const inspect = async (runtime: "NODE" | "PYTHON", source: string) => {
 
 describe("inspecting a Python file", () => {
   it(
+    "isolates an action diagnostic from main",
+    async () => {
+      const result = await inspect(
+        "PYTHON",
+        [
+          "def good():",
+          '    """@action Good"""',
+          "def broken(*args):",
+          '    """@action Broken"""',
+          "def main(b: str, a: int): pass",
+        ].join("\n")
+      );
+      expect(result).toMatchObject({
+        actionsError: expect.stringContaining("broken"),
+        schema: { "x-order": ["b", "a"] },
+      });
+      expect(result).not.toHaveProperty("actions");
+    },
+    INSPECT_TIMEOUT_MS
+  );
+  it(
+    "reads named actions and ignores helpers without importing the module",
+    async () => {
+      const result = await inspect(
+        "PYTHON",
+        [
+          "raise Exception('must never import')",
+          "def helper(): pass",
+          "async def inspect_order(id: str, verbose: bool = False):",
+          '    """@action Inspect order"""',
+          "    return id",
+        ].join("\n")
+      );
+      expect(result).toMatchObject({
+        actions: [
+          {
+            key: "inspect_order",
+            label: "Inspect order",
+            schema: { required: ["id"], "x-order": ["id", "verbose"] },
+          },
+        ],
+        schema: null,
+      });
+    },
+    INSPECT_TIMEOUT_MS
+  );
+  it(
     "reads typed parameters with defaults in declaration order",
     async () => {
       const result = await inspect(

@@ -1,53 +1,27 @@
 "use client";
 
 import { Button, ErrorAlert, InlineAlert, Play } from "@repo/design-system";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { Field } from "../../lib/form-parts";
+import { OptionSelect } from "../../lib/option-select";
 import { JsonField, SchemaForm } from "../../lib/schema-form";
+import { actionSchema, paramsToSend } from "./action-form";
 import type { CodeFunction } from "./use-function-editor";
 
 type Params = Record<string, unknown>;
 
-/** The parameters to send: only the fields `main` declares, when known. */
-export const paramsToSend = (fn: CodeFunction, values: Params): Params => {
-  const properties = fn.paramsSchema?.properties;
-  if (!properties) {
-    return values;
-  }
-  return Object.fromEntries(
-    Object.entries(values).filter(
-      ([key, value]) => key in properties && value !== undefined
-    )
-  );
-};
-
-/** Fills fields that have a default and no value yet. */
-const withDefaults = (fn: CodeFunction, values: Params): Params | null => {
-  const properties = fn.paramsSchema?.properties ?? {};
-  const missing = Object.entries(properties).filter(
-    ([key, property]) =>
-      values[key] === undefined && property.default !== undefined
-  );
-  if (missing.length === 0) {
-    return null;
-  }
-  return {
-    ...values,
-    ...Object.fromEntries(
-      missing.map(([key, property]) => [key, property.default])
-    ),
-  };
-};
-
 const ParamsNotice = ({ fn }: { fn: CodeFunction }) => {
   if (fn.paramsError) {
     return (
-      <InlineAlert title="Couldn't read the parameters of main." tone="warning">
+      <InlineAlert title="Source inspection needs attention." tone="warning">
         <span className="whitespace-pre-wrap font-mono text-xs">
           {fn.paramsError}
         </span>
-        <span className="mt-1 block">
-          You can still run it with parameters written as JSON.
-        </span>
+        {fn.paramsSchema || fn.actions.length ? null : (
+          <span className="mt-1 block">
+            If the saved code defines main, enter its parameters as JSON below.
+          </span>
+        )}
       </InlineAlert>
     );
   }
@@ -63,6 +37,8 @@ const ParamsNotice = ({ fn }: { fn: CodeFunction }) => {
 };
 
 export function TestTab({
+  actionKey,
+  onActionChange,
   canRun,
   error,
   fn,
@@ -73,6 +49,8 @@ export function TestTab({
   packages,
   values,
 }: {
+  actionKey: string;
+  onActionChange: (key: string) => void;
   canRun: boolean;
   error: string | null;
   fn: CodeFunction;
@@ -84,20 +62,27 @@ export function TestTab({
   packages?: ReactNode;
   values: Params;
 }) {
-  const schema = fn.paramsSchema;
-
-  useEffect(() => {
-    const filled = withDefaults(fn, values);
-    if (filled) {
-      onValuesChange(filled);
-    }
-  }, [fn, onValuesChange, values]);
-
+  const schema = actionSchema(fn, actionKey);
+  const options = [
+    ...(fn.paramsSchema ? [{ label: "main", value: "" }] : []),
+    ...fn.actions.map(({ key, label }) => ({ label, value: key })),
+  ];
   const hasFields = schema && Object.keys(schema.properties).length > 0;
 
   return (
     <div className="space-y-4 p-4">
       {packages}
+      {fn.actions.length > 0 ? (
+        <Field label="Action">
+          <OptionSelect
+            aria-label="Action"
+            disabled={isBusy}
+            onValueChange={onActionChange}
+            options={options}
+            value={actionKey}
+          />
+        </Field>
+      ) : null}
       <ParamsNotice fn={fn} />
       {schema ? null : (
         <JsonField
@@ -119,12 +104,13 @@ export function TestTab({
           disabled={!canRun}
           onChange={onValuesChange}
           schema={schema}
-          values={values}
+          values={paramsToSend(schema, values)}
         />
       ) : null}
       {schema && !hasFields ? (
         <p className="text-[13px] text-muted-foreground">
-          <code className="font-mono">main</code> takes no parameters.
+          <code className="font-mono">{actionKey || "main"}</code> takes no
+          parameters.
         </p>
       ) : null}
       {error ? <ErrorAlert message={error} title="Not started." /> : null}

@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { type Prisma, prisma } from "@repo/database";
 import { recordFunctionAudit } from "../audit";
 import {
   ACTIVE_RUN_STATUSES,
   describeParamErrors,
+  functionActionsOf,
   isParamsSchema,
   validateParams,
 } from "../definition";
@@ -15,7 +18,12 @@ import {
   executeRun,
   stopActiveRun,
 } from "./execute";
-import { type FunctionScope, getFunction } from "./functions";
+import {
+  type CodeFunctionRecord,
+  type FunctionScope,
+  getFunction,
+  requireMainHandler,
+} from "./functions";
 import { newRuntimeToken, runtimeEnvOf } from "./run-token";
 
 export type { CodeFunctionRunRecord } from "./execute";
@@ -77,23 +85,160 @@ export const listRuns = async (
   };
 };
 
+interface FlowInvocation {
+  flowRunId: string;
+  invocationKey: string;
+  storeId: string;
+}
+
+const awaitExistingRun = async (
+  run: CodeFunctionRunRecord,
+  signal?: AbortSignal
+): Promise<CodeFunctionRunRecord> => {
+  let latest = run;
+  while (latest.status === "RUNNING" || latest.status === "QUEUED") {
+    await delay(500, undefined, { signal });
+    latest = await getRun({
+      organizationId: run.organizationId,
+      runId: run.id,
+    });
+  }
+  return latest;
+};
+
+interface StartRunInput extends FunctionScope {
+  actionKey?: string | undefined;
+  actorId?: string | null | undefined;
+  flow?: FlowInvocation;
+  params: Record<string, unknown>;
+  /** The schedule that fired, for runs it starts. */
+  scheduleId?: string | undefined;
+  signal?: AbortSignal | undefined;
+  trigger: RunTrigger;
+}
+
+const handlerSchema = (fn: CodeFunctionRecord, actionKey?: string) => {
+  if (!actionKey) {
+    requireMainHandler(fn);
+    return isParamsSchema(fn.paramsSchema) ? fn.paramsSchema : null;
+  }
+  const action = functionActionsOf(fn.actions).find(
+    (candidate) => candidate.key === actionKey
+  );
+  if (!action || fn.paramsStale) {
+    throw new FunctionsError(
+      "PARAMS_INVALID",
+      "This action is unavailable. Save the function and check its signature."
+    );
+  }
+  return action.schema;
+};
+
+const findFlowInvocation = async (
+  db: Pick<Prisma.TransactionClient, "codeFunctionRun">,
+  input: StartRunInput
+) => {
+  if (!input.flow) {
+    return null;
+  }
+  const existing = await db.codeFunctionRun.findUnique({
+    where: { flowInvocationKey: input.flow.invocationKey },
+  });
+  if (
+    existing &&
+    (existing.organizationId !== input.organizationId ||
+      existing.functionId !== input.functionId ||
+      existing.actionKey !== input.actionKey ||
+      existing.flowStoreId !== input.flow.storeId)
+  ) {
+    throw new FunctionsError(
+      "INVALID_SETTINGS",
+      "The existing Flow invocation belongs to another action."
+    );
+  }
+  return existing;
+};
+
+const assertActionAvailable = async (
+  db: Prisma.TransactionClient,
+  fn: CodeFunctionRecord,
+  actionKey: string,
+  flow?: FlowInvocation
+) => {
+  // Serialize publication and source edits with the dispatch decision.
+  const [current] = await db.$queryRaw<
+    {
+      sourceHash: string;
+      flowActionKeys: string[];
+      paramsStale: boolean;
+      paramsError: string | null;
+    }[]
+  >`
+    SELECT "sourceHash","flowActionKeys","paramsStale","paramsError" FROM "code_function" WHERE "id" = ${fn.id} FOR SHARE`;
+  if (
+    !current ||
+    current.paramsStale ||
+    current.paramsError ||
+    current.sourceHash !== fn.sourceHash
+  ) {
+    throw new FunctionsError(
+      "SOURCE_CONFLICT",
+      "The function changed before this action started."
+    );
+  }
+  if (!flow) {
+    return;
+  }
+  // Hold the parent status through dispatch, so a finished or canceled Flow
+  // can never start a new child, even after its old child records are pruned.
+  const active = await db.$queryRaw<
+    { id: string }[]
+  >`SELECT "id" FROM "flow_run"
+    WHERE "id" = ${flow.flowRunId} AND "organizationId" = ${fn.organizationId} AND "storeId" = ${flow.storeId}
+    AND "status" IN ('QUEUED','RUNNING') AND "cancelRequestedAt" IS NULL FOR SHARE`;
+  if (!active.length) {
+    throw new FunctionsError(
+      "INVALID_SETTINGS",
+      "This Flow is no longer active."
+    );
+  }
+  if (!current.flowActionKeys.includes(actionKey)) {
+    throw new FunctionsError(
+      "INVALID_SETTINGS",
+      "This action is no longer available in Flows."
+    );
+  }
+  const otherStore = await db.codeFunctionGrant.findFirst({
+    select: { id: true },
+    where: {
+      functionId: fn.id,
+      kind: "STORE",
+      resourceId: { not: flow.storeId },
+    },
+  });
+  if (otherStore) {
+    throw new FunctionsError(
+      "INVALID_GRANT",
+      "The function has a store connection outside the store selected for this flow."
+    );
+  }
+};
+
 /**
  * Starts a run of a function's saved source. Execution continues in the
  * background; `completion` settles with the finished run for callers that
  * wait for it.
  */
 export const startRun = async (
-  input: FunctionScope & {
-    actorId?: string | null | undefined;
-    params: Record<string, unknown>;
-    /** The schedule that fired, for runs it starts. */
-    scheduleId?: string | undefined;
-    trigger: RunTrigger;
-  }
+  input: StartRunInput
 ): Promise<{
   completion: Promise<CodeFunctionRunRecord>;
   run: CodeFunctionRunRecord;
 }> => {
+  const prior = await findFlowInvocation(prisma, input);
+  if (prior) {
+    return { completion: awaitExistingRun(prior, input.signal), run: prior };
+  }
   if (!functionsEnabled()) {
     throw functionsDisabled();
   }
@@ -110,8 +255,8 @@ export const startRun = async (
       "The packages failed to install. Fix the manifest or install them again."
     );
   }
-  const schema = isParamsSchema(fn.paramsSchema) ? fn.paramsSchema : null;
-  const validation = validateParams(schema, input.params);
+  const schema = handlerSchema(fn, input.actionKey);
+  const validation = validateParams(schema, input.params, input.actionKey);
   if (!validation.ok) {
     throw new FunctionsError(
       "PARAMS_INVALID",
@@ -122,15 +267,30 @@ export const startRun = async (
   const variables = await loadEnvForRun(fn.id);
   const helpersUrl = runtimeUrl();
   const runtimeToken = helpersUrl ? newRuntimeToken() : null;
-  const run = await prisma.$transaction(async (db) => {
+  const { run, replay } = await prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${fn.id}, 0))::text AS locked`;
+    const concurrent = await findFlowInvocation(db, input);
+    if (concurrent) {
+      return { replay: true, run: concurrent };
+    }
+    if (input.actionKey) {
+      await assertActionAvailable(db, fn, input.actionKey, input.flow);
+    }
     const last = await db.codeFunctionRun.aggregate({
       _max: { number: true },
       where: { functionId: fn.id },
     });
     const created = await db.codeFunctionRun.create({
       data: {
+        actionKey: input.actionKey ?? null,
         functionId: fn.id,
+        ...(input.flow
+          ? {
+              flowInvocationKey: input.flow.invocationKey,
+              flowRunId: input.flow.flowRunId,
+              flowStoreId: input.flow.storeId,
+            }
+          : {}),
         number: (last._max.number ?? 0) + 1,
         organizationId: fn.organizationId,
         params: validation.params as Prisma.InputJsonObject,
@@ -155,8 +315,11 @@ export const startRun = async (
         targetType: "CodeFunctionRun",
       });
     }
-    return created;
+    return { replay: false, run: created };
   });
+  if (replay) {
+    return { completion: awaitExistingRun(run, input.signal), run };
+  }
 
   const env =
     helpersUrl && runtimeToken
@@ -176,6 +339,7 @@ export const startRun = async (
     {
       env,
       files: fn.files.map(({ content, path }) => ({ content, path })),
+      ...(input.actionKey ? { actionKey: input.actionKey } : {}),
       memoryMb: fn.memoryMb,
       params: validation.params,
       runId: run.id,
@@ -187,6 +351,65 @@ export const startRun = async (
     fn.depsKey ? { reinstallDeps: () => reinstallForRun(fn) } : {}
   );
   return { completion, run };
+};
+
+/** Reattaches to the same Function run on Flow resume, including completed runs. */
+export const executeFlowAction = async (
+  input: FunctionScope & {
+    actionKey: string;
+    flowRunId: string;
+    nodeId: string;
+    itemKey: string;
+    storeId: string;
+    params: Record<string, unknown>;
+    signal?: AbortSignal | undefined;
+  }
+): Promise<unknown> => {
+  input.signal?.throwIfAborted();
+  const flow = await prisma.flowRun.findFirst({
+    select: { startedById: true },
+    where: {
+      id: input.flowRunId,
+      organizationId: input.organizationId,
+      storeId: input.storeId,
+    },
+  });
+  if (!flow) {
+    throw new FunctionsError(
+      "INVALID_SETTINGS",
+      "Flow run context does not match the function's organization and store."
+    );
+  }
+  const invocationKey = createHash("sha256")
+    .update(JSON.stringify([input.flowRunId, input.nodeId, input.itemKey]))
+    .digest("hex");
+  const { completion } = await startRun({
+    ...input,
+    actorId: flow.startedById,
+    flow: { flowRunId: input.flowRunId, invocationKey, storeId: input.storeId },
+    trigger: "FLOW",
+  });
+  // Worker shutdown detaches the waiter. The invocation remains durable for resume.
+  const { signal } = input;
+  const finished = signal
+    ? await new Promise<CodeFunctionRunRecord>((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        completion
+          .then(resolve, reject)
+          .finally(() => signal.removeEventListener("abort", abort));
+        if (signal.aborted) {
+          abort();
+        }
+      })
+    : await completion;
+  if (finished.status !== "SUCCEEDED") {
+    throw new FunctionsError(
+      "INVALID_SETTINGS",
+      finished.error ?? `Function action ended with status ${finished.status}.`
+    );
+  }
+  return finished.result;
 };
 
 /** Stops a queued or running run. */

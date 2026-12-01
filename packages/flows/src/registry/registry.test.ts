@@ -6,6 +6,7 @@ describe("node registry", () => {
   it("serves the built-in nodes by type", () => {
     expect(builtInRegistry.list().map(({ type }) => type)).toEqual(
       expect.arrayContaining([
+        "function.action",
         "trigger.manual",
         "trigger.webhook",
         "trigger.schedule",

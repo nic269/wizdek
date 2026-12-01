@@ -35,24 +35,25 @@ def load(entry):
 def run():
     request = json.loads(sys.stdin.buffer.read())
     marker = request["marker"]
+    key = request.get("actionKey", "main")
     try:
         os.environ.update(request["env"])
-        main = getattr(load(request["entry"]), "main", None)
-        if not callable(main):
-            raise TypeError("%s must define a function named main." % request["entry"])
-        value = main(**request["params"])
+        handler = vars(load(request["entry"])).get(key)
+        if not callable(handler):
+            raise TypeError("%s must define a function named %s." % (request["entry"], key))
+        value = handler(**request["params"])
         if inspect.iscoroutine(value):
             value = asyncio.run(value)
         try:
             json.dumps(value)
         except (TypeError, ValueError) as error:
-            raise TypeError("The value main returned is not JSON: %s" % error)
+            raise TypeError("The value %s returned is not JSON: %s" % (key, error))
         finish(marker, 0, {"ok": True, "value": value})
     except SystemExit as error:
         if error.code is None or error.code == 0:
             finish(marker, 0, {"ok": True, "value": None})
         code = error.code if isinstance(error.code, int) else 1
-        finish(marker, code, {"ok": False, "error": "main exited with code %s." % code})
+        finish(marker, code, {"ok": False, "error": "%s exited with code %s." % (key, code)})
     except BaseException as error:  # noqa: BLE001 - report every failure
         traceback.print_exc()
         finish(marker, 1, {"ok": False, "error": "%s: %s" % (type(error).__name__, error)})

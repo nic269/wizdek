@@ -161,6 +161,25 @@ export const isParamsSchema = (value: unknown): value is ParamsSchema =>
   "x-order" in value &&
   Array.isArray((value as ParamsSchema)["x-order"]);
 
+export interface FunctionAction {
+  key: string;
+  label: string;
+  schema: ParamsSchema;
+}
+
+/** Reads the action catalog persisted by source inspection. */
+export const functionActionsOf = (value: unknown): FunctionAction[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (action): action is FunctionAction =>
+          typeof action === "object" &&
+          action !== null &&
+          typeof action.key === "string" &&
+          typeof action.label === "string" &&
+          isParamsSchema(action.schema)
+      )
+    : [];
+
 const matchesType = (
   type: Exclude<ParamType, "array">,
   value: unknown
@@ -223,21 +242,22 @@ export type ParamsValidation =
  */
 export const validateParams = (
   schema: ParamsSchema | null | undefined,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  handler = "main"
 ): ParamsValidation => {
   if (!schema) {
     return { ok: true, params };
   }
-  const errors: Record<string, string> = {};
-  const accepted: Record<string, unknown> = {};
+  const errors: Record<string, string> = Object.create(null);
+  const accepted: Record<string, unknown> = Object.create(null);
   for (const name of Object.keys(params)) {
-    if (!(name in schema.properties)) {
-      errors[name] = "is not a parameter of main";
+    if (!Object.hasOwn(schema.properties, name)) {
+      errors[name] = `is not a parameter of ${handler}`;
     }
   }
   for (const name of schema["x-order"]) {
     const field = schema.properties[name] ?? {};
-    const value = params[name];
+    const value = Object.hasOwn(params, name) ? params[name] : undefined;
     if (value === undefined || value === null) {
       if (schema.required.includes(name)) {
         errors[name] = "is required";
@@ -444,7 +464,7 @@ declare module "wizdek" {
     readonly functionId: string | null;
     readonly organizationId: string | null;
     readonly runId: string | null;
-    readonly trigger: "MANUAL" | "HTTP" | "SCHEDULE" | null;
+    readonly trigger: "MANUAL" | "HTTP" | "SCHEDULE" | "FLOW" | null;
   };
 
   export interface QueryResult<Row = Record<string, unknown>> {

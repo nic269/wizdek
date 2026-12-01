@@ -77,6 +77,8 @@ export const succeed: FakeRunScript = function* () {
 };
 
 const MAIN = /main\s*\(([^)]*)\)/;
+const NAMED_ACTION =
+  /\/\*\*\s*@action\s+([^*\n]+?)\s*\*\/\s*export\s+(?:async\s+)?function\s+(\w+)\s*\(([^)]*)\)/g;
 const PARAM = /(\w+)\s*:\s*(string|number|boolean)(?:\s*=\s*([^,]+))?/g;
 const QUOTED = /^(["'])(.*)\1$/;
 
@@ -92,17 +94,13 @@ const literal = (text: string): unknown => {
   return quoted ? quoted[2] : Number(value);
 };
 
-/** Reads `main(a: string, b: number = 1)` style signatures, enough for tests. */
-const defaultInspect: FakeInspect = (_runtime, source) => {
-  const match = MAIN.exec(source);
-  if (!match) {
-    return { error: "No function named main was found." };
-  }
+/** Primitive parameter signatures used in test fixtures. */
+const fixtureSchema = (parameters: string) => {
   const properties: Record<string, { default?: unknown; type: SimpleType }> =
     {};
   const order: string[] = [];
   const required: string[] = [];
-  for (const [, name, type, fallback] of (match[1] ?? "").matchAll(PARAM)) {
+  for (const [, name, type, fallback] of parameters.matchAll(PARAM)) {
     if (!(name && type)) {
       continue;
     }
@@ -115,9 +113,26 @@ const defaultInspect: FakeInspect = (_runtime, source) => {
       required.push(name);
     }
   }
-  return {
-    schema: { properties, required, type: "object", "x-order": order },
-  };
+  return { properties, required, type: "object" as const, "x-order": order };
+};
+
+const defaultInspect: FakeInspect = (_runtime, source) => {
+  const main = MAIN.exec(source);
+  const actions = Array.from(
+    source.matchAll(NAMED_ACTION),
+    ([, label = "", key = "", parameters = ""]) => ({
+      key,
+      label: label.trim(),
+      schema: fixtureSchema(parameters),
+    })
+  );
+  if (main || actions.length) {
+    return {
+      schema: main ? fixtureSchema(main[1] ?? "") : null,
+      ...(actions.length ? { actions } : {}),
+    };
+  }
+  return { error: "No function named main was found." };
 };
 
 const readBody = async <T>(request: IncomingMessage): Promise<T> => {
@@ -265,7 +280,10 @@ export const startFakeRunner = async ({
     if (method === "POST" && pathname === "/deps") {
       return deps(request, response);
     }
-    if (method === "POST" && pathname === "/runs") {
+    if (
+      method === "POST" &&
+      (pathname === "/runs" || pathname === "/action-runs")
+    ) {
       return run(request, response);
     }
     if (method === "DELETE" && pathname.startsWith("/runs/")) {

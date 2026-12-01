@@ -67,6 +67,11 @@ const fileSchema = z.object({
 
 export const runRequestSchema = z
   .object({
+    actionKey: z
+      .string()
+      .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
+      .max(128)
+      .optional(),
     /** Installed packages to mount, from a finished `POST /deps`. */
     depsKey: z.string().regex(DEPS_KEY_PATTERN).optional(),
     env: z.record(z.string(), z.string()).default({}),
@@ -206,4 +211,10 @@ export interface ParamsSchema {
   "x-order": string[];
 }
 
-export type InspectResult = { schema: ParamsSchema } | { error: string };
+export type InspectResult =
+  | {
+      schema: ParamsSchema | null;
+      actionsError?: string;
+      actions?: { key: string; label: string; schema: ParamsSchema }[];
+    }
+  | { error: string };

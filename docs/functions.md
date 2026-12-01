@@ -1,6 +1,6 @@
 # Functions
 
-The **Functions** page runs short scripts on the server, the way AWS Lambda does. A function is a small folder of Node.js/TypeScript or Python files with a `main` entry point. You can run it by hand with a form, call it over HTTP, or put it on a schedule. Every run keeps its output, result, exit code and duration.
+The **Functions** page runs short scripts on the server, the way AWS Lambda does. A function is a small folder of Node.js/TypeScript or Python files with a `main` entry point or named actions. You can run it by hand with a form, call it over HTTP, or put it on a schedule. Every run keeps its output, result, exit code and duration.
 
 Functions run on a separate runner machine, one container per run, never inside the toolkit's API. While no runner is configured, the page says functions are not enabled.
 
@@ -23,7 +23,7 @@ Choose **New function**, give it a name and pick a runtime: Node.js (TypeScript)
 | Node.js (TypeScript) | `index.ts`, `index.mts`, `index.js` or `index.mjs` | `package.json` (and `package-lock.json`) |
 | Python 3.13 | `main.py` | `requirements.txt` |
 
-The entry file must export or define a function named `main`. It may be `async`. Whatever it returns, as JSON, is the run's result.
+For a single handler, export or define a function named `main`. It may be `async`. Whatever it returns, as JSON, is the run's result.
 
 ```ts
 export async function main(orderId: string, limit: number = 10, dryRun: boolean = false) {
@@ -40,9 +40,35 @@ def main(order_id: str, limit: int = 10, dry_run: bool = False):
 
 TypeScript runs through Node's type stripping, so type annotations work but features that need compiling, such as `enum` and namespaces, do not. Relative imports may leave out the extension (`./lib/util`).
 
+### Named actions
+
+Mark each callable function in the entry file with `@action`. In TypeScript, export a named function with a JSDoc tag. In Python, define a top-level function with an action tag in its docstring.
+
+```ts
+/** @action List variants */
+export function listVariants() {
+  return { variants: [] };
+}
+
+/** @action Inspect order */
+export function inspectOrder(orderId: string) {
+  return { orderId };
+}
+```
+
+```python
+def inspect_order(order_id: str):
+    """@action Inspect order"""
+    return {"orderId": order_id}
+```
+
+Save the file and choose an action under **Test**. The form shows the parameters for that handler. Unmarked helpers stay private to the code. HTTP triggers and schedules call `main`. Keep that entry point on functions that use those triggers.
+
+With both `functions:manage` and `functions:run`, open **Settings → Use in Flows** to make individual actions available in the organization’s Flow Builder. The label is for display. Flows store the function ID and the handler name, so renaming the handler requires updating its nodes. Existing nodes use the currently saved implementation.
+
 ### Parameters
 
-The parameters of `main` become the fields of the **Test** form. The toolkit reads them from the saved source without running it, so the form changes as soon as you save a new signature.
+The parameters of the selected handler become the fields of the **Test** form. The toolkit reads them from the saved source without running it, so the form changes as soon as you save a new signature.
 
 | TypeScript | Python | Field |
 |------------|--------|-------|
@@ -67,8 +93,8 @@ Fill in the **Test** form and choose **Run**. The **Output** tab shows stdout an
 |--------|---------|
 | Queued | Waiting for room on the runner |
 | Running | The container is running |
-| Succeeded | `main` returned; the result is shown |
-| Failed | `main` threw, the process exited non-zero, or the memory limit was hit |
+| Succeeded | The handler returned; the result is shown |
+| Failed | The handler threw, the process exited non-zero, or the memory limit was hit |
 | Timed out | The run took longer than the function's timeout |
 | Canceled | Someone chose Cancel |
 

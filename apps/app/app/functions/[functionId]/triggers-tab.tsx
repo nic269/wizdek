@@ -23,7 +23,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { Checkbox, Field } from "../../lib/form-parts";
 import { JsonField, SchemaForm } from "../../lib/schema-form";
-import { paramsToSend } from "./test-tab";
+import { paramsToSend } from "./action-form";
 import type { CodeFunction } from "./use-function-editor";
 
 type Params = Record<string, unknown>;
@@ -31,6 +31,9 @@ type HttpTrigger = CodeFunction["httpTrigger"];
 type Schedule = Awaited<
   ReturnType<typeof apiClient.functionSchedules.list>
 >["data"][number];
+
+const hasMain = (fn: CodeFunction) =>
+  fn.paramsSchema !== null || fn.actions.length === 0;
 
 const schedulesKey = (functionId: string) =>
   ["function-schedules", functionId] as const;
@@ -217,7 +220,7 @@ const HttpTriggerSection = ({
           </p>
           {canManage ? (
             <Button
-              disabled={isWorking}
+              disabled={isWorking || !hasMain(fn)}
               onClick={() => act("enable")}
               size="sm"
               type="button"
@@ -268,7 +271,7 @@ const ScheduleForm = ({
         cron,
         enabled: true,
         functionId: fn.id,
-        params: paramsToSend(fn, values),
+        params: paramsToSend(schema, values),
         timezone,
       });
       toast.success("Schedule added", { description: cron });
@@ -337,10 +340,12 @@ const ScheduleRow = ({
   canManage,
   onChanged,
   schedule,
+  allowEnable,
 }: {
   canManage: boolean;
   onChanged: () => Promise<unknown>;
   schedule: Schedule;
+  allowEnable: boolean;
 }) => {
   const [isWorking, setIsWorking] = useState(false);
   const change = async (work: () => Promise<unknown>, failure: string) => {
@@ -372,7 +377,9 @@ const ScheduleRow = ({
         </p>
         <Checkbox
           checked={schedule.enabled}
-          disabled={!canManage || isWorking}
+          disabled={
+            !canManage || isWorking || !(allowEnable || schedule.enabled)
+          }
           label="Enabled"
           onChange={(enabled) =>
             change(
@@ -446,6 +453,7 @@ const SchedulesSection = ({
         <ul className="divide-y divide-border rounded-md border border-border">
           {schedules.data?.map((schedule) => (
             <ScheduleRow
+              allowEnable={hasMain(fn)}
               canManage={canManage}
               key={schedule.id}
               onChanged={refresh}
@@ -457,7 +465,7 @@ const SchedulesSection = ({
       {schedules.data && count === 0 ? (
         <p className="text-[13px] text-muted-foreground">No schedules yet.</p>
       ) : null}
-      {canManage && isAdding ? (
+      {canManage && isAdding && hasMain(fn) ? (
         <ScheduleForm
           fn={fn}
           onCreated={async () => {
@@ -468,6 +476,7 @@ const SchedulesSection = ({
       ) : null}
       {canManage && !isAdding && count < SCHEDULE_LIMITS.perFunction ? (
         <Button
+          disabled={!hasMain(fn)}
           onClick={() => setIsAdding(true)}
           size="sm"
           type="button"
@@ -491,6 +500,12 @@ export function TriggersTab({
 }) {
   return (
     <div className="space-y-4 p-4">
+      {!hasMain(fn) && (
+        <p className="text-[13px] text-muted-foreground">
+          Add a main entry point to run this function over HTTP or on a
+          schedule.
+        </p>
+      )}
       <HttpTriggerSection canManage={canManage} fn={fn} />
       <SchedulesSection canManage={canManage} fn={fn} />
     </div>

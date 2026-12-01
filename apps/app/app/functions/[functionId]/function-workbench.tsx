@@ -23,6 +23,7 @@ import { RUNTIME_LABELS } from "@repo/functions/definition";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { actionSchema, paramsToSend, selectedActionKey } from "./action-form";
 import { EditorTabs } from "./editor-tabs";
 import { FileTree } from "./file-tree";
 import { HistoryTab } from "./history-tab";
@@ -30,7 +31,7 @@ import { OutputTab } from "./output-tab";
 import { PackagesStatus } from "./packages-status";
 import { SettingsTab } from "./settings-tab";
 import { SidePanel, type SidePanelTab } from "./side-panel";
-import { paramsToSend, TestTab } from "./test-tab";
+import { TestTab } from "./test-tab";
 import { TriggersTab } from "./triggers-tab";
 import { type FunctionEditor, useFunctionEditor } from "./use-function-editor";
 import { type FunctionRunState, useFunctionRun } from "./use-function-run";
@@ -171,8 +172,16 @@ export function FunctionWorkbench({
   const editor = useFunctionEditor(functionId);
   const run = useFunctionRun(functionId);
   const [tab, setTab] = useState<SidePanelTab>("test");
-  const [values, setValues] = useState<Record<string, unknown>>({});
+  const [requestedAction, setRequestedAction] = useState("");
+  const [actionValues, setActionValues] = useState(
+    () => new Map<string, Record<string, unknown>>()
+  );
+  const starting = useRef(false);
   const { fn, isDirty, save } = editor;
+
+  const actionKey = fn ? selectedActionKey(fn, requestedAction) : "";
+  const setValues = (values: Record<string, unknown>) =>
+    setActionValues((current) => new Map(current).set(actionKey, values));
 
   // Closing or leaving the page with unsaved changes asks first.
   useEffect(() => {
@@ -194,18 +203,55 @@ export function FunctionWorkbench({
 
   // A run always uses the saved source, so unsaved edits are saved first.
   const startRun = useCallback(async () => {
-    if (!fn || run.isStarting || run.isActive) {
+    if (
+      !(fn && canRun) ||
+      starting.current ||
+      run.isStarting ||
+      run.isActive ||
+      editor.isSaving ||
+      !packagesAllowRun(fn)
+    ) {
       return;
     }
-    if (isDirty && !(canManage && (await save()))) {
-      return;
+    starting.current = true;
+    try {
+      const saved = isDirty ? canManage && (await save()) : fn;
+      if (!saved) {
+        return;
+      }
+      const schema = actionSchema(saved, actionKey);
+      if (
+        selectedActionKey(saved, actionKey) !== actionKey ||
+        (actionKey && (!schema || saved.paramsStale || saved.paramsError)) ||
+        (actionKey &&
+          JSON.stringify(schema) !==
+            JSON.stringify(actionSchema(fn, actionKey)))
+      ) {
+        setTab("test");
+        toast.info(
+          "Review the saved action and its parameters before running."
+        );
+        return;
+      }
+      const params = paramsToSend(
+        schema ?? null,
+        actionValues.get(actionKey) ?? {}
+      );
+      setTab((await run.start(params, actionKey)) ? "output" : "test");
+    } finally {
+      starting.current = false;
     }
-    if (await run.start(paramsToSend(fn, values))) {
-      setTab("output");
-    } else {
-      setTab("test");
-    }
-  }, [canManage, fn, isDirty, run, save, values]);
+  }, [
+    actionKey,
+    actionValues,
+    canManage,
+    canRun,
+    editor.isSaving,
+    fn,
+    isDirty,
+    run,
+    save,
+  ]);
 
   // ⌘S saves and ⌘↵ runs, wherever the focus is. The listener runs before
   // Monaco's own key handling so ⌘↵ does not also insert a line.
@@ -323,6 +369,7 @@ export function FunctionWorkbench({
         <SidePanel onTabChange={setTab} tab={tab}>
           {tab === "test" ? (
             <TestTab
+              actionKey={actionKey}
               canRun={canRun}
               error={run.startError}
               fn={fn}
@@ -333,6 +380,8 @@ export function FunctionWorkbench({
                 !packagesAllowRun(fn)
               }
               isDirty={isDirty && canManage}
+              key={actionKey}
+              onActionChange={setRequestedAction}
               onRun={startRun}
               onValuesChange={setValues}
               packages={
@@ -343,7 +392,7 @@ export function FunctionWorkbench({
                   onReinstall={editor.reinstallPackages}
                 />
               }
-              values={values}
+              values={actionValues.get(actionKey) ?? {}}
             />
           ) : null}
           {tab === "output" ? <OutputTab canRun={canRun} state={run} /> : null}
@@ -364,7 +413,12 @@ export function FunctionWorkbench({
             <VariablesTab canManage={canManage} functionId={fn.id} />
           ) : null}
           {tab === "settings" ? (
-            <SettingsTab canManage={canManage} editor={editor} fn={fn} />
+            <SettingsTab
+              canManage={canManage}
+              canRun={canRun}
+              editor={editor}
+              fn={fn}
+            />
           ) : null}
         </SidePanel>
       </div>

@@ -43,6 +43,12 @@ export interface NodeAsset {
 
 /** What a node may use while it runs. Everything is scoped to the run. */
 export interface NodeContext {
+  executeFunctionAction(input: {
+    actionKey: string;
+    functionId: string;
+    itemKey: string;
+    params: Record<string, unknown>;
+  }): Promise<unknown>;
   logger: NodeLogger;
   /** Fills `{{ ... }}` placeholders from the item, the trigger and the run. */
   resolve(template: string, item: FlowItem): unknown;

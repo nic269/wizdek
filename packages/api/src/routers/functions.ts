@@ -19,6 +19,7 @@ import {
   getRunner,
   httpTriggerStateOf,
   listEnvVars,
+  listFlowActions,
   listFunctions,
   listGrants,
   listRuns,
@@ -28,6 +29,7 @@ import {
   rotateHttpToken,
   saveFiles,
   setEnvVar,
+  setFlowActions,
   startRun,
   unscheduleFunction,
   updateFunction,
@@ -35,6 +37,7 @@ import {
 } from "@repo/functions";
 import {
   FUNCTION_RUNTIMES,
+  functionActionsOf,
   isParamsSchema,
   RUNTIME_LABELS,
 } from "@repo/functions/definition";
@@ -69,8 +72,10 @@ const toPublicSummary = (fn: CodeFunctionRecord) => ({
 
 const toPublicFunction = (fn: CodeFunctionWithFiles) => ({
   ...toPublicSummary(fn),
+  actions: functionActionsOf(fn.actions),
   depsLog: fn.depsLog,
   files: fn.files.map(({ content, path }) => ({ content, path })),
+  flowActionKeys: fn.flowActionKeys,
   httpTrigger: httpTriggerStateOf(fn),
   paramsSchema: isParamsSchema(fn.paramsSchema) ? fn.paramsSchema : null,
   sourceHash: fn.sourceHash,
@@ -99,6 +104,7 @@ const toPublicRunSummary = (
   run: CodeFunctionRunSummary,
   names: Map<string, string>
 ) => ({
+  actionKey: run.actionKey,
   cancelRequestedAt: run.cancelRequestedAt,
   createdAt: run.createdAt,
   dbCallCount: run.dbCallCount,
@@ -312,6 +318,17 @@ export const functionsRouter = {
       data: await withFunctionErrors(() => listEnvVars(scopeOf(fn))),
     };
   }),
+  listFlowActions: os.functions.listFlowActions.handler(
+    async ({ context, input }) => {
+      await requireOrganizationAccess(
+        context.headers,
+        input.organizationId,
+        "flows",
+        "read"
+      );
+      return { data: await listFlowActions(input.organizationId) };
+    }
+  ),
   listGrants: os.functions.listGrants.handler(async ({ context, input }) => {
     const { fn } = await requireFunctionPermission(
       context.headers,
@@ -395,6 +412,30 @@ export const functionsRouter = {
     );
     return { data: saved };
   }),
+  setFlowActions: os.functions.setFlowActions.handler(
+    async ({ context, input }) => {
+      const { fn, user } = await requireFunctionPermission(
+        context.headers,
+        input.functionId,
+        "manage"
+      );
+      await requireOrganizationPermission(
+        user.id,
+        fn.organizationId,
+        "functions",
+        "run",
+        "You need permission to run functions to publish actions."
+      );
+      const saved = await withFunctionErrors(() =>
+        setFlowActions({
+          ...scopeOf(fn),
+          actorId: user.id,
+          flowActionKeys: input.flowActionKeys,
+        })
+      );
+      return { data: toPublicFunction(saved) };
+    }
+  ),
   status: os.functions.status.handler(async ({ context, input }) => {
     await requireOrganizationAccess(
       context.headers,
@@ -481,6 +522,7 @@ export const functionRunsRouter = {
     const { completion, run } = await withFunctionErrors(() =>
       startRun({
         ...scopeOf(fn),
+        actionKey: input.actionKey,
         actorId: user.id,
         params: input.params,
         trigger: "MANUAL",

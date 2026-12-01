@@ -201,7 +201,7 @@ export const useFunctionEditor = (functionId: string) => {
       // shows as unsaved against what the server now holds.
       setFn(data);
       setSaved([...data.files].sort(byPath));
-      return true;
+      return data;
     } catch (cause) {
       if (getApiErrorCode(cause) === "CONFLICT") {
         // Local edits stay in the editor until the user chooses to reload.
@@ -271,6 +271,16 @@ export const useFunctionEditor = (functionId: string) => {
     [functionId]
   );
 
+  const setFlowActions = async (flowActionKeys: string[]) => {
+    const { data } = await apiClient.functions.setFlowActions({
+      flowActionKeys,
+      functionId,
+    });
+    setFn((current) =>
+      current ? { ...current, flowActionKeys: data.flowActionKeys } : current
+    );
+  };
+
   return {
     activePath,
     addFile,
@@ -295,6 +305,7 @@ export const useFunctionEditor = (functionId: string) => {
     restoreFile,
     revision,
     save,
+    setFlowActions,
     updateFile,
     updateSettings,
   };

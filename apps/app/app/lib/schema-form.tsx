@@ -97,7 +97,7 @@ const parseNumber = (text: string, integer: boolean): number | undefined => {
   return integer && Number.isFinite(number) ? Math.trunc(number) : number;
 };
 
-function PropertyControl({
+export function PropertyControl({
   disabled,
   label,
   onChange,

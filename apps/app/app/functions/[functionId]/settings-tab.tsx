@@ -15,7 +15,7 @@ import { Textarea } from "@repo/design-system/components/ui/textarea";
 import { FUNCTION_LIMITS, RUNTIME_LABELS } from "@repo/functions/definition";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { Field } from "../../lib/form-parts";
+import { Checkbox, Field } from "../../lib/form-parts";
 import { OptionSelect } from "../../lib/option-select";
 import { ConnectionsSection } from "./connections-section";
 import type { CodeFunction, FunctionEditor } from "./use-function-editor";
@@ -76,12 +76,66 @@ const DeleteFunction = ({ fn }: { fn: CodeFunction }) => {
   );
 };
 
-export function SettingsTab({
+function FlowActionsSection({
   canManage,
   editor,
   fn,
 }: {
   canManage: boolean;
+  editor: FunctionEditor;
+  fn: CodeFunction;
+}) {
+  const [isSaving, setIsSaving] = useState(false);
+  const toggle = async (key: string, checked: boolean) => {
+    setIsSaving(true);
+    try {
+      await editor.setFlowActions(
+        checked
+          ? [...fn.flowActionKeys, key]
+          : fn.flowActionKeys.filter((enabled) => enabled !== key)
+      );
+    } catch (cause) {
+      toast.error(
+        getApiErrorMessage(cause, "Could not update the Flow actions.")
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (!fn.actions.length) {
+    return null;
+  }
+  return (
+    <section className="space-y-2 border-border border-t pt-4">
+      <h3 className="font-semibold text-[13px]">Use in Flows</h3>
+      {fn.actions.map((action) => (
+        <Checkbox
+          checked={fn.flowActionKeys.includes(action.key)}
+          disabled={
+            !canManage ||
+            isSaving ||
+            editor.isDirty ||
+            editor.isSaving ||
+            (fn.paramsStale && !fn.flowActionKeys.includes(action.key))
+          }
+          key={action.key}
+          label={action.label}
+          onChange={(checked) => toggle(action.key, checked)}
+        />
+      ))}
+    </section>
+  );
+}
+
+export function SettingsTab({
+  canManage,
+  canRun,
+  editor,
+  fn,
+}: {
+  canManage: boolean;
+  canRun: boolean;
   editor: FunctionEditor;
   fn: CodeFunction;
 }) {
@@ -178,6 +232,11 @@ export function SettingsTab({
           </Button>
         ) : null}
       </form>
+      <FlowActionsSection
+        canManage={canManage && canRun}
+        editor={editor}
+        fn={fn}
+      />
       <ConnectionsSection
         canManage={canManage}
         functionId={fn.id}

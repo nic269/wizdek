@@ -7,6 +7,9 @@ const schemaOf = (source: string): ParamsSchema => {
   if ("error" in result) {
     throw new Error(result.error);
   }
+  if (!result.schema) {
+    throw new Error("Expected a main handler.");
+  }
   return result.schema;
 };
 
@@ -129,4 +132,75 @@ describe("inspectTypeScript", () => {
       "main cannot take a rest parameter."
     );
   });
+});
+
+describe("named action inspection", () => {
+  it("discovers labeled named exports and reads separate signatures without main", () => {
+    const result = inspectTypeScript(`
+      throw new Error("inspection executed source");
+      export function helper() {}
+      /** @action List variants */
+      export async function listVariants() {}
+      /**
+       * @action
+       * @param id - Order ID
+       */
+      export function inspectOrder(id: string, limit = 3) {}
+    `);
+    expect(result).toMatchObject({
+      actions: [
+        {
+          key: "listVariants",
+          label: "List variants",
+          schema: { "x-order": [] },
+        },
+        {
+          key: "inspectOrder",
+          label: "inspectOrder",
+          schema: {
+            properties: {
+              id: { description: "Order ID" },
+              limit: { default: 3 },
+            },
+            required: ["id"],
+            "x-order": ["id", "limit"],
+          },
+        },
+      ],
+      schema: null,
+    });
+  });
+
+  it("preserves main in mixed files and rejects unsupported action declarations", () => {
+    expect(
+      inspectTypeScript(`export function main() {}
+      /** @action Do it */
+      export function run(id: string) {}`)
+    ).toMatchObject({ actions: [{ key: "run" }], schema: { "x-order": [] } });
+    expect(errorOf("/** @action */ function hidden() {}")).toContain(
+      "named export"
+    );
+    expect(
+      inspectTypeScript("/** @action */ export function main() {}")
+    ).toMatchObject({
+      actionsError: expect.stringContaining("Invalid"),
+      schema: { "x-order": [] },
+    });
+    expect(
+      errorOf("/** @action */ export function read(...ids: string[]) {}")
+    ).toContain("read cannot");
+  });
+});
+
+it("preserves the main argument order while disabling actions after an annotation error", () => {
+  const result = inspectTypeScript(`
+    /** @action */ export function usable() {}
+    /** @action */ export function broken(...fields: string[]) {}
+    export function main(second: string, first: string) {}
+  `);
+  expect(result).toMatchObject({
+    actionsError: expect.stringContaining("broken"),
+    schema: { "x-order": ["second", "first"] },
+  });
+  expect(result).not.toHaveProperty("actions");
 });

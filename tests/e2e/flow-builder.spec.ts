@@ -277,3 +277,67 @@ test("someone who can only read flows sees the canvas read-only", async ({
     await viewerContext.close();
   }
 });
+
+test("an exported function action keeps its mappings when the flow reopens", async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const suffix = createTestSuffix(testInfo);
+  const name = `Action Studio ${suffix}`;
+  await signUp({
+    email: `flow-actions-${suffix}@example.com`,
+    name: "Flow Author",
+    page,
+  });
+  await createOrganization({ name, page });
+  const organization = await prisma.organization.findFirstOrThrow({
+    where: { name },
+  });
+  const schema = {
+    properties: {
+      limit: { default: 10, type: "number" },
+      orderId: { type: "string" },
+    },
+    required: ["orderId"],
+    type: "object",
+    "x-order": ["orderId", "limit"],
+  };
+  await prisma.codeFunction.create({
+    data: {
+      actions: [
+        { key: "inspect", label: "Inspect order", schema },
+        { key: "hidden", label: "Hidden action", schema },
+      ],
+      flowActionKeys: ["inspect"],
+      name: "Order tools",
+      organizationId: organization.id,
+      runtime: "NODE",
+      sourceHash: "fixture",
+    },
+  });
+  await createFlow(page, "Inspect incoming order");
+  await expect(
+    page.getByLabel("Node palette").getByText("Hidden action")
+  ).toHaveCount(0);
+  await addFromPalette(page, "Manual trigger");
+  await addFromPalette(page, "Order tools / Inspect order");
+  await page.getByTestId("flow-node-action-1").click();
+  const panel = page.getByTestId("node-config-panel");
+  await panel.getByLabel("orderId", { exact: true }).fill("{{ $json.id }}");
+  await panel.getByRole("button", { name: "Use a template" }).click();
+  await panel.getByLabel("limit", { exact: true }).fill("{{ $trigger.limit }}");
+  await connect(page, "Manual trigger output main", "Inspect order input");
+  await save(page);
+  await expect(
+    page.getByRole("button", { exact: true, name: "Save" })
+  ).toBeDisabled();
+  await page.reload();
+  await page.getByTestId("flow-node-action-1").click();
+  await expect(panel.getByLabel("orderId", { exact: true })).toHaveValue(
+    "{{ $json.id }}"
+  );
+  await expect(panel.getByLabel("limit", { exact: true })).toHaveValue(
+    "{{ $trigger.limit }}"
+  );
+  await expect(edges(page)).toHaveCount(1);
+});

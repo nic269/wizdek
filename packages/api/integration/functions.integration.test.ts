@@ -113,6 +113,43 @@ describe("functions while the runner is not configured", () => {
 });
 
 describe("a function's life cycle", () => {
+  it("exposes only published action signatures to flow users in the same organization", async () => {
+    const {
+      json: { data: fn },
+    } = await createFunction(owner, "Action visibility");
+    const path = `/api/functions/${fn.id}`;
+    const catalog = `/api/organizations/${owner.organizationId}/flow-function-actions`;
+    const source = [
+      "/** @action Inspect */",
+      "export function inspect(orderId: string) { return {orderId}; }",
+      "/** @action Secret utility */",
+      "export function utility() { return {}; }",
+    ].join("\n");
+    expect(
+      (
+        await call(owner, "PUT", `${path}/files`, {
+          baseHash: fn.sourceHash,
+          files: [{ content: source, path: "index.ts" }],
+        })
+      ).status
+    ).toBe(200);
+    const publish = { flowActionKeys: ["inspect"] };
+    expect(
+      (await call(member, "PUT", `${path}/flow-actions`, publish)).status
+    ).toBe(403);
+    expect(
+      (await call(owner, "PUT", `${path}/flow-actions`, publish)).status
+    ).toBe(200);
+    const listed = await call(member, "GET", catalog);
+    expect(listed.json.data).toEqual([
+      expect.objectContaining({ functionId: fn.id, key: "inspect" }),
+    ]);
+    expect(JSON.stringify(listed.json.data)).not.toContain("Secret utility");
+    expect((await call(outsider, "GET", catalog)).status).not.toBe(200);
+    await call(owner, "PUT", `${path}/flow-actions`, { flowActionKeys: [] });
+    expect((await call(member, "GET", catalog)).json.data).toEqual([]);
+  });
+
   it("creates, saves, runs, polls and cancels", async () => {
     const status = await call(
       owner,

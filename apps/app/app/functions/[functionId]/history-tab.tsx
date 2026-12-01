@@ -12,6 +12,7 @@ import { formatRunDuration } from "./output-tab";
 import { useFunctionRuns } from "./use-function-run";
 
 const TRIGGER_LABELS = {
+  FLOW: "Flow",
   HTTP: "HTTP",
   MANUAL: "Manual",
   SCHEDULE: "Schedule",
@@ -75,6 +76,7 @@ export function HistoryTab({
               </span>
               <StatusBadge status={run.status} />
               <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
+                {run.actionKey ? `${run.actionKey} · ` : ""}
                 {TRIGGER_LABELS[run.trigger]}
                 {run.startedByName ? ` · ${run.startedByName}` : ""} ·{" "}
                 {formatRelative(run.createdAt)}

@@ -87,6 +87,13 @@ const bodyOf = async <T>(
 const invalidBody = (context: RuntimeContext) =>
   context.json({ error: "The request body is not valid for this call." }, 422);
 
+const resolveStoreGrant = async (run: RuntimeRun, alias: string) => {
+  const grant = await resolveGrant(run.function.id, "STORE", alias);
+  return run.flowStoreId && grant?.resourceId !== run.flowStoreId
+    ? null
+    : grant;
+};
+
 const notGranted = (context: RuntimeContext, what: string, alias: string) =>
   context.json(
     {
@@ -266,7 +273,7 @@ export const createFunctionRuntimeRoutes = () => {
     if (!body) {
       return invalidBody(context);
     }
-    const grant = await resolveGrant(run.function.id, "STORE", alias);
+    const grant = await resolveStoreGrant(run, alias);
     if (!grant) {
       return notGranted(context, "store", alias);
     }

@@ -12,6 +12,7 @@ import {
 import {
   abortAllRuns,
   createFunctionScheduleJob,
+  executeFlowAction,
   failInterruptedInstalls,
   failInterruptedRuns,
 } from "@repo/functions";
@@ -50,6 +51,7 @@ export const getJobProvider = (): JobQueueProvider => {
 export const registerJobs = (target: JobQueueProvider): void => {
   target.register(
     createFlowRunJob({
+      executeFunctionAction: executeFlowAction,
       readAsset: createAssetReader(),
       registry: builtInRegistry,
     })

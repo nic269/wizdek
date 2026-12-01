@@ -20,7 +20,12 @@ import { organizationIdInput } from "./shopify-shared";
 export const functionRuntimeSchema = z.enum(FUNCTION_RUNTIMES);
 export const functionRunStatusSchema = z.enum(FUNCTION_RUN_STATUSES);
 export const functionDepsStatusSchema = z.enum(FUNCTION_DEPS_STATUSES);
-export const functionRunTriggerSchema = z.enum(["MANUAL", "HTTP", "SCHEDULE"]);
+export const functionRunTriggerSchema = z.enum([
+  "MANUAL",
+  "HTTP",
+  "SCHEDULE",
+  "FLOW",
+]);
 
 const paramTypeSchema = z.enum([
   "string",
@@ -44,6 +49,12 @@ export const paramsSchemaSchema = z.object({
   required: z.array(z.string()),
   type: z.literal("object"),
   "x-order": z.array(z.string()),
+});
+
+const functionActionSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  schema: paramsSchemaSchema,
 });
 
 export const functionFileSchema = z.object({
@@ -86,9 +97,11 @@ export const httpTriggerSchema = z.object({
 });
 
 export const functionSchema = functionSummarySchema.extend({
+  actions: z.array(functionActionSchema),
   /** The end of the last package install's output. */
   depsLog: z.string(),
   files: z.array(functionFileSchema),
+  flowActionKeys: z.array(z.string()),
   httpTrigger: httpTriggerSchema,
   paramsSchema: paramsSchemaSchema.nullable(),
   /** Send back as `baseHash` when saving files. */
@@ -96,6 +109,7 @@ export const functionSchema = functionSummarySchema.extend({
 });
 
 export const functionRunSummarySchema = z.object({
+  actionKey: z.string().nullable(),
   cancelRequestedAt: z.date().nullable(),
   createdAt: z.date(),
   dbCallCount: z.number().int(),
@@ -314,6 +328,24 @@ export const functionsContract = {
     })
     .input(functionIdInput)
     .output(dataEnvelope(z.array(functionEnvVarSchema))),
+  listFlowActions: apiContract
+    .route({
+      method: "GET",
+      operationId: "functions.listFlowActions",
+      path: "/api/organizations/{organizationId}/flow-function-actions",
+      summary: "List function actions published to Flows",
+    })
+    .input(organizationIdInput)
+    .output(
+      dataEnvelope(
+        z.array(
+          functionActionSchema.extend({
+            functionId: z.string(),
+            functionName: z.string(),
+          })
+        )
+      )
+    ),
   listGrants: apiContract
     .route({
       method: "GET",
@@ -387,6 +419,17 @@ export const functionsContract = {
       })
     )
     .output(dataEnvelope(functionEnvVarSchema)),
+  setFlowActions: apiContract
+    .route({
+      method: "PUT",
+      operationId: "functions.setFlowActions",
+      path: "/api/functions/{functionId}/flow-actions",
+      summary: "Choose which actions can run in Flows",
+    })
+    .input(
+      functionIdInput.extend({ flowActionKeys: z.array(z.string().min(1)) })
+    )
+    .output(dataEnvelope(functionSchema)),
   status: apiContract
     .route({
       method: "GET",
@@ -456,6 +499,7 @@ export const functionRunsContract = {
     })
     .input(
       functionIdInput.extend({
+        actionKey: z.string().min(1).optional(),
         params: z.record(z.string(), z.unknown()).default({}),
       })
     )

@@ -8,38 +8,12 @@ import { shopifyGraphqlSpec } from "../definition/specs/shopify-graphql";
 import {
   defineNode,
   FlowFatalError,
-  type FlowItem,
   FlowItemError,
-  type NodeContext,
 } from "../registry/define-node";
 
+import { isRecord, resolveFields } from "./resolve-fields";
+
 const USER_ERRORS_KEY = /(^u|U)serErrors$/;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Fills templates in every text value of the variables, at any depth. */
-const resolveDeep = (
-  value: unknown,
-  ctx: NodeContext,
-  item: FlowItem
-): unknown => {
-  if (typeof value === "string") {
-    return ctx.resolve(value, item);
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => resolveDeep(entry, ctx, item));
-  }
-  if (isRecord(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [
-        key,
-        resolveDeep(entry, ctx, item),
-      ])
-    );
-  }
-  return value;
-};
 
 const describeUserError = (error: unknown): string[] => {
   if (!(isRecord(error) && typeof error.message === "string")) {
@@ -91,11 +65,10 @@ export const shopifyGraphqlNode = defineNode(
       throw error;
     }
 
-    const variables = resolveDeep(JSON.parse(config.variables), ctx, item);
-    const data = await ctx.shopify.request(
-      config.document,
-      variables as Record<string, unknown>
+    const variables = resolveFields(JSON.parse(config.variables), (text) =>
+      ctx.resolve(text, item)
     );
+    const data = await ctx.shopify.request(config.document, variables);
     const userErrors = collectUserErrors(data);
     if (userErrors.length > 0) {
       throw new FlowItemError(userErrors.join("; "));

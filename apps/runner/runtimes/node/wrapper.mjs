@@ -79,18 +79,20 @@ try {
   }
   const loaded = await import(pathToFileURL(`/fn/${request.entry}`).href);
   // A CommonJS file arrives as `default`.
-  const main = loaded.main ?? loaded.default?.main;
-  if (typeof main !== "function") {
-    throw new Error(`${request.entry} must export a function named main.`);
+  const key = request.actionKey ?? "main";
+  const exports = Object.hasOwn(loaded, key) ? loaded : loaded.default;
+  const handler = exports && Object.hasOwn(exports, key) && exports[key];
+  if (typeof handler !== "function") {
+    throw new Error(`${request.entry} must export a function named ${key}.`);
   }
-  const value = await main(
+  const value = await handler(
     ...request.order.map((name) => request.params[name])
   );
   let result;
   try {
     result = JSON.stringify({ ok: true, value: value ?? null });
   } catch (error) {
-    throw new Error(`The value main returned is not JSON: ${error.message}`);
+    throw new Error(`The value ${key} returned is not JSON: ${error.message}`);
   }
   await finish(0, result);
 } catch (error) {

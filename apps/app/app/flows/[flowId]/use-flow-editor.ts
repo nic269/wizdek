@@ -12,6 +12,7 @@ import {
   resolveOutputs,
   validateFlowDefinition,
 } from "@repo/flows/definition";
+import { useQuery } from "@tanstack/react-query";
 import {
   addEdge,
   type Connection,
@@ -29,6 +30,12 @@ import {
   createNodeId,
   definitionToCanvas,
 } from "./flow-definition-mapping";
+import {
+  actionIssues,
+  type FlowAction,
+  FUNCTION_ACTION,
+  paletteActionId,
+} from "./function-actions";
 import { createStartingConfig, specsByType } from "./node-defaults";
 
 export type Flow = Awaited<
@@ -38,6 +45,7 @@ export type NodeType = Awaited<
   ReturnType<typeof apiClient.flows.nodeTypes>
 >["data"][number];
 
+const EMPTY_ACTIONS: FlowAction[] = [];
 const EMPTY: FlowDefinition = { edges: [], nodes: [], schemaVersion: 1 };
 
 const isTriggerType = (nodeType: string) =>
@@ -68,6 +76,20 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
   const [edges, setEdges, onEdgesChange] = useEdgesState<CanvasEdge>([]);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [nodeTypes, setNodeTypes] = useState<NodeType[]>([]);
+  const organizationId = flow?.organizationId;
+  const catalog = useQuery({
+    enabled: Boolean(organizationId),
+    queryFn: async () =>
+      (
+        await apiClient.functions.listFlowActions({
+          organizationId: organizationId ?? "",
+        })
+      ).data,
+    queryKey: ["flow-function-actions", organizationId],
+    // Publishing in a second tab updates the palette without losing draft edits.
+    refetchOnWindowFocus: true,
+  });
+  const flowActions = catalog.data ?? EMPTY_ACTIONS;
   const [version, setVersion] = useState(0);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saved, setSaved] = useState(JSON.stringify(EMPTY));
@@ -95,7 +117,6 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     });
     setNodeTypes(types.data);
   }, [flowId, setEdges, setNodes]);
-
   useEffect(() => {
     load()
       .catch((cause: unknown) =>
@@ -110,8 +131,11 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
   );
   const isDirty = JSON.stringify(definition) !== saved;
   const issues = useMemo<FlowIssue[]>(
-    () => validateFlowDefinition(definition, specsByType.values()).issues,
-    [definition]
+    () => [
+      ...validateFlowDefinition(definition, specsByType.values()).issues,
+      ...actionIssues(definition, flowActions),
+    ],
+    [definition, flowActions]
   );
 
   const isValidConnection = useCallback(
@@ -149,8 +173,19 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
   );
 
   const addNode = useCallback(
-    (nodeType: string, position: { x: number; y: number }) => {
-      const label = specsByType.get(nodeType)?.label ?? nodeType;
+    (entry: string, position: { x: number; y: number }) => {
+      const action = flowActions.find(
+        (candidate) => paletteActionId(candidate) === entry
+      );
+      const nodeType = action ? FUNCTION_ACTION : entry;
+      const spec = specsByType.get(nodeType);
+      if (!spec || (nodeType === FUNCTION_ACTION && !action)) {
+        return;
+      }
+      const label = (action?.label ?? spec.label).slice(0, 120);
+      const config = action
+        ? { actionKey: action.key, functionId: action.functionId, params: {} }
+        : createStartingConfig(nodeType);
       setNodes((current) => {
         const id = createNodeId(
           nodeType,
@@ -161,7 +196,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
           ...current.map((node) => ({ ...node, selected: false })),
           {
             data: {
-              config: createStartingConfig(nodeType),
+              config,
               name: label,
               nodeType,
             },
@@ -173,7 +208,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
         ];
       });
     },
-    [setNodes]
+    [flowActions, setNodes]
   );
 
   const updateNode = useCallback(
@@ -243,15 +278,19 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
   }, [definition, flowId, version]);
 
   return {
+    actionsError: catalog.error
+      ? getApiErrorMessage(catalog.error, "Could not load function actions.")
+      : null,
     addNode,
     definition,
     dismissConflict: () => setHasConflict(false),
     edges,
     error,
     flow,
+    flowActions,
     hasConflict,
     isDirty,
-    isLoading,
+    isLoading: isLoading || catalog.isLoading,
     isSaving,
     issues,
     isValidConnection,

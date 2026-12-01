@@ -3,6 +3,7 @@ import { createNodeRegistry } from "../registry/registry";
 import { dataExportCsvNode } from "./data-export-csv";
 import { dataParseCsvNode } from "./data-parse-csv";
 import { dataSetFieldsNode } from "./data-set-fields";
+import { functionActionNode } from "./function-action";
 import { logicFilterNode } from "./logic-filter";
 import { logicIfNode } from "./logic-if";
 import { logicSwitchNode } from "./logic-switch";
@@ -24,6 +25,7 @@ export const builtInNodes: readonly AnyNodeDefinition[] = [
   dataParseCsvNode,
   dataSetFieldsNode,
   logicIfNode,
+  functionActionNode,
   logicFilterNode,
   logicSwitchNode,
   shopifyFindOrderNode,

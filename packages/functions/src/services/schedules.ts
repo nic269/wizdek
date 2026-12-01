@@ -12,6 +12,7 @@ import {
   type CodeFunctionRecord,
   type FunctionScope,
   getFunction,
+  requireMainHandler,
 } from "./functions";
 import { startRun } from "./runs";
 
@@ -133,6 +134,7 @@ export const createSchedule = async (
   dependencies: Dependencies
 ): Promise<CodeFunctionScheduleRecord> => {
   const fn = await getFunction(input);
+  requireMainHandler(fn);
   const params = checkedParams(fn, input.params);
   const schedule = await prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT 1 FROM "code_function" WHERE "id" = ${fn.id} FOR UPDATE`;
@@ -176,6 +178,9 @@ export const updateSchedule = async (
   dependencies: Dependencies
 ): Promise<CodeFunctionScheduleRecord> => {
   const { function: fn, ...current } = await getSchedule(input);
+  if (input.enabled ?? current.enabled) {
+    requireMainHandler(fn);
+  }
   const params = input.params ? checkedParams(fn, input.params) : undefined;
   const schedule = await prisma.$transaction(async (db) => {
     const updated = await db.codeFunctionSchedule.update({

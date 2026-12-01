@@ -8,6 +8,7 @@ const context = () => {
   const state = new Map<string, unknown>();
   const blobs = new Map<string, Record<string, unknown>>();
   return {
+    executeFunctionAction: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn() },
     resolve: (template, current) =>
       resolveTemplate(template, {

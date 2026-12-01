@@ -45,6 +45,7 @@ import { ActivationPanel } from "./activation-panel";
 import type { FlowBuilderProps } from "./flow-builder-loader";
 import { CANVAS_NODE_TYPE } from "./flow-definition-mapping";
 import { FlowNodeCard, NodeIssuesContext } from "./flow-node";
+import { findFlowAction } from "./function-actions";
 import { NodeConfigPanel, NothingSelected } from "./node-config-panel";
 import { NodePalette, PALETTE_DRAG_TYPE } from "./node-palette";
 import { RunDialog, type RunInput } from "./run-dialog";
@@ -421,7 +422,12 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
 
         <div className="relative flex min-h-0 flex-1">
           {canManage ? (
-            <NodePalette nodeTypes={editor.nodeTypes} onAdd={addFromPalette} />
+            <NodePalette
+              actions={editor.flowActions}
+              actionsError={editor.actionsError}
+              nodeTypes={editor.nodeTypes}
+              onAdd={addFromPalette}
+            />
           ) : null}
           <div className="flow-canvas relative min-w-0 flex-1">
             <ReactFlow
@@ -471,6 +477,10 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
           <div className="flex w-[340px] flex-none flex-col border-border border-l bg-card">
             {selected ? (
               <NodeConfigPanel
+                action={findFlowAction(
+                  editor.flowActions,
+                  selected.data.config
+                )}
                 canManage={canManage}
                 flowId={flowId}
                 issues={editor.issues.filter(

@@ -19,6 +19,7 @@ import {
   FetchCustomersForm,
 } from "./config-forms/customer-export-forms";
 import { FindOrderForm } from "./config-forms/find-order-form";
+import { FunctionActionForm } from "./config-forms/function-action-form";
 import { GenericForm } from "./config-forms/generic-form";
 import { FilterForm, IfForm } from "./config-forms/if-form";
 import { ParseCsvForm } from "./config-forms/parse-csv-form";
@@ -28,6 +29,7 @@ import { TriggerManualForm } from "./config-forms/trigger-manual-form";
 import { TriggerScheduleForm } from "./config-forms/trigger-schedule-form";
 import { TriggerWebhookForm } from "./config-forms/trigger-webhook-form";
 import type { CanvasNode } from "./flow-definition-mapping";
+import { type FlowAction, FUNCTION_ACTION } from "./function-actions";
 import { fieldTemplate, TemplateHelp } from "./template-input";
 import type { NodeType } from "./use-flow-editor";
 import { issueText } from "./validation-panel";
@@ -125,6 +127,7 @@ const copyTemplate = async (field: string) => {
 };
 
 export function NodeConfigPanel({
+  action,
   canManage,
   flowId,
   issues,
@@ -136,6 +139,7 @@ export function NodeConfigPanel({
 }: {
   canManage: boolean;
   flowId: string;
+  action: FlowAction | undefined;
   issues: FlowIssue[];
   node: CanvasNode;
   nodeType: NodeType | undefined;
@@ -154,6 +158,13 @@ export function NodeConfigPanel({
     disabled: !canManage,
     onChange: (config) => onChange({ config }),
   };
+
+  let fields = <GenericForm {...formProps} schema={nodeType?.configSchema} />;
+  if (node.data.nodeType === FUNCTION_ACTION) {
+    fields = <FunctionActionForm action={action} {...formProps} />;
+  } else if (Form) {
+    fields = <Form {...formProps} />;
+  }
 
   return (
     <aside
@@ -196,11 +207,7 @@ export function NodeConfigPanel({
             value={node.data.name}
           />
         </Field>
-        {Form ? (
-          <Form {...formProps} />
-        ) : (
-          <GenericForm {...formProps} schema={nodeType?.configSchema} />
-        )}
+        {fields}
         {issues.length > 0 ? (
           <InlineAlert tone="warning">
             <ul className="flex flex-col gap-0.5">

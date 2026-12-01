@@ -561,6 +561,7 @@ model FlowRun {
   flow         Flow          @relation(fields: [flowId], references: [id], onDelete: Cascade)
   flowVersion  FlowVersion   @relation(fields: [flowVersionId], references: [id], onDelete: Cascade)
   store        ShopifyStore  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  functionRuns CodeFunctionRun[]
   steps        FlowRunStep[]
   items        FlowRunItem[]
 
@@ -733,6 +734,7 @@ enum CodeFunctionDepsStatus {
 }
 
 enum CodeFunctionRunTrigger {
+  FLOW
   MANUAL
   HTTP
   SCHEDULE
@@ -751,6 +753,8 @@ model CodeFunction {
   /// Hash of every file's path and content; a save must present the current one.
   sourceHash     String
   /// Form schema read from the entry file's `main`, or why it could not be read.
+  actions        Json                   @default("[]")
+  flowActionKeys String[]               @default([])
   paramsSchema   Json?
   paramsError    String?                @db.Text
   /// True when the runner could not be reached to read the latest source.
@@ -802,6 +806,11 @@ model CodeFunctionRun {
   functionId        String
   organizationId    String
   number            Int
+  actionKey         String?
+  flowRunId         String?
+  flowStoreId       String?
+  flowInvocationKey String?                @unique
+  flowRun           FlowRun?               @relation(fields: [flowRunId], references: [id], onDelete: SetNull)
   trigger           CodeFunctionRunTrigger
   status            CodeFunctionRunStatus  @default(QUEUED)
   params            Json

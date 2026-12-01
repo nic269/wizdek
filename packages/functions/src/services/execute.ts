@@ -90,6 +90,11 @@ export const pruneRuns = async (functionId: string): Promise<void> => {
       where: {
         functionId,
         number: { lte: boundary.number },
+        // In-flight Flows can replay an interrupted item. Terminal action Flows cannot resume.
+        OR: [
+          { flowRunId: null },
+          { flowRun: { status: { notIn: ["QUEUED", "RUNNING"] } } },
+        ],
         status: { notIn: ["QUEUED", "RUNNING"] },
       },
     });

@@ -28,6 +28,7 @@ export type RunnerEvent =
     };
 
 export interface RunnerRunRequest {
+  actionKey?: string;
   /** Installed packages to mount, from a finished `buildDeps`. */
   depsKey?: string;
   env: Record<string, string>;
@@ -56,7 +57,13 @@ export interface RunnerDepsRequest {
   runtime: FunctionRuntime;
 }
 
-export type RunnerInspectResult = { schema: ParamsSchema } | { error: string };
+export type RunnerInspectResult =
+  | {
+      schema: ParamsSchema | null;
+      actionsError?: string;
+      actions?: { key: string; label: string; schema: ParamsSchema }[];
+    }
+  | { error: string };
 
 export interface RunnerHealth {
   ok: boolean;
@@ -233,11 +240,14 @@ export const createHttpRunner = (settings: RunnerSettings): FunctionRunner => {
       return (await response.json()) as RunnerInspectResult;
     },
     async *run(request, signal) {
-      const response = await call("/runs", {
-        body: JSON.stringify(request),
-        method: "POST",
-        signal,
-      });
+      const response = await call(
+        request.actionKey ? "/action-runs" : "/runs",
+        {
+          body: JSON.stringify(request),
+          method: "POST",
+          signal,
+        }
+      );
       if (!(response.ok && response.body)) {
         throw await refusal(response);
       }

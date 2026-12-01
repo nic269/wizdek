@@ -306,6 +306,7 @@ export const createRunner = (dependencies: {
       child.stdin.on("error", () => undefined);
       child.stdin.end(
         JSON.stringify({
+          actionKey: request.actionKey,
           entry,
           env: request.env,
           marker,

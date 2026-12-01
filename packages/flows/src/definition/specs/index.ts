@@ -2,6 +2,7 @@ import type { AnyNodeSpec } from "../node-spec";
 import { dataExportCsvSpec } from "./data-export-csv";
 import { dataParseCsvSpec } from "./data-parse-csv";
 import { dataSetFieldsSpec } from "./data-set-fields";
+import { functionActionSpec } from "./function-action";
 import { logicFilterSpec } from "./logic-filter";
 import { logicIfSpec } from "./logic-if";
 import { logicSwitchSpec } from "./logic-switch";
@@ -16,6 +17,7 @@ import { triggerWebhookSpec } from "./trigger-webhook";
 
 export * from "./data-parse-csv";
 export * from "./data-set-fields";
+export * from "./function-action";
 export * from "./logic-filter";
 export * from "./logic-if";
 export * from "./logic-switch";
@@ -37,6 +39,7 @@ export const builtInNodeSpecs: readonly AnyNodeSpec[] = [
   dataParseCsvSpec,
   dataSetFieldsSpec,
   logicIfSpec,
+  functionActionSpec,
   logicFilterSpec,
   logicSwitchSpec,
   shopifyFindOrderSpec,

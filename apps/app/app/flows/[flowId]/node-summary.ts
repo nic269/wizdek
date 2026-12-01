@@ -60,6 +60,7 @@ const SUMMARIES: Record<string, (config: Record<string, unknown>) => string> = {
     ].filter(([count]) => Number(count) > 0);
     return parts.map(([count, verb]) => `${count} ${verb}`).join(" · ");
   },
+  "function.action": (config) => text(config.actionKey),
   "logic.filter": conditionSummary,
   "logic.if": conditionSummary,
   "logic.switch": (config) =>

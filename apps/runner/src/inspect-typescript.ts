@@ -205,36 +205,23 @@ const describe = (parameter: ts.ParameterDeclaration): string | undefined => {
   return text || undefined;
 };
 
-/**
- * Reads the parameters of `main` from a TypeScript or JavaScript file by
- * parsing it. The file is never executed or type-checked.
- */
-export const inspectTypeScript = (text: string): InspectResult => {
-  const source = ts.createSourceFile(
-    "index.ts",
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS
-  );
-  const main = findMain(source);
-  if (!main) {
-    return { error: "No function named main was found." };
-  }
-
+const readParameters = (
+  handler: MainFunction,
+  key: string
+): { schema: ParamsSchema } | { error: string } => {
   const schema: ParamsSchema = {
     properties: {},
     required: [],
     type: "object",
     "x-order": [],
   };
-  for (const parameter of main.parameters) {
+  for (const parameter of handler.parameters) {
     if (parameter.dotDotDotToken) {
-      return { error: "main cannot take a rest parameter." };
+      return { error: `${key} cannot take a rest parameter.` };
     }
     if (!ts.isIdentifier(parameter.name)) {
       return {
-        error: "main must take named parameters, not a destructured one.",
+        error: `${key} must take named parameters, not a destructured one.`,
       };
     }
     const name = parameter.name.text;
@@ -270,4 +257,72 @@ export const inspectTypeScript = (text: string): InspectResult => {
     }
   }
   return { schema };
+};
+
+const ACTION_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+
+const readActions = (source: ts.SourceFile) => {
+  const actions: { key: string; label: string; schema: ParamsSchema }[] = [];
+  const keys = new Set<string>();
+  for (const statement of source.statements) {
+    const tag = ts
+      .getJSDocTags(statement)
+      .find((candidate) => candidate.tagName.text === "action");
+    if (!tag) {
+      continue;
+    }
+    const handler = ts.isFunctionDeclaration(statement) ? statement : undefined;
+    const modifiers = handler?.modifiers?.map((modifier) => modifier.kind);
+    const namedExport =
+      modifiers?.includes(ts.SyntaxKind.ExportKeyword) &&
+      !modifiers.includes(ts.SyntaxKind.DefaultKeyword);
+    if (!(handler?.name && handler.body && namedExport)) {
+      return {
+        error: "@action must annotate a named export function declaration.",
+      };
+    }
+    const key = handler.name.text;
+    if (key === "main" || !ACTION_KEY.test(key) || keys.has(key)) {
+      return { error: `Invalid or duplicate action name: ${key}.` };
+    }
+    keys.add(key);
+    const parsed = readParameters(handler, key);
+    if ("error" in parsed) {
+      return parsed;
+    }
+    actions.push({
+      key,
+      label: ts.getTextOfJSDocComment(tag.comment)?.trim() || key,
+      schema: parsed.schema,
+    });
+  }
+  return { actions };
+};
+
+/** Parses the saved entry file without executing its top-level code. */
+export const inspectTypeScript = (text: string): InspectResult => {
+  const source = ts.createSourceFile(
+    "index.ts",
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS
+  );
+  const main = findMain(source);
+  const parsed = main ? readParameters(main, "main") : { schema: null };
+  if ("error" in parsed) {
+    return parsed;
+  }
+  const result = readActions(source);
+  if ("error" in result) {
+    return parsed.schema
+      ? { actionsError: result.error, schema: parsed.schema }
+      : { error: result.error };
+  }
+  if (result.actions.length) {
+    return { ...parsed, actions: result.actions };
+  }
+  return parsed.schema
+    ? parsed
+    : { error: "No function named main was found." };
 };

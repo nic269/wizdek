@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { prisma } from "../../packages/database/src/client";
 import {
+  chooseOption,
   createOrganization,
   createTestSuffix,
   signUp,
@@ -112,6 +113,64 @@ test("an author writes, saves, reopens and runs a TypeScript function", async ({
   await expect(page.getByTestId("history-run-1")).toContainText("Succeeded");
 
   expect(errors).toEqual([]);
+});
+
+test("named actions change the form, run by key and appear in Flows when enabled", async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const suffix = createTestSuffix(testInfo);
+  await signUp({
+    email: `actions-${suffix}@example.com`,
+    name: "Action Author",
+    page,
+  });
+  await createOrganization({ name: `Actions ${suffix}`, page });
+  await createFunction(page, "Order tools");
+
+  await editorText(page).click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.insertText(
+    [
+      "/** @action List orders */",
+      "export function listOrders() { return []; }",
+      "/** @action Inspect order */",
+      "export function inspectOrder(orderId: string) { return { id: orderId }; }",
+    ].join("\n")
+  );
+  await saveButton(page).click();
+  const action = page.getByRole("combobox", { name: "Action" });
+  const orderId = page.getByRole("textbox", { name: "orderId" });
+  await expect(action).toContainText("List orders");
+  await expect(orderId).toHaveCount(0);
+  await chooseOption(page, action, "Inspect order");
+  await orderId.fill("order-42");
+  await chooseOption(page, action, "List orders");
+  await expect(orderId).toHaveCount(0);
+  await chooseOption(page, action, "Inspect order");
+  await expect(orderId).toHaveValue("order-42");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByText("Run #1")).toBeVisible();
+  await expect(
+    page.getByRole("definition").filter({ hasText: "inspectOrder" })
+  ).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "History" }).click();
+  await expect(page.getByTestId("history-run-1")).toContainText("inspectOrder");
+  await page.getByRole("button", { exact: true, name: "Settings" }).click();
+  const useInFlows = page.getByRole("checkbox", { name: "Inspect order" });
+  await useInFlows.click();
+  await expect(useInFlows).toBeChecked();
+
+  await page.goto("/flows");
+  await page.getByLabel("Flow name").fill("Inspect a test order");
+  await page.getByRole("button", { name: "Create flow" }).click();
+  const palette = page.getByLabel("Node palette");
+  await palette
+    .getByRole("button", { name: "Add Order tools / Inspect order" })
+    .click();
+  await expect(
+    palette.getByRole("button", { name: "Add Order tools / List orders" })
+  ).toHaveCount(0);
 });
 
 test("the editor accepts the imports the runner resolves and flags missing files", async ({

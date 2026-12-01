@@ -4,7 +4,7 @@ import { recordFunctionAudit } from "../audit";
 import { HTTP_TRIGGER } from "../definition";
 import { RUNNER_BUSY_MESSAGE } from "../runner/client";
 import type { CodeFunctionRecord, FunctionScope } from "./functions";
-import { getFunction } from "./functions";
+import { getFunction, requireMainHandler } from "./functions";
 import {
   type CodeFunctionRunRecord,
   getRun,
@@ -39,6 +39,7 @@ const storeToken = async (
   action: "function.http.enabled" | "function.http.rotated"
 ): Promise<{ state: HttpTriggerState; token: string }> => {
   const fn = await getFunction(input);
+  requireMainHandler(fn);
   const token = newToken();
   const updated = await prisma.$transaction(async (db) => {
     const saved = await db.codeFunction.update({
@@ -171,7 +172,11 @@ export const getTriggeredRun = async (
 ): Promise<CodeFunctionRunRecord | null> => {
   try {
     const run = await getRun({ organizationId: fn.organizationId, runId });
-    return run.functionId === fn.id ? run : null;
+    return run.functionId === fn.id &&
+      run.trigger === "HTTP" &&
+      run.actionKey === null
+      ? run
+      : null;
   } catch {
     return null;
   }

@@ -104,7 +104,7 @@ export const createRunnerApp = ({
     return context.json(await inspectPython(python.image, parsed.data.source));
   });
 
-  app.post("/runs", async (context) => {
+  app.on("POST", ["/runs", "/action-runs"], async (context) => {
     const parsed = runRequestSchema.safeParse(
       await context.req.json().catch(() => null)
     );
@@ -115,6 +115,9 @@ export const createRunnerApp = ({
       );
     }
     const request = parsed.data;
+    if (context.req.path === "/action-runs" && !request.actionKey) {
+      return context.json({ error: "An action key is required." }, 422);
+    }
 
     let execute: ReturnType<Runner["prepare"]>;
     try {

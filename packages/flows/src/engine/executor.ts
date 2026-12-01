@@ -55,6 +55,17 @@ import { buildTopology, type FlowTopology } from "./topology";
 
 export interface ExecutorDependencies {
   createStoreClient?: typeof createStoreClient;
+  executeFunctionAction?(input: {
+    actionKey: string;
+    functionId: string;
+    params: Record<string, unknown>;
+    flowRunId: string;
+    nodeId: string;
+    itemKey: string;
+    organizationId: string;
+    storeId: string;
+    signal: AbortSignal;
+  }): Promise<unknown>;
   logger?: NodeLogger;
   readAsset(organizationId: string, assetId: string): Promise<NodeAsset>;
   registry: NodeRegistry;
@@ -160,6 +171,21 @@ const createNodeContext = (
   };
   const trigger = asObject(run.triggerPayload);
   return {
+    executeFunctionAction: (input) => {
+      if (!context.deps.executeFunctionAction) {
+        throw new FlowFatalError(
+          "Function actions are unavailable on this worker."
+        );
+      }
+      return context.deps.executeFunctionAction({
+        ...input,
+        flowRunId: run.id,
+        nodeId: step.nodeId,
+        organizationId: run.organizationId,
+        signal: context.signal,
+        storeId: run.storeId,
+      });
+    },
     logger: context.deps.logger ?? SILENT_LOGGER,
     resolve: (template, item: FlowItem) =>
       resolveTemplate(template, { json: item.json, run: runInfo, trigger }),

@@ -6,12 +6,14 @@ import {
   type NodeContext,
 } from "../registry/define-node";
 import { dataParseCsvNode } from "./data-parse-csv";
+import { functionActionNode } from "./function-action";
 import { logicIfNode } from "./logic-if";
 import { shopifyAddTagsNode } from "./shopify-add-tags";
 import { orderNameSearch, shopifyFindOrderNode } from "./shopify-find-order";
 import { triggerManualNode } from "./trigger-manual";
 
 const createContext = (overrides: Partial<NodeContext> = {}): NodeContext => ({
+  executeFunctionAction: vi.fn(),
   logger: { info: vi.fn(), warn: vi.fn() },
   resolve: (template, current) =>
     resolveTemplate(template, { json: current.json, run: {}, trigger: {} }),
@@ -284,5 +286,60 @@ describe("shopify.addTags", () => {
       "The resource to tag is empty"
     );
     expect(rejecting).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("function.action", () => {
+  const config = {
+    actionKey: "inspect",
+    functionId: "oms",
+    params: {
+      filters: [false, "{{ $json.filter }}"],
+      orderId: "{{ $json.id }}",
+    },
+  };
+  const execute = (
+    executeFunctionAction: NodeContext["executeFunctionAction"]
+  ) =>
+    functionActionNode.execute({
+      config,
+      ctx: createContext({ executeFunctionAction }),
+      item: item({ filter: { paid: true }, id: "42" }, "0.1"),
+    });
+
+  it("resolves typed arguments and passes returned fields to the next node", async () => {
+    const invoke = vi.fn().mockResolvedValue({ id: "42", paid: true });
+    await expect(execute(invoke)).resolves.toEqual({
+      outputs: [{ handle: "main", json: { id: "42", paid: true } }],
+    });
+    expect(invoke).toHaveBeenCalledWith({
+      actionKey: "inspect",
+      functionId: "oms",
+      itemKey: "0.1",
+      params: { filters: [false, { paid: true }], orderId: "42" },
+    });
+  });
+
+  it.each([
+    { result: null },
+    { result: false },
+    { result: 7 },
+    { result: ["order"] },
+  ])("keeps non-object results as one item", async ({ result }) => {
+    await expect(execute(vi.fn().mockResolvedValue(result))).resolves.toEqual({
+      outputs: [{ handle: "main", json: { result } }],
+    });
+  });
+
+  it("does not invoke an action for a missing input mapping", async () => {
+    const invoke = vi.fn();
+    await expect(
+      functionActionNode.execute({
+        config,
+        ctx: createContext({ executeFunctionAction: invoke }),
+        item: item({}),
+      })
+    ).rejects.toThrow("has no value");
+    expect(invoke).not.toHaveBeenCalled();
   });
 });

@@ -40,6 +40,12 @@ To delete a step or a connection, select it and press Delete or Backspace. Witho
 
 The CSV needs a header row with the columns the flow reads, here `Order` and `Total`.
 
+### Function actions
+
+Choose a published action from the palette and connect it like any other step. For example, connect **Create order** to **Inspect order** and map the second step’s `orderId` to `{{ $json.id }}`. If the first action returns `{ "id": "order-42" }`, the second receives `order-42`. Use `{{ $trigger.customerEmail }}` to read an original input later in the chain.
+
+Object results become the next item directly. Other JSON results are available under `$json.result`. Each action runs with its Function’s configured variables and grants. Publishing lets people with permission to run flows invoke that action. If the Function has a Shopify store grant for a different store than the flow’s selected store, the step fails before dispatch. Functions that use multiple store grants must be scoped to the target store before use in a flow.
+
 ## Templates
 
 Settings that accept a template can read values from the item being processed:

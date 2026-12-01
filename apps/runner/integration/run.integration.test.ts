@@ -28,6 +28,37 @@ afterAll(async () => {
 });
 
 describe("running a function", () => {
+  it.each([
+    {
+      content:
+        'export function main() { throw Error("wrong handler"); }\n/** @action Inspect */\nexport function inspect(id: string) { return { id }; }',
+      path: "index.ts",
+      runtime: "NODE",
+    },
+    {
+      content:
+        'def main(): raise Exception("wrong handler")\nasync def inspect(id: str):\n    """@action Inspect"""\n    return {"id": id}',
+      path: "main.py",
+      runtime: "PYTHON",
+    },
+  ])(
+    "dispatches $runtime to the selected action",
+    async ({ runtime, path, content }) => {
+      const { exit } = await agent.run({
+        actionKey: "inspect",
+        files: [{ content, path }],
+        paramOrder: ["id"],
+        params: { id: "123" },
+        runtime,
+      });
+      expect(exit).toMatchObject({
+        result: { id: "123" },
+        status: "SUCCEEDED",
+      });
+    },
+    RUN_TIMEOUT_MS
+  );
+
   it(
     "runs a TypeScript function made of two files",
     async () => {

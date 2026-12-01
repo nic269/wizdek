@@ -7,6 +7,7 @@ import {
   type FunctionFileInput,
   type FunctionRuntime,
   filesProblem,
+  functionActionsOf,
   STARTER_FILES,
 } from "../definition";
 import { FunctionsError, functionNotFound } from "../errors";
@@ -106,6 +107,7 @@ const checkFiles = (files: readonly FunctionFileInput[]) => {
 };
 
 interface ParamsColumns {
+  actions?: Prisma.InputJsonArray;
   paramsError?: string | null;
   paramsSchema?: Prisma.InputJsonObject | typeof Prisma.DbNull;
   paramsStale: boolean;
@@ -126,7 +128,8 @@ const paramsColumnsFor = async (
   const source = files.find((file) => file.path === entry)?.content;
   if (source === undefined) {
     return {
-      paramsError: `Add ${ENTRY_FILES[runtime].join(" or ")} with a function named main.`,
+      actions: [],
+      paramsError: `Add ${ENTRY_FILES[runtime].join(" or ")} with main or a named action.`,
       paramsSchema: Prisma.DbNull,
       paramsStale: false,
     };
@@ -138,11 +141,17 @@ const paramsColumnsFor = async (
     const result = await getRunner().inspect(runtime, source);
     return "schema" in result
       ? {
-          paramsError: null,
-          paramsSchema: result.schema as unknown as Prisma.InputJsonObject,
+          actions: (result.actionsError
+            ? []
+            : (result.actions ?? [])) as unknown as Prisma.InputJsonArray,
+          paramsError: result.actionsError ?? null,
+          paramsSchema: result.schema
+            ? (result.schema as unknown as Prisma.InputJsonObject)
+            : Prisma.DbNull,
           paramsStale: false,
         }
       : {
+          actions: [],
           paramsError: result.error,
           paramsSchema: Prisma.DbNull,
           paramsStale: false,
@@ -342,8 +351,10 @@ export const saveFiles = async (
 
   const saved = await prisma.$transaction(async (db) => {
     // Locks the row, so the hash check and the write cannot interleave.
-    const locked = await db.$queryRaw<{ sourceHash: string }[]>`
-      SELECT "sourceHash" FROM "code_function" WHERE "id" = ${current.id} FOR UPDATE`;
+    const locked = await db.$queryRaw<
+      { sourceHash: string; flowActionKeys: string[] }[]
+    >`
+      SELECT "sourceHash", "flowActionKeys" FROM "code_function" WHERE "id" = ${current.id} FOR UPDATE`;
     if (locked[0]?.sourceHash !== input.expectedHash) {
       throw new FunctionsError(
         "SOURCE_CONFLICT",
@@ -355,6 +366,15 @@ export const saveFiles = async (
       data: {
         ...params,
         ...deps,
+        ...(params.actions && !params.paramsError
+          ? {
+              flowActionKeys: locked[0].flowActionKeys.filter((key) =>
+                functionActionsOf(params.actions).some(
+                  (action) => action.key === key
+                )
+              ),
+            }
+          : {}),
         files: { create: input.files },
         sourceHash,
         updatedById: input.actorId,
@@ -377,3 +397,75 @@ export const saveFiles = async (
   }
   return saved;
 };
+
+export const requireMainHandler = (fn: CodeFunctionRecord) => {
+  if (!fn.paramsSchema && functionActionsOf(fn.actions).length) {
+    throw new FunctionsError(
+      "PARAMS_INVALID",
+      "Select a named action or add a main handler."
+    );
+  }
+};
+
+/** Only published signatures are visible in the Flow builder. */
+export const listFlowActions = async (organizationId: string) => {
+  const functions = await prisma.codeFunction.findMany({
+    orderBy: { name: "asc" },
+    select: { actions: true, flowActionKeys: true, id: true, name: true },
+    where: {
+      flowActionKeys: { isEmpty: false },
+      organizationId,
+      paramsStale: false,
+    },
+  });
+  return functions.flatMap((fn) =>
+    functionActionsOf(fn.actions)
+      .filter((action) => fn.flowActionKeys.includes(action.key))
+      .map((action) => ({
+        ...action,
+        functionId: fn.id,
+        functionName: fn.name,
+      }))
+  );
+};
+
+export const setFlowActions = (
+  input: FunctionScope & { actorId: string; flowActionKeys: string[] }
+) =>
+  prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT 1 FROM "code_function" WHERE "id" = ${input.functionId} AND "organizationId" = ${input.organizationId} FOR UPDATE`;
+    const fn = await db.codeFunction.findFirst({
+      where: { id: input.functionId, organizationId: input.organizationId },
+    });
+    if (!fn) {
+      throw functionNotFound();
+    }
+    const keys = [...new Set(input.flowActionKeys)];
+    const available = functionActionsOf(fn.actions).map((action) => action.key);
+    if (
+      keys.some(
+        (key) =>
+          !available.includes(key) ||
+          (fn.paramsStale && !fn.flowActionKeys.includes(key))
+      )
+    ) {
+      throw new FunctionsError(
+        "INVALID_SETTINGS",
+        "Save and inspect the selected actions before publishing them."
+      );
+    }
+    const updated = await db.codeFunction.update({
+      data: { flowActionKeys: keys, updatedById: input.actorId },
+      include: { files: { orderBy: FILE_ORDER } },
+      where: { id: fn.id },
+    });
+    await recordFunctionAudit(db, {
+      action: "function.updated",
+      actorId: input.actorId,
+      metadata: { flowActionKeys: keys },
+      organizationId: fn.organizationId,
+      targetId: fn.id,
+      targetType: "CodeFunction",
+    });
+    return updated;
+  });

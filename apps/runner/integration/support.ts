@@ -57,7 +57,7 @@ export const createTestAgent = async ({
 
   const start = (body: Record<string, unknown>) => {
     const runId = `test_${randomBytes(6).toString("hex")}`;
-    const response = app.request("/runs", {
+    const response = app.request(body.actionKey ? "/action-runs" : "/runs", {
       body: JSON.stringify({
         memoryMb: 256,
         runId,

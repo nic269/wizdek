@@ -84,6 +84,7 @@ export function OutputTab({
         ) : null}
       </div>
       <dl className="grid grid-cols-3 gap-3">
+        {run.actionKey ? <Fact label="Action" value={run.actionKey} /> : null}
         <Fact label="Duration" value={formatRunDuration(run.durationMs)} />
         <Fact
           label="Exit code"

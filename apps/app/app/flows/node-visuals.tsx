@@ -44,6 +44,7 @@ export const CATEGORY_GROUPS: { id: NodeCategory; label: string }[] = [
 const NODE_ICONS: Record<string, ReactNode> = {
   "data.parseCsv": <FileSpreadsheet />,
   "data.setFields": <PencilLine />,
+  "function.action": <Braces />,
   "logic.filter": <Filter />,
   "logic.if": <Split />,
   "logic.switch": <GitFork />,

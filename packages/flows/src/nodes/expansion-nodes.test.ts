@@ -15,6 +15,7 @@ import { shopifyGraphqlNode } from "./shopify-graphql";
 const createContext = (
   request: NodeContext["shopify"]["request"] = vi.fn()
 ): NodeContext => ({
+  executeFunctionAction: vi.fn(),
   logger: { info: vi.fn(), warn: vi.fn() },
   resolve: (template, current) =>
     resolveTemplate(template, { json: current.json, run: {}, trigger: {} }),

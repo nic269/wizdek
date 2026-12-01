@@ -100,11 +100,12 @@ export const useFunctionRun = (functionId: string) => {
 
   /** Starts a run of the saved source; resolves false when it was refused. */
   const start = useCallback(
-    async (params: Record<string, unknown>) => {
+    async (params: Record<string, unknown>, actionKey?: string) => {
       setStartError(null);
       setIsStarting(true);
       try {
         const { data } = await apiClient.functionRuns.start({
+          ...(actionKey ? { actionKey } : {}),
           functionId,
           params,
         });
