@@ -19,16 +19,13 @@ const CHANGED_MAIN =
 const editorText = (page: Page) =>
   page.getByTestId("code-editor").locator(".view-lines");
 
-/**
- * Replaces the open file's text by typing it. The editor closes brackets
- * and quotes as they are typed and types over them, so the result matches.
- */
 const replaceEditorText = async (page: Page, text: string) => {
   await editorText(page).click();
   // The browser profile reports Windows, so the editor selects all with
   // Control+A whatever system the tests run on.
   await page.keyboard.press("Control+A");
-  await page.keyboard.type(text);
+  // Insert the complete source without triggering auto-pairs or completions.
+  await page.keyboard.insertText(text);
 };
 
 const createFunction = async (page: Page, name: string) => {
@@ -189,25 +186,37 @@ test("the editor accepts the imports the runner resolves and flags missing files
   await page.getByRole("button", { name: "New file" }).click();
   await page.getByLabel("New file path").fill("lib/util.ts");
   await page.getByLabel("New file path").press("Enter");
-  await page.keyboard.type(
+  await page.keyboard.insertText(
     "export const plus = (a: number, b: number) => a + b;"
   );
   await page.getByTestId("file-index.ts").click();
-  const errors = page.getByTestId("code-editor").locator(".squiggly-error");
-
+  const editor = page.getByTestId("code-editor");
+  const errors = editor.locator(".squiggly-error");
   await replaceEditorText(
     page,
     'import { plus } from "./lib/utils";\nexport function main() { return plus(1, 1); }'
   );
-  await expect(errors).not.toHaveCount(0, { timeout: 30_000 });
+  await expect(errors).toHaveCount(1, { timeout: 30_000 });
+  await page.keyboard.press("F8");
+  await expect(editor.getByRole("alert")).toContainText(
+    "Cannot find module './lib/utils'"
+  );
+  await page.keyboard.press("Escape");
 
-  // Without an extension, with `.ts` and from a package all pass; the one
-  // deliberate type error shows the checker has run over the new text.
+  const validImports =
+    'import { plus } from "./lib/util";\nimport { plus as add } from "./lib/util.ts";\nimport { thing } from "some-package";\nimport { other } from "@scope/package/subpath";\nexport function main() { return plus(add(1, 1), other) + thing; }';
+  await replaceEditorText(page, validImports);
+  await expect(errors).toHaveCount(0, { timeout: 30_000 });
+
   await replaceEditorText(
     page,
-    'import { plus } from "./lib/util";\nimport { plus as add } from "./lib/util.ts";\nimport { thing } from "some-package";\nconst wrong: number = "text";\nexport function main(limit: number) { return plus(add(1, 1), limit) + thing + wrong; }'
+    `${validImports}\nconst wrong: number = "text";`
   );
   await expect(errors).toHaveCount(1, { timeout: 30_000 });
+  await page.keyboard.press("F8");
+  await expect(editor.getByRole("alert")).toContainText(
+    "not assignable to type 'number'"
+  );
 });
 
 test("packages from package.json install, show their log and are used by runs", async ({

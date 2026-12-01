@@ -65,12 +65,15 @@ const installWorkers = () => {
   };
 };
 
-/**
- * Packages installed on the runner have no types in the browser, so every
- * package import is typed loosely. Relative imports never match this
- * declaration, so a path to a missing file is still reported.
- */
-const ANY_PACKAGE = `declare module "*";`;
+// TypeScript ambient module patterns support one wildcard and no character
+// classes. Match package prefixes individually so ./ and ../ imports still
+// go through file resolution in the worker.
+const PACKAGE_PREFIXES =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#_~-!()'$";
+const PACKAGE_DECLARATIONS = Array.from(
+  PACKAGE_PREFIXES,
+  (prefix) => `declare module "${prefix}*";`
+).join("\n");
 
 /** Node globals scripts commonly use, typed loosely. */
 const NODE_GLOBALS = `
@@ -144,7 +147,7 @@ const configureLanguages = () => {
     defaults.setCompilerOptions(compilerOptions);
     defaults.setEagerModelSync(true);
     defaults.addExtraLib(NODE_GLOBALS, "file:///node-globals.d.ts");
-    defaults.addExtraLib(ANY_PACKAGE, "file:///any-package.d.ts");
+    defaults.addExtraLib(PACKAGE_DECLARATIONS, "file:///any-package.d.ts");
     // A named module wins over the wildcard, so the helpers keep their types.
     defaults.addExtraLib(WIZDEK_SDK_TYPES, "file:///wizdek.d.ts");
   }
