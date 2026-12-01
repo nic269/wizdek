@@ -137,12 +137,9 @@ export const queryPostgres = async (
   const budget = { bytes: limits.maxBytes, rows: limits.maxRows };
   const inTransaction = statements.length > 1;
   // Ending the connection fails the statement in progress.
-  const deadline = setTimeout(
-    () => {
-      client.end().catch(() => undefined);
-    },
-    limits.timeoutMs + CALL_GRACE_MS
-  );
+  const deadline = setTimeout(() => {
+    client.end().catch(() => undefined);
+  }, limits.timeoutMs + CALL_GRACE_MS);
   try {
     if (inTransaction) {
       await client.query("BEGIN");
