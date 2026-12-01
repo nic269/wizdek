@@ -30,6 +30,8 @@ apps/*/next-env.d.ts
 
 # Local Claude tooling (keep installed files on this machine only)
 /.claude/
+.agents/
+.codex/
 
 # Python tooling caches
 __pycache__/
