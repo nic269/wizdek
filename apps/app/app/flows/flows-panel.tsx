@@ -11,13 +11,13 @@ import {
   History,
   Input,
   NavTabs,
+  notifyAction,
   PageHeader,
   PencilLine,
   Plus,
   ReadOnlyBanner,
   SkeletonRows,
   StatusBadge,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -77,8 +77,11 @@ const RenameDialog = ({
     }
     setIsPending(true);
     try {
-      await apiClient.flows.update({ flowId: flow.id, name });
-      toast.success("Flow renamed", { description: name });
+      await notifyAction(apiClient.flows.update({ flowId: flow.id, name }), {
+        error: "Could not rename the flow",
+        loading: "Renaming flow…",
+        success: "Flow renamed",
+      });
       onRenamed();
       onClose();
     } catch (cause) {
@@ -163,7 +166,7 @@ const FlowRow = ({
           />
           <div className="min-w-0">
             <Link
-              className="block truncate font-semibold text-[13px] text-foreground leading-[1.3] hover:underline"
+              className="block truncate font-semibold text-foreground text-sm leading-[1.3] hover:underline"
               href={href}
               onClick={(event) => event.stopPropagation()}
             >
@@ -191,7 +194,7 @@ const FlowRow = ({
           </span>
         </div>
       </TableCell>
-      <TableCell className="text-[12.5px] text-muted-foreground">
+      <TableCell className="text-muted-foreground text-sm">
         <span title={formatWhen(flow.updatedAt)}>
           {formatWhen(flow.updatedAt)}
         </span>
@@ -412,11 +415,17 @@ export function FlowsPanel() {
     setIsCreating(true);
     const flowName = name.trim() || "Untitled flow";
     try {
-      const { data } = await apiClient.flows.create({
-        name: flowName,
-        organizationId,
-      });
-      toast.success("Flow created", { description: `${flowName} · Draft` });
+      const { data } = await notifyAction(
+        apiClient.flows.create({
+          name: flowName,
+          organizationId,
+        }),
+        {
+          error: "Could not create the flow",
+          loading: "Creating flow…",
+          success: "Flow created",
+        }
+      );
       router.push(`/flows/${data.flow.id}`);
     } catch (cause) {
       setCreateError(getApiErrorMessage(cause, "Could not create the flow."));
@@ -429,15 +438,14 @@ export function FlowsPanel() {
     status: "ACTIVE" | "ARCHIVED"
   ) => {
     try {
-      await apiClient.flows.update({ flowId: flow.id, status });
-      toast.success(status === "ARCHIVED" ? "Flow archived" : "Flow restored", {
-        description: flow.name,
+      await notifyAction(apiClient.flows.update({ flowId: flow.id, status }), {
+        error: "Could not update the flow",
+        loading: status === "ARCHIVED" ? "Archiving flow…" : "Restoring flow…",
+        success: status === "ARCHIVED" ? "Flow archived" : "Flow restored",
       });
       await refresh();
-    } catch (cause) {
-      toast.error("Could not update the flow", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     }
   };
 
@@ -480,7 +488,13 @@ export function FlowsPanel() {
       {flows.isError ? (
         <ErrorAlert
           message="Running flows are not affected."
-          onRetry={() => flows.refetch()}
+          onRetry={() =>
+            notifyAction(flows.refetch({ throwOnError: true }), {
+              error: "Could not load flows",
+              loading: "Refreshing flows…",
+              success: "Flows refreshed",
+            })
+          }
           title="Couldn't load flows."
         />
       ) : null}
@@ -516,7 +530,7 @@ export function FlowsPanel() {
       )}
 
       {!isLoading && all.length > 0 && visible.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-muted-foreground">
+        <p className="py-6 text-center text-muted-foreground text-sm">
           No{" "}
           {FLOW_FILTERS.find(({ key }) => key === filter)?.label.toLowerCase()}{" "}
           flows.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Copy } from "@repo/design-system";
+import { Button, Copy, notifyAction } from "@repo/design-system";
 import {
   Dialog,
   DialogContent,
@@ -259,7 +259,17 @@ function CopyPreview({
     return (
       <p role="alert">
         {query.error?.message ?? "Could not load preview."}{" "}
-        <Button onClick={() => query.refetch()} variant="outline">
+        <Button
+          disabled={query.isFetching}
+          onClick={() =>
+            notifyAction(query.refetch({ throwOnError: true }), {
+              error: "Could not load the copy preview",
+              loading: "Loading copy preview…",
+              success: "Copy preview ready",
+            }).catch(() => undefined)
+          }
+          variant="outline"
+        >
           Retry
         </Button>
       </p>
@@ -285,6 +295,45 @@ function CopyPreview({
       })
     ),
   ];
+  const copyRows = async () => {
+    // Recheck duplicates immediately before writes, including after an uncertain response.
+    const existing = new Set(
+      (await listDefinitions(targetId, ownerType)).map(identifier)
+    );
+    let failed = 0;
+    let skipped = 0;
+    for (const row of ready) {
+      const { id } = row.definition;
+      const key = identifier(row.definition);
+      if (existing.has(key)) {
+        skipped += 1;
+        setResults((current) => ({
+          ...current,
+          [id]: "Skipped: already exists",
+        }));
+        setCompleted((current) => new Set([...current, id]));
+        continue;
+      }
+      try {
+        const result = await execute<{
+          metafieldDefinitionCreate: MutationPayload;
+        }>(targetId, CREATE, { definition: row.input });
+        checkMutation(result.metafieldDefinitionCreate);
+        existing.add(key);
+        setCompleted((current) => new Set([...current, id]));
+        setResults((current) => ({ ...current, [id]: "Created" }));
+      } catch (failure) {
+        failed += 1;
+        setResults((current) => ({ ...current, [id]: errorText(failure) }));
+      }
+    }
+    if (failed > 0) {
+      throw new Error(
+        `${failed} of ${ready.length} definitions could not be copied. See the row results.`
+      );
+    }
+    return skipped;
+  };
   const copy = async () => {
     if (lock.current || disabled) {
       return;
@@ -294,32 +343,14 @@ function CopyPreview({
     onBusy(true);
     setError("");
     try {
-      // Recheck duplicates immediately before writes, including after an uncertain response.
-      const existing = new Set(
-        (await listDefinitions(targetId, ownerType)).map(identifier)
-      );
-      for (const row of ready) {
-        const { id } = row.definition;
-        if (existing.has(identifier(row.definition))) {
-          setResults((current) => ({
-            ...current,
-            [id]: "Skipped: already exists",
-          }));
-          setCompleted((current) => new Set([...current, id]));
-          continue;
-        }
-        try {
-          const result = await execute<{
-            metafieldDefinitionCreate: MutationPayload;
-          }>(targetId, CREATE, { definition: row.input });
-          checkMutation(result.metafieldDefinitionCreate);
-          existing.add(identifier(row.definition));
-          setCompleted((current) => new Set([...current, id]));
-          setResults((current) => ({ ...current, [id]: "Created" }));
-        } catch (failure) {
-          setResults((current) => ({ ...current, [id]: errorText(failure) }));
-        }
-      }
+      await notifyAction(copyRows(), {
+        error: "Could not finish copying definitions",
+        loading: "Copying definitions…",
+        success: (skipped) =>
+          skipped
+            ? `Copied ${ready.length - skipped}, skipped ${skipped} existing`
+            : "Definitions copied",
+      });
     } catch (failure) {
       setError(errorText(failure));
     } finally {

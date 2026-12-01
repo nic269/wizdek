@@ -1,5 +1,5 @@
 "use client";
-import { Button, LoaderCircle } from "@repo/design-system";
+import { Button, LoaderCircle, notifyAction } from "@repo/design-system";
 import {
   Dialog,
   DialogBody,
@@ -138,13 +138,24 @@ function EditConnection({
     setBusy(true);
     setError("");
     try {
-      await request("profiles", {
-        body: JSON.stringify({
-          action,
-          data: { profileId: profile.id, revision: profile.revision },
+      await notifyAction(
+        request("profiles", {
+          body: JSON.stringify({
+            action,
+            data: { profileId: profile.id, revision: profile.revision },
+          }),
+          method: "POST",
         }),
-        method: "POST",
-      });
+        {
+          error: () => "Could not update the connection",
+          loading:
+            action === "reset"
+              ? "Restoring connection…"
+              : "Disabling connection…",
+          success:
+            action === "reset" ? "Connection restored" : "Connection disabled",
+        }
+      );
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -160,33 +171,40 @@ function EditConnection({
     const value = (key: string) => String(form.get(key) ?? "").trim();
     const password = value("password");
     try {
-      await request("profiles", {
-        body: JSON.stringify({
-          action: "save",
-          data: {
-            accountIds: details.data?.accountIds ?? [],
-            api: apiUpdate(
-              value("apiOrigin"),
-              value("apiToken"),
-              details.data?.api?.origin
-            ),
-            database: {
-              host: value("host"),
-              name: value("database"),
-              password: passwordUpdate(form, password, !!profile),
-              port: Number(value("port")),
-              tls: form.has("tls"),
-              user: value("user"),
-              verifyTls: details.data?.database.verifyTls ?? true,
+      await notifyAction(
+        request("profiles", {
+          body: JSON.stringify({
+            action: "save",
+            data: {
+              accountIds: details.data?.accountIds ?? [],
+              api: apiUpdate(
+                value("apiOrigin"),
+                value("apiToken"),
+                details.data?.api?.origin
+              ),
+              database: {
+                host: value("host"),
+                name: value("database"),
+                password: passwordUpdate(form, password, !!profile),
+                port: Number(value("port")),
+                tls: form.has("tls"),
+                user: value("user"),
+                verifyTls: details.data?.database.verifyTls ?? true,
+              },
+              expectedRevision: profile?.revision ?? 0,
+              globalDiagnostics: details.data?.globalDiagnostics ?? true,
+              id: profile?.id ?? value("id"),
+              name: value("name"),
             },
-            expectedRevision: profile?.revision ?? 0,
-            globalDiagnostics: details.data?.globalDiagnostics ?? true,
-            id: profile?.id ?? value("id"),
-            name: value("name"),
-          },
+          }),
+          method: "POST",
         }),
-        method: "POST",
-      });
+        {
+          error: () => "Could not save the connection",
+          loading: "Saving connection…",
+          success: "Connection saved",
+        }
+      );
       onSaved();
     } catch (requestError) {
       setError(

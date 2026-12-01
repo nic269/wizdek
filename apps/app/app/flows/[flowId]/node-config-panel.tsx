@@ -3,10 +3,10 @@
 import { apiClient } from "@repo/api/client";
 import {
   Button,
+  CopyAction,
   InlineAlert,
   Input,
   Trash2,
-  toast,
   X,
 } from "@repo/design-system";
 import type { FlowIssue } from "@repo/flows/definition";
@@ -85,7 +85,7 @@ const useSampleFields = (flowId: string, nodeId: string): string[] => {
 };
 
 const Kbd = ({ children }: { children: string }) => (
-  <kbd className="rounded border border-border px-[5px] py-[3px] font-medium text-[10.5px] text-foreground tabular-nums leading-none">
+  <kbd className="rounded border border-border px-[5px] py-[3px] font-medium text-foreground text-xs tabular-nums leading-none">
     {children}
   </kbd>
 );
@@ -93,7 +93,7 @@ const Kbd = ({ children }: { children: string }) => (
 /** What the settings panel shows while no step is selected. */
 export function NothingSelected({ canManage }: { canManage: boolean }) {
   return (
-    <div className="flex flex-col gap-3 px-5 py-6 text-[13px] text-muted-foreground leading-[1.55]">
+    <div className="flex flex-col gap-3 px-5 py-6 text-muted-foreground text-sm leading-[1.55]">
       <h2 className="font-semibold text-foreground text-sm leading-[1.3]">
         Nothing selected
       </h2>
@@ -103,7 +103,7 @@ export function NothingSelected({ canManage }: { canManage: boolean }) {
           : "Select a step to see how it is configured."}
       </p>
       {canManage ? (
-        <div className="mt-1.5 flex flex-col gap-1.5 text-[12.5px]">
+        <div className="mt-1.5 flex flex-col gap-1.5 text-sm">
           <span className="flex items-center gap-2">
             <Kbd>⌘S</Kbd>Save a new version
           </span>
@@ -115,16 +115,6 @@ export function NothingSelected({ canManage }: { canManage: boolean }) {
     </div>
   );
 }
-
-const copyTemplate = async (field: string) => {
-  const template = fieldTemplate(field);
-  try {
-    await navigator.clipboard.writeText(template);
-    toast.success("Copied", { description: template });
-  } catch {
-    toast.error("Could not copy", { description: template });
-  }
-};
 
 export function NodeConfigPanel({
   action,
@@ -179,7 +169,7 @@ export function NodeConfigPanel({
           size={32}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold text-[14.5px] leading-[1.25]">
+          <h2 className="truncate font-semibold text-sm leading-[1.25]">
             {node.data.name || nodeType?.label || node.data.nodeType}
           </h2>
           <p className="line-clamp-2 text-muted-foreground text-xs leading-[1.3]">
@@ -221,11 +211,11 @@ export function NodeConfigPanel({
         ) : null}
         <div className="flex flex-col gap-2 border-border border-t pt-3.5">
           <div className="flex items-center gap-1.5">
-            <span className="flex-1 font-medium text-[12.5px]">
+            <span className="flex-1 font-medium text-sm">
               Fields from previous steps
             </span>
             {sampleFields.length > 0 ? (
-              <span className="text-[11.5px] text-muted-foreground">
+              <span className="text-muted-foreground text-xs">
                 click to copy
               </span>
             ) : null}
@@ -233,16 +223,19 @@ export function NodeConfigPanel({
           {sampleFields.length > 0 ? (
             <div className="flex flex-wrap gap-[5px]">
               {sampleFields.map((field) => (
-                <Button
-                  className="h-auto rounded px-[7px] py-[5px] font-medium text-[11.5px] text-foreground-2 tabular-nums hover:border-accent hover:bg-card hover:text-accent-ink"
+                <span
+                  className="inline-flex items-center gap-1 rounded border px-1.5 font-medium text-xs tabular-nums"
                   key={field}
-                  onClick={() => copyTemplate(field)}
-                  title={`Copy ${fieldTemplate(field)}`}
-                  type="button"
-                  variant="outline"
                 >
                   {fieldTemplate(field)}
-                </Button>
+                  <CopyAction
+                    iconOnly
+                    label={`Copy ${fieldTemplate(field)}`}
+                    onCopy={() =>
+                      navigator.clipboard.writeText(fieldTemplate(field))
+                    }
+                  />
+                </span>
               ))}
             </div>
           ) : (

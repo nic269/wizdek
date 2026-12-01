@@ -12,12 +12,12 @@ import type { CodeFunction } from "./use-function-editor";
 
 const InstallLog = ({ log, open }: { log: string; open?: boolean }) =>
   log ? (
-    <details className="text-[12px]" open={open}>
+    <details className="text-xs" open={open}>
       <summary className="cursor-pointer text-muted-foreground">
         Install log
       </summary>
       <pre
-        className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-sunken p-2 font-mono text-[11.5px] leading-[1.45]"
+        className="mt-1.5 max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-sunken p-2 font-mono text-xs leading-[1.45]"
         data-testid="packages-log"
       >
         {log}
@@ -85,7 +85,7 @@ export function PackagesStatus({
   if (fn.depsStatus === "READY") {
     return (
       <div className="space-y-1.5" data-testid="packages-ready">
-        <div className="flex items-center justify-between gap-2 text-[12.5px]">
+        <div className="flex items-center justify-between gap-2 text-sm">
           <span className="text-foreground-2">
             Packages installed from{" "}
             <code className="font-mono">{manifest}</code>

@@ -97,11 +97,35 @@ test("an author writes, saves, reopens and runs a TypeScript function", async ({
   await expect(page.getByRole("textbox", { name: "customer" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "orderId" })).toHaveCount(0);
 
+  // A Run with edits saves and submits through the same notification.
+  await replaceEditorText(page, `${CHANGED_MAIN}\n// Run the latest edit.`);
+  await expect(saveButton(page)).toBeEnabled();
   await page.getByRole("textbox", { name: "customer" }).fill("Ada");
+  const allowSave = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/functions/*/files",
+    async (route) => {
+      await allowSave.promise;
+      await route.continue();
+    },
+    { times: 1 }
+  );
   await page
     .getByRole("button", { exact: true, name: "Run ⌘↵" })
     .last()
     .click();
+  const pending = page.locator('[data-sonner-toast][data-type="loading"]');
+  try {
+    await expect(pending).toHaveCount(1);
+    await expect(pending).toContainText("Saving files and starting run…");
+  } finally {
+    allowSave.resolve();
+  }
+  await expect(
+    page
+      .locator('[data-sonner-toast][data-type="success"]')
+      .filter({ hasText: "Run submitted" })
+  ).toHaveCount(1);
   await expect(page.getByText("Run #1")).toBeVisible();
   await expect(page.getByTestId("run-output")).toContainText("hello");
   await expect(page.getByTestId("run-result")).toContainText('"ok": true');

@@ -1,5 +1,5 @@
 "use client";
-import { Button, LoaderCircle } from "@repo/design-system";
+import { Button, LoaderCircle, notifyAction } from "@repo/design-system";
 import {
   Alert,
   AlertAction,
@@ -75,16 +75,23 @@ export function BusinessTools({
     setError("");
     setSecret(null);
     try {
-      const result = await request<{ secret: string | null }>("bridge", {
-        body: JSON.stringify({
-          accountId: store?.accountId,
-          action,
-          payload: { storeId: selected },
-          profileId: profile.id,
-          revision: profile.revision,
+      const result = await notifyAction(
+        request<{ secret: string | null }>("bridge", {
+          body: JSON.stringify({
+            accountId: store?.accountId,
+            action,
+            payload: { storeId: selected },
+            profileId: profile.id,
+            revision: profile.revision,
+          }),
+          method: "POST",
         }),
-        method: "POST",
-      });
+        {
+          error: () => "Could not retrieve credential",
+          loading: "Retrieving credential…",
+          success: "Credential checked",
+        }
+      );
       setSecret(result.secret ?? "No secret stored.");
     } catch (e) {
       setError((e as Error).message);
@@ -116,7 +123,7 @@ export function BusinessTools({
         >
           {TOOL_TABS.map(([id, label]) => (
             <TabsTrigger
-              className="h-8 flex-none justify-start rounded-[7px] px-2 font-normal text-[13px] text-foreground-2 hover:bg-hover data-active:bg-card data-active:font-[550] data-active:text-foreground data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.05)]!"
+              className="h-8 flex-none justify-start rounded-[7px] px-2 font-normal text-foreground-2 text-sm hover:bg-hover data-active:bg-card data-active:font-[550] data-active:text-foreground data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.05)]!"
               key={id}
               value={id}
             >
@@ -277,36 +284,43 @@ function DocumentTools({ profile }: { profile: PublicProfile }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/works/oms-management/api/bridge", {
-        body: JSON.stringify({
-          accountId: account,
-          action: "download.original",
-          payload: { id },
-          profileId: profile.id,
-          revision: profile.revision,
-        }),
-        headers: { "content-type": "application/json", "x-oms-action": "1" },
-        method: "POST",
+      await notifyAction(downloadFile(), {
+        error: () => "Could not download the file",
+        loading: "Downloading original file…",
+        success: "Download started",
       });
-      if (!response.ok) {
-        const result = await response.json();
-        throw new Error(result.error?.message ?? "Download failed.");
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download =
-        response.headers
-          .get("content-disposition")
-          ?.match(CONTENT_DISPOSITION_FILENAME)?.[1] ?? "oms-document";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  async function downloadFile() {
+    const response = await fetch("/works/oms-management/api/bridge", {
+      body: JSON.stringify({
+        accountId: account,
+        action: "download.original",
+        payload: { id },
+        profileId: profile.id,
+        revision: profile.revision,
+      }),
+      headers: { "content-type": "application/json", "x-oms-action": "1" },
+      method: "POST",
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error?.message ?? "Download failed.");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download =
+      response.headers
+        .get("content-disposition")
+        ?.match(CONTENT_DISPOSITION_FILENAME)?.[1] ?? "oms-document";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
     <Panel

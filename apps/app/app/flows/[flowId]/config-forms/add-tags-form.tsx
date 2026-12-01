@@ -55,7 +55,7 @@ export function AddTagsForm({ config, disabled, onChange }: ConfigFormProps) {
         />
       </Field>
       <div className="flex flex-col gap-1.5">
-        <span className="font-medium text-[12.5px]" id="add-tags-label">
+        <span className="font-medium text-sm" id="add-tags-label">
           Tags <span className="text-(--status-danger-fg)">*</span>
         </span>
         <fieldset
@@ -95,7 +95,7 @@ export function AddTagsForm({ config, disabled, onChange }: ConfigFormProps) {
               aria-describedby="add-tags-help"
               aria-invalid={missing ? true : undefined}
               aria-label="Add a tag"
-              className="h-6 min-w-[90px] flex-1 border-0 bg-transparent px-0 text-[13px] shadow-none focus-visible:ring-0 aria-invalid:ring-0"
+              className="h-6 min-w-[90px] flex-1 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 aria-invalid:ring-0"
               onBlur={commit}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={onKeyDown}

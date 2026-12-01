@@ -19,7 +19,7 @@ export function EditorTabs({ editor }: { editor: FunctionEditor }) {
         return (
           <div
             className={cn(
-              "group flex shrink-0 items-center border-border border-r text-[12.5px]",
+              "group flex shrink-0 items-center border-border border-r text-sm",
               isActive
                 ? "bg-card text-foreground shadow-[inset_0_-2px_0_var(--foreground)]"
                 : "text-muted-foreground hover:text-foreground"

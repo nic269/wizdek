@@ -178,7 +178,7 @@ export function FileTree({
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex h-9 items-center justify-between border-border border-b pr-1.5 pl-3">
-        <span className="font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+        <span className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
           Files
         </span>
         {canManage ? (
@@ -215,7 +215,7 @@ export function FileTree({
           if (row.kind === "folder") {
             return (
               <div
-                className="flex h-7 items-center truncate text-[12.5px] text-muted-foreground"
+                className="flex h-7 items-center truncate text-muted-foreground text-sm"
                 key={`folder:${row.path}`}
                 style={indent}
               >
@@ -249,7 +249,7 @@ export function FileTree({
           return (
             <div
               className={cn(
-                "group flex h-7 items-center gap-1 pr-1.5 text-[12.5px] hover:bg-hover",
+                "group flex h-7 items-center gap-1 pr-1.5 text-sm hover:bg-hover",
                 isActive && "bg-hover font-medium text-foreground"
               )}
               key={row.path}
@@ -276,7 +276,7 @@ export function FileTree({
               </button>
               {isEntry ? (
                 <span
-                  className="text-[10.5px] text-faint"
+                  className="text-faint text-xs"
                   title="The runtime starts from this file"
                 >
                   entry

@@ -1,7 +1,8 @@
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
+import { notifyAction } from "@repo/design-system";
 import type { GraphiQLProps } from "graphiql";
 import { useEffect, useMemo, useRef } from "react";
-import { operationOf } from "./operation-kind";
+import { type OperationKind, operationOf } from "./operation-kind";
 
 type Fetcher = GraphiQLProps["fetcher"];
 
@@ -15,10 +16,31 @@ type Outcome =
 
 export type ExecutionOutcome = Outcome & { durationMs: number };
 
-const INTROSPECTION_OPERATION = "IntrospectionQuery";
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const checkExecutionResult = (result: ExecutionResult): void => {
+  const { graphqlErrorCount, httpStatus, userErrorCount } = result;
+  if (httpStatus < 200 || httpStatus >= 300) {
+    throw new Error(`Shopify returned HTTP ${httpStatus}.`);
+  }
+  if (graphqlErrorCount || userErrorCount) {
+    throw new Error("Shopify reported errors. See the response for details.");
+  }
+};
+
+const showExecutionFeedback = (
+  request: Promise<ExecutionResult>,
+  kind: OperationKind
+) => {
+  const label = kind === "mutation" ? "Mutation" : "Query";
+  // A Shopify response with errors still belongs in the response editor.
+  notifyAction(request.then(checkExecutionResult), {
+    error: `${label} failed`,
+    loading: `Running ${label.toLowerCase()}…`,
+    success: `${label} completed`,
+  }).catch(() => undefined);
+};
 
 /**
  * Builds the GraphiQL fetcher for one store and API version. Requests go to
@@ -48,11 +70,13 @@ export const useConsoleFetcher = ({
   }, [confirmMutation, costDebug, onOutcome]);
 
   return useMemo<Fetcher>(
-    () => async (params) => {
-      const isIntrospection = params.operationName === INTROSPECTION_OPERATION;
+    () => async (params, options) => {
+      // GraphiQL passes documentAST for runs from the editor, even if parsing
+      // failed. Its schema loader only passes headers.
+      const isRun = options !== undefined && "documentAST" in options;
       const startedAt = performance.now();
       const report = (outcome: Outcome) => {
-        if (!isIntrospection) {
+        if (isRun) {
           latest.current.onOutcome({
             ...outcome,
             durationMs: Math.round(performance.now() - startedAt),
@@ -69,16 +93,22 @@ export const useConsoleFetcher = ({
         return { errors: [{ message }] };
       }
       try {
-        const { data } = await apiClient.shopifyGraphql.execute({
-          ...(apiVersion ? { apiVersion } : {}),
-          costDebug: !isIntrospection && latest.current.costDebug,
-          operationName: params.operationName ?? null,
-          query: params.query,
-          storeId,
-          variables: isRecord(params.variables) ? params.variables : null,
-        });
-        report({ kind: "response", result: data });
-        return data.body as Record<string, unknown>;
+        const request = apiClient.shopifyGraphql
+          .execute({
+            ...(apiVersion ? { apiVersion } : {}),
+            costDebug: isRun && latest.current.costDebug,
+            operationName: params.operationName ?? null,
+            query: params.query,
+            storeId,
+            variables: isRecord(params.variables) ? params.variables : null,
+          })
+          .then(({ data }) => data);
+        if (isRun) {
+          showExecutionFeedback(request, operation.kind);
+        }
+        const result = await request;
+        report({ kind: "response", result });
+        return result.body as Record<string, unknown>;
       } catch (cause) {
         const message = getApiErrorMessage(
           cause,

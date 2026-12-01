@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system";
+import { Button, notifyAction } from "@repo/design-system";
 import { Checkbox } from "@repo/design-system/components/ui/checkbox";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +35,18 @@ export function MetaobjectPicker({
       <p role="alert">
         {query.error.message} This picker requires read_metaobject_definitions
         access.{" "}
-        <Button onClick={() => query.refetch()} type="button" variant="outline">
+        <Button
+          disabled={query.isFetching}
+          onClick={() =>
+            notifyAction(query.refetch({ throwOnError: true }), {
+              error: "Could not load metaobject definitions",
+              loading: "Loading metaobject definitions…",
+              success: "Metaobject definitions loaded",
+            }).catch(() => undefined)
+          }
+          type="button"
+          variant="outline"
+        >
           Retry
         </Button>
       </p>

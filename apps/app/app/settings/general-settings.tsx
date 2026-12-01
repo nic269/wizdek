@@ -7,7 +7,7 @@ import {
   Input,
   initialsOf,
   Lock,
-  toast,
+  notifyAction,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import { useRouter } from "next/navigation";
@@ -28,7 +28,7 @@ const SettingsSection = ({
   <section className="grid gap-x-6 gap-y-3 border-border border-b pb-[22px] md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
     <div>
       <h2 className="font-semibold text-sm leading-[1.3]">{title}</h2>
-      <p className="text-[13px] text-muted-foreground leading-normal">
+      <p className="text-muted-foreground text-sm leading-normal">
         {description}
       </p>
     </div>
@@ -43,7 +43,7 @@ const FieldNote = ({
   children: ReactNode;
   icon: ReactNode;
 }) => (
-  <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground leading-[1.4] [&_svg]:size-[13px]">
+  <p className="flex items-center gap-1.5 text-muted-foreground text-sm leading-[1.4] [&_svg]:size-[13px]">
     {icon}
     {children}
   </p>
@@ -95,19 +95,20 @@ export function GeneralSettings({
       return;
     }
     setIsSaving(true);
-    try {
-      const result = await authClient.updateUser({ name: trimmed });
-      if (result.error) {
-        throw new Error(result.error.message);
+    const update = async () => {
+      const { error } = await authClient.updateUser({ name: trimmed });
+      if (error) {
+        throw new Error(error.message);
       }
-      toast.success("Settings saved");
       // The shell reads the name on the server.
       router.refresh();
-    } catch {
-      toast.error("Could not save your profile", { description: "Try again." });
-    } finally {
-      setIsSaving(false);
-    }
+    };
+    await notifyAction(update(), {
+      error: "Could not save your profile. Try again.",
+      loading: "Saving profile…",
+      success: "Settings saved",
+    }).catch(() => undefined);
+    setIsSaving(false);
   };
 
   return (
@@ -119,11 +120,11 @@ export function GeneralSettings({
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="grid size-11 place-items-center rounded-full bg-[#e9e3dc] font-semibold text-[#5a4636] text-[15px] leading-none"
+            className="grid size-11 place-items-center rounded-full bg-[#e9e3dc] font-semibold text-[#5a4636] text-sm leading-none"
           >
             {initialsOf(trimmed || user.name)}
           </span>
-          <p className="text-[12.5px] text-muted-foreground leading-[1.4]">
+          <p className="text-muted-foreground text-sm leading-[1.4]">
             Initials are generated from your name.
           </p>
         </div>
@@ -148,7 +149,7 @@ export function GeneralSettings({
               value={user.email}
             />
             {user.emailVerified ? (
-              <span className="absolute inset-y-0 right-2.5 inline-flex items-center gap-1 font-medium text-(--status-success-fg) text-[11.5px]">
+              <span className="absolute inset-y-0 right-2.5 inline-flex items-center gap-1 font-medium text-(--status-success-fg) text-xs">
                 <BadgeCheck className="size-[13px]" />
                 Verified
               </span>

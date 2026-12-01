@@ -1,7 +1,7 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { Button, ErrorAlert, Input, toast } from "@repo/design-system";
+import { Button, ErrorAlert, Input, notifyAction } from "@repo/design-system";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -32,20 +32,21 @@ const DeleteFunction = ({ fn }: { fn: CodeFunction }) => {
   const remove = async () => {
     setIsWorking(true);
     try {
-      await apiClient.functions.delete({ functionId: fn.id });
-      toast.success("Function deleted", { description: fn.name });
-      router.push("/functions");
-    } catch (cause) {
-      toast.error("Could not delete the function", {
-        description: getApiErrorMessage(cause, "Try again."),
+      await notifyAction(apiClient.functions.delete({ functionId: fn.id }), {
+        error: "Could not delete the function",
+        loading: "Deleting function…",
+        success: "Function deleted",
       });
+      router.push("/functions");
+    } catch {
+      // The action toast reports the error.
       setIsWorking(false);
     }
   };
   return (
     <section className="space-y-2 border-border border-t pt-4">
-      <h3 className="font-semibold text-[13px]">Delete function</h3>
-      <p className="text-[12.5px] text-muted-foreground">
+      <h3 className="font-semibold text-sm">Delete function</h3>
+      <p className="text-muted-foreground text-sm">
         Removes its files and run history.
       </p>
       <Button
@@ -89,15 +90,20 @@ function FlowActionsSection({
   const toggle = async (key: string, checked: boolean) => {
     setIsSaving(true);
     try {
-      await editor.setFlowActions(
-        checked
-          ? [...fn.flowActionKeys, key]
-          : fn.flowActionKeys.filter((enabled) => enabled !== key)
+      await notifyAction(
+        editor.setFlowActions(
+          checked
+            ? [...fn.flowActionKeys, key]
+            : fn.flowActionKeys.filter((enabled) => enabled !== key)
+        ),
+        {
+          error: "Could not update the flow actions",
+          loading: "Updating flow actions…",
+          success: "Flow actions updated",
+        }
       );
-    } catch (cause) {
-      toast.error(
-        getApiErrorMessage(cause, "Could not update the Flow actions.")
-      );
+    } catch {
+      // The action toast reports the error.
     } finally {
       setIsSaving(false);
     }
@@ -108,7 +114,7 @@ function FlowActionsSection({
   }
   return (
     <section className="space-y-2 border-border border-t pt-4">
-      <h3 className="font-semibold text-[13px]">Use in Flows</h3>
+      <h3 className="font-semibold text-sm">Use in Flows</h3>
       {fn.actions.map((action) => (
         <Checkbox
           checked={fn.flowActionKeys.includes(action.key)}
@@ -158,13 +164,19 @@ export function SettingsTab({
     setError(null);
     setIsSaving(true);
     try {
-      await editor.updateSettings({
-        description: description.trim() || null,
-        memoryMb: Number(memory),
-        name: name.trim(),
-        timeoutSeconds: Number(timeout),
-      });
-      toast.success("Settings saved");
+      await notifyAction(
+        editor.updateSettings({
+          description: description.trim() || null,
+          memoryMb: Number(memory),
+          name: name.trim(),
+          timeoutSeconds: Number(timeout),
+        }),
+        {
+          error: "Could not save the settings",
+          loading: "Saving settings…",
+          success: "Settings saved",
+        }
+      );
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not save the settings."));
     } finally {
@@ -222,7 +234,7 @@ export function SettingsTab({
             />
           </Field>
         </div>
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Runtime: {RUNTIME_LABELS[fn.runtime]}
         </p>
         {error ? <ErrorAlert message={error} title="Not saved." /> : null}

@@ -150,7 +150,7 @@ const StepCard = ({
           size={26}
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold text-[13px] leading-[1.25]">
+          <span className="block truncate font-semibold text-sm leading-[1.25]">
             {node.name || spec?.label || node.type}
           </span>
           <span className="block truncate text-muted-foreground text-xs leading-[1.35]">
@@ -164,7 +164,7 @@ const StepCard = ({
         </span>
       </span>
       <span className="flex w-full flex-wrap items-center gap-1.5">
-        <span className="mr-1 font-medium text-[11.5px] text-muted-foreground tabular-nums">
+        <span className="mr-1 font-medium text-muted-foreground text-xs tabular-nums">
           {received === sent || sent === 0
             ? `${received.toLocaleString()} in`
             : `${received.toLocaleString()} in → ${sent.toLocaleString()} out`}
@@ -172,7 +172,7 @@ const StepCard = ({
         {segments.map((segment) => (
           <span
             className={cn(
-              "inline-flex h-[22px] items-center gap-[5px] rounded-full px-2 font-semibold text-[11.5px] leading-none",
+              "inline-flex h-[22px] items-center gap-[5px] rounded-full px-2 font-semibold text-xs leading-none",
               segment.className
             )}
             key={segment.label}

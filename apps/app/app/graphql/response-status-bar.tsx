@@ -26,7 +26,7 @@ function Item({
       <span>{label}</span>
       <span
         className={cn(
-          "font-medium text-[11.5px] tabular-nums leading-none",
+          "font-medium text-xs tabular-nums leading-none",
           TONES[tone]
         )}
       >
@@ -40,7 +40,7 @@ const countTone = (count: number): Tone => (count > 0 ? "bad" : "default");
 
 const Bar = ({ children }: { children: React.ReactNode }) => (
   <div
-    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-border border-t bg-card px-3 py-2 text-[11.5px] text-muted-foreground leading-[1.4]"
+    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-border border-t bg-card px-3 py-2 text-muted-foreground text-xs leading-[1.4]"
     data-testid="response-status-bar"
   >
     {children}

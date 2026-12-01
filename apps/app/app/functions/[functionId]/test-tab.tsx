@@ -108,7 +108,7 @@ export function TestTab({
         />
       ) : null}
       {schema && !hasFields ? (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           <code className="font-mono">{actionKey || "main"}</code> takes no
           parameters.
         </p>
@@ -124,10 +124,10 @@ export function TestTab({
         >
           <Play className="size-[13px]" />
           {isDirty ? "Save and run" : "Run"}
-          <kbd className="font-medium text-[10.5px] opacity-70">⌘↵</kbd>
+          <kbd className="font-medium text-xs opacity-70">⌘↵</kbd>
         </Button>
       ) : (
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           You need the <strong>Run functions</strong> permission to run it.
         </p>
       )}

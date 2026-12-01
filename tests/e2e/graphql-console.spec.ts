@@ -9,8 +9,10 @@ import {
 } from "./support/user-flows";
 
 const HTTP_OK = /HTTP\s*200/;
+const ONE_GRAPHQL_ERROR = /GraphQL errors\s*1/;
 const NO_GRAPHQL_ERRORS = /GraphQL errors\s*0/;
 const EXECUTE_BUTTON = /Execute query/;
+const COPY_QUERY_BUTTON = /^Copy query/;
 
 const queryEditor = (page: Page) =>
   page.locator(".graphiql-query-editor .view-lines").first();
@@ -69,13 +71,50 @@ test("a developer explores, runs and saves a query in the console", async ({
   await explorer.getByText("currencyCode", { exact: true }).click();
   await expect(queryEditor(page)).toContainText("currencyCode");
 
+  const notifications = page.locator("[data-sonner-toaster]");
+  await expect(
+    notifications.getByText("Query completed", { exact: true })
+  ).toHaveCount(0);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copy = page.getByRole("button", { name: COPY_QUERY_BUTTON });
+  await copy.click();
+  await expect(copy.getByRole("status")).toHaveText("Copied");
+  await expect(
+    page.evaluate(() => navigator.clipboard.readText())
+  ).resolves.toContain("currencyCode");
+
   // Running the query shows Shopify's response and the status bar.
   await page.getByRole("button", { name: EXECUTE_BUTTON }).click();
   await expect(page.locator(".graphiql-response")).toContainText("Fake Store");
+  await expect(
+    notifications.getByText("Query completed", { exact: true })
+  ).toBeVisible();
   const statusBar = page.getByTestId("response-status-bar");
   await expect(statusBar).toContainText(HTTP_OK);
   await expect(statusBar).toContainText(NO_GRAPHQL_ERRORS);
   await expect(statusBar).toContainText("3 req");
+
+  // Model a field that Shopify no longer serves after the console loaded its schema.
+  await page.route(
+    "**/api/shopify/stores/*/graphql",
+    (route) =>
+      route.continue({
+        postData: JSON.stringify({
+          ...route.request().postDataJSON(),
+          operationName: "SchemaError",
+          query: "query SchemaError { missingFixtureField }",
+        }),
+      }),
+    { times: 1 }
+  );
+  await page.getByRole("button", { name: EXECUTE_BUTTON }).click();
+  await expect(
+    notifications.getByText("Query failed", { exact: true })
+  ).toBeVisible();
+  await expect(page.locator(".graphiql-response")).toContainText(
+    "missingFixtureField"
+  );
+  await expect(statusBar).toContainText(ONE_GRAPHQL_ERROR);
 
   // Mutations appear in the Explorer once a mutation operation is added.
   await explorer.locator("select").selectOption("mutation");
@@ -88,6 +127,10 @@ test("a developer explores, runs and saves a query in the console", async ({
   await page.getByRole("button", { exact: true, name: "Save" }).click();
   await expect(
     page.locator(".graphiql-plugin").getByText("Shop currency")
+  ).toBeVisible();
+
+  await expect(
+    notifications.getByText("Query saved", { exact: true })
   ).toBeVisible();
 
   // Switching the API version reloads the schema and keeps the open tab.

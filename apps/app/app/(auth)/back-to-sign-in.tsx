@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const BackToSignIn = () => (
   <Link
-    className="inline-flex items-center gap-1.5 self-start font-medium text-[13px] text-muted-foreground leading-none hover:text-foreground"
+    className="inline-flex items-center gap-1.5 self-start font-medium text-muted-foreground text-sm leading-none hover:text-foreground"
     href="/sign-in"
   >
     <ArrowLeft className="size-3.5" />

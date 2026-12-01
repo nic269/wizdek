@@ -11,7 +11,7 @@ export const BackLink = ({
   href: string;
 }) => (
   <Link
-    className="inline-flex items-center gap-[5px] font-medium text-[13px] text-muted-foreground leading-none hover:text-foreground"
+    className="inline-flex items-center gap-[5px] font-medium text-muted-foreground text-sm leading-none hover:text-foreground"
     href={href}
   >
     <ArrowLeft className="size-3.5" />

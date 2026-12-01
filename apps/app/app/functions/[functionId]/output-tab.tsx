@@ -28,8 +28,8 @@ export const formatRunDuration = (ms: number | null) => {
 
 const Fact = ({ label, value }: { label: string; value: string }) => (
   <div className="min-w-0">
-    <dt className="text-[11px] text-muted-foreground">{label}</dt>
-    <dd className="truncate font-medium text-[12.5px] tabular-nums">{value}</dd>
+    <dt className="text-muted-foreground text-xs">{label}</dt>
+    <dd className="truncate font-medium text-sm tabular-nums">{value}</dd>
   </div>
 );
 
@@ -55,7 +55,7 @@ export function OutputTab({
 
   if (!run) {
     return (
-      <p className="p-4 text-[13px] text-muted-foreground">
+      <p className="p-4 text-muted-foreground text-sm">
         {state.runId
           ? "Loading the run…"
           : "Run the function to see its output here."}
@@ -67,7 +67,7 @@ export function OutputTab({
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-[13px]">Run #{run.number}</span>
+          <span className="font-semibold text-sm">Run #{run.number}</span>
           <StatusBadge status={run.status} />
         </div>
         {canRun && state.isActive ? (
@@ -107,7 +107,7 @@ export function OutputTab({
         </InlineAlert>
       ) : null}
       <section className="flex min-h-[160px] flex-1 flex-col gap-1.5">
-        <h3 className="font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+        <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
           Output
         </h3>
         <pre
@@ -118,14 +118,14 @@ export function OutputTab({
           {output || (state.isActive ? "Waiting for output…" : "No output.")}
         </pre>
         {run.outputTruncated ? (
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             The output was cut off at the size limit; the rest was not kept.
           </p>
         ) : null}
       </section>
       {run.result === undefined || run.result === null ? null : (
         <section className="flex flex-col gap-1.5">
-          <h3 className="font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.06em]">
+          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-[0.06em]">
             Return value
           </h3>
           <pre

@@ -39,7 +39,7 @@ export function VersionHistory({
         render={
           <Button
             aria-label={`${label}. Show version history`}
-            className="h-[26px] gap-1.5 px-2 font-normal text-[12.5px] text-muted-foreground hover:text-foreground"
+            className="h-[26px] gap-1.5 px-2 font-normal text-muted-foreground text-sm hover:text-foreground"
             size="xs"
             variant="ghost"
           />
@@ -56,7 +56,7 @@ export function VersionHistory({
         <ChevronDown className="size-3" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[300px] gap-0 p-1.5">
-        <div className="px-2 pt-2 pb-1.5 font-medium text-[11.5px] text-muted-foreground">
+        <div className="px-2 pt-2 pb-1.5 font-medium text-muted-foreground text-xs">
           Version history · each save is a version
         </div>
         {isDirty ? (
@@ -111,17 +111,17 @@ const VersionRow = ({
       current && "bg-hover"
     )}
   >
-    <span className="w-[26px] font-semibold text-[11.5px] text-foreground-2 tabular-nums">
+    <span className="w-[26px] font-semibold text-foreground-2 text-xs tabular-nums">
       v{version}
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-medium text-[12.5px] leading-[1.3]">
+      <span className="block truncate font-medium text-sm leading-[1.3]">
         {title}
       </span>
-      <span className="block text-[11.5px] text-muted-foreground leading-[1.3]">
+      <span className="block text-muted-foreground text-xs leading-[1.3]">
         {when}
       </span>
     </span>
-    <span className="font-medium text-[11px] text-muted-foreground">{tag}</span>
+    <span className="font-medium text-muted-foreground text-xs">{tag}</span>
   </div>
 );

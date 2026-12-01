@@ -15,7 +15,7 @@ import {
   InlineAlert,
   LoaderCircle,
   Mail,
-  toast,
+  notifyAction,
 } from "@repo/design-system";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { AuthSubmit } from "../../(auth)/auth-form";
 import { AuthHeading, AuthIcon } from "../../(auth)/auth-split";
+import { notifyLoad } from "../../lib/action-toast";
 import { rememberOrganization } from "../../lib/active-organization";
 import { plural } from "../../lib/format";
 
@@ -102,17 +103,27 @@ const SignedInAs = ({
   const switchAccount = async () => {
     setIsPending(true);
     try {
-      await signOut();
+      await notifyAction(
+        signOut().then((result) => {
+          if (result.error) {
+            throw new Error(result.error.message);
+          }
+        }),
+        {
+          error: "Could not sign out. Try again.",
+          loading: "Signing out…",
+          success: "Signed out",
+        }
+      );
       window.location.assign(
         `/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`
       );
     } catch {
       setIsPending(false);
-      toast.error("Could not sign out", { description: "Try again." });
     }
   };
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-sunken px-3 py-2.5 text-[13px] leading-[1.4]">
+    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-sunken px-3 py-2.5 text-sm leading-[1.4]">
       <Mail className="size-[15px] shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">
         Signed in as <strong className="font-semibold">{email}</strong>
@@ -139,7 +150,7 @@ const SignedOut = ({
   const query = `?callbackUrl=${encodeURIComponent(callbackUrl)}`;
   return (
     <>
-      <div className="flex items-center gap-2.5 rounded-lg border border-border bg-sunken px-3 py-2.5 text-[13px] leading-[1.4]">
+      <div className="flex items-center gap-2.5 rounded-lg border border-border bg-sunken px-3 py-2.5 text-sm leading-[1.4]">
         <Mail className="size-[15px] shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           Sign in or create an account with{" "}
@@ -191,13 +202,20 @@ const PendingInvitation = ({
     setError(null);
     setIsPending(true);
     try {
-      const { data } = await apiClient.invitations.accept({ token });
+      const { data } = await notifyAction(
+        apiClient.invitations.accept({ token }),
+        {
+          error: (cause) =>
+            getApiErrorCode(cause) === "UNAUTHORIZED"
+              ? "Sign in again to accept the invitation."
+              : getApiErrorMessage(cause, "Could not accept the invitation."),
+          loading: "Accepting invitation…",
+          success: ({ data: result }) =>
+            `Welcome to ${result.organization.name}`,
+        }
+      );
       rememberOrganization(data.organization.id);
-      toast.success(`Welcome to ${data.organization.name}`, {
-        description: `You joined as a ${roleName}.`,
-      });
-      router.push("/dashboard");
-      router.refresh();
+      window.location.assign("/dashboard");
     } catch (cause) {
       if (getApiErrorCode(cause) === "UNAUTHORIZED") {
         router.push(`/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`);
@@ -219,7 +237,7 @@ const PendingInvitation = ({
           size={44}
           variant="organization"
         />
-        <div className="text-[13px] text-muted-foreground leading-[1.4]">
+        <div className="text-muted-foreground text-sm leading-[1.4]">
           Invitation from
           <br />
           <strong className="font-semibold text-foreground">
@@ -256,7 +274,7 @@ const PendingInvitation = ({
           <AuthSubmit pending={isPending}>Accept invitation</AuthSubmit>
         </form>
       ) : null}
-      <p className="text-[12.5px] text-muted-foreground leading-[1.4]">
+      <p className="text-muted-foreground text-sm leading-[1.4]">
         Expires {longDate(preview.expiresAt)}.
       </p>
     </>
@@ -298,7 +316,9 @@ export function InviteAcceptance({
     return (
       <ErrorAlert
         message={getApiErrorMessage(preview.error, "Try again.")}
-        onRetry={() => preview.refetch()}
+        onRetry={() =>
+          notifyLoad(preview.refetch({ throwOnError: true }), "invitation")
+        }
         title="Couldn't load the invitation."
       />
     );

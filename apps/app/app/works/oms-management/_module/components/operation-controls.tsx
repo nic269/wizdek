@@ -5,6 +5,7 @@ import {
   InlineAlert,
   Input,
   LoaderCircle,
+  notifyAction,
   StatusBadge,
 } from "@repo/design-system";
 import {
@@ -86,24 +87,31 @@ export function OperationButton({
     setBusy(true);
     try {
       setPreview(
-        await request<Preview>("operations", {
-          body: JSON.stringify(
-            restoreOperationId
-              ? { kind: "restore", operationId: restoreOperationId }
-              : {
-                  data: {
-                    accountId,
-                    action,
-                    expectedVersion,
-                    payload,
-                    profileId: profile.id,
-                    revision: profile.revision,
-                  },
-                  kind: "prepare",
-                }
-          ),
-          method: "POST",
-        })
+        await notifyAction(
+          request<Preview>("operations", {
+            body: JSON.stringify(
+              restoreOperationId
+                ? { kind: "restore", operationId: restoreOperationId }
+                : {
+                    data: {
+                      accountId,
+                      action,
+                      expectedVersion,
+                      payload,
+                      profileId: profile.id,
+                      revision: profile.revision,
+                    },
+                    kind: "prepare",
+                  }
+            ),
+            method: "POST",
+          }),
+          {
+            error: () => "Could not prepare operation",
+            loading: "Preparing operation preview…",
+            success: "Operation preview ready",
+          }
+        )
       );
     } catch (e) {
       setError((e as Error).message);
@@ -118,15 +126,22 @@ export function OperationButton({
     setBusy(true);
     setError("");
     try {
-      await request("operations", {
-        body: JSON.stringify({
-          acknowledgement: ack,
-          confirmation: preview.confirmation,
-          kind: "execute",
-          operationId: preview.operationId,
+      await notifyAction(
+        request("operations", {
+          body: JSON.stringify({
+            acknowledgement: ack,
+            confirmation: preview.confirmation,
+            kind: "execute",
+            operationId: preview.operationId,
+          }),
+          method: "POST",
         }),
-        method: "POST",
-      });
+        {
+          error: () => "Could not confirm operation completion",
+          loading: "Executing operation…",
+          success: "Operation completed",
+        }
+      );
       setPreview(null);
       onComplete?.();
       await client.invalidateQueries({ queryKey: ["oms"] });
@@ -169,18 +184,18 @@ export function OperationButton({
             <DialogBody>
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="min-w-0">
-                  <h3 className="mb-1.5 font-medium text-[11px] text-faint uppercase tracking-[0.06em]">
+                  <h3 className="mb-1.5 font-medium text-faint text-xs uppercase tracking-[0.06em]">
                     Before
                   </h3>
-                  <pre className="max-h-72 overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-[12px] text-foreground-2 leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <pre className="max-h-72 overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
                     {JSON.stringify(preview.before, null, 2)}
                   </pre>
                 </div>
                 <div className="min-w-0">
-                  <h3 className="mb-1.5 font-medium text-[11px] text-faint uppercase tracking-[0.06em]">
+                  <h3 className="mb-1.5 font-medium text-faint text-xs uppercase tracking-[0.06em]">
                     After
                   </h3>
-                  <pre className="max-h-72 overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-[12px] text-foreground-2 leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <pre className="max-h-72 overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
                     {JSON.stringify(preview.after, null, 2)}
                   </pre>
                 </div>
@@ -314,17 +329,24 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
   async function reconcile(id: string) {
     setError("");
     try {
-      await request("operations", {
-        body: JSON.stringify({ kind: "reconcile", operationId: id }),
-        method: "POST",
-      });
+      await notifyAction(
+        request("operations", {
+          body: JSON.stringify({ kind: "reconcile", operationId: id }),
+          method: "POST",
+        }),
+        {
+          error: () => "Could not check operation status",
+          loading: "Checking operation status…",
+          success: "Operation status checked",
+        }
+      );
       await query.refetch();
     } catch (e) {
       setError((e as Error).message);
     }
   }
   let historyContent = (
-    <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">
+    <p className="px-4 py-6 text-center text-muted-foreground text-sm">
       No operations for this connection.
     </p>
   );
@@ -481,7 +503,7 @@ export function MaintenanceEditor({
             }}
           />
           <label
-            className="flex flex-col gap-0.5 text-[13px]"
+            className="flex flex-col gap-0.5 text-sm"
             htmlFor="maintenance-enabled"
           >
             <span className="font-[550]">

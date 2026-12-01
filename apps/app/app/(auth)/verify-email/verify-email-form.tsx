@@ -10,7 +10,7 @@ import {
   Input,
   LoaderCircle,
   MailCheck,
-  toast,
+  notifyAction,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import Link from "next/link";
@@ -50,6 +50,13 @@ const sendLink = async (email: string, callbackUrl: string) => {
     throw response.error;
   }
 };
+
+const sendVerificationLink = (email: string, callbackUrl: string) =>
+  notifyAction(sendLink(email, callbackUrl), {
+    error: getErrorMessage,
+    loading: "Sending verification link…",
+    success: `Link sent to ${email}`,
+  });
 
 export const VerifyEmailForm = ({
   callbackUrl,
@@ -183,8 +190,7 @@ const SendLinkForm = ({
       new FormData(event.currentTarget).get("email") ?? ""
     );
     try {
-      await sendLink(targetEmail, callbackUrl);
-      toast.success("Link sent", { description: `Check ${targetEmail}` });
+      await sendVerificationLink(targetEmail, callbackUrl);
     } catch (caughtError) {
       setError(getErrorMessage(caughtError));
     } finally {
@@ -241,16 +247,8 @@ const ResendVerificationPanel = ({
 
   const resend = async () => {
     setIsPending(true);
-    try {
-      await sendLink(email, callbackUrl);
-      toast.success("Link sent", { description: `Check ${email}` });
-    } catch (cause) {
-      toast.error("Could not send the link", {
-        description: getErrorMessage(cause),
-      });
-    } finally {
-      setIsPending(false);
-    }
+    await sendVerificationLink(email, callbackUrl).catch(() => undefined);
+    setIsPending(false);
   };
 
   return (

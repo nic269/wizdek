@@ -7,6 +7,7 @@ import {
   ErrorAlert,
   ExternalLink,
   InlineAlert,
+  notifyAction,
   StatusBadge,
 } from "@repo/design-system";
 import {
@@ -80,7 +81,7 @@ const ItemDetail = ({
         <span className="flex-1" />
         {link ? (
           <a
-            className="inline-flex items-center gap-1.5 font-medium text-[12.5px] text-accent-ink hover:underline"
+            className="inline-flex items-center gap-1.5 font-medium text-accent-ink text-sm hover:underline"
             href={link}
             rel="noreferrer"
             target="_blank"
@@ -107,16 +108,13 @@ const ItemDetail = ({
           className="w-full justify-start gap-0.5 border-border border-b"
           variant="line"
         >
-          <TabsTrigger className="flex-none px-2.5 text-[12.5px]" value="input">
+          <TabsTrigger className="flex-none px-2.5 text-sm" value="input">
             Input
           </TabsTrigger>
-          <TabsTrigger
-            className="flex-none px-2.5 text-[12.5px]"
-            value="output"
-          >
+          <TabsTrigger className="flex-none px-2.5 text-sm" value="output">
             Output
           </TabsTrigger>
-          <TabsTrigger className="flex-none px-2.5 text-[12.5px]" value="error">
+          <TabsTrigger className="flex-none px-2.5 text-sm" value="error">
             Error
           </TabsTrigger>
         </TabsList>
@@ -198,9 +196,7 @@ export function RunItemsPanel({
     >
       <div className="flex flex-col gap-2.5 border-border border-b px-3.5 pt-3 pb-2.5">
         <div className="flex items-center gap-2">
-          <h2 className="flex-1 font-semibold text-[13px] leading-none">
-            Items
-          </h2>
+          <h2 className="flex-1 font-semibold text-sm leading-none">Items</h2>
           <span className="text-muted-foreground text-xs">
             {selectedStep
               ? `in ${stepNames.get(selectedStep) ?? selectedStep} · click the step again to clear`
@@ -231,7 +227,7 @@ export function RunItemsPanel({
                 variant="outline"
               >
                 {option.label}
-                <span className="font-medium text-[11px] tabular-nums opacity-75">
+                <span className="font-medium text-xs tabular-nums opacity-75">
                   {count.toLocaleString()}
                 </span>
               </Button>
@@ -251,7 +247,13 @@ export function RunItemsPanel({
         {items.isError ? (
           <ErrorAlert
             className="m-3"
-            onRetry={() => items.refetch()}
+            onRetry={() =>
+              notifyAction(items.refetch({ throwOnError: true }), {
+                error: "Could not load run items",
+                loading: "Refreshing run items…",
+                success: "Run items refreshed",
+              })
+            }
             title="Couldn't load items."
           />
         ) : null}
@@ -276,17 +278,17 @@ export function RunItemsPanel({
                   onClick={() => setSelectedId(item.id)}
                   variant="ghost"
                 >
-                  <span className="w-[34px] font-medium text-[11.5px] text-faint tabular-nums">
+                  <span className="w-[34px] font-medium text-faint text-xs tabular-nums">
                     {row ?? "—"}
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-medium text-[13px] tabular-nums">
+                  <span className="min-w-0 flex-1 truncate font-medium text-sm tabular-nums">
                     {itemTitle(item)}
                   </span>
                   <span className="truncate text-muted-foreground text-xs">
                     {stepLabel(item)}
                   </span>
                   <StatusBadge
-                    className="h-5 px-[7px] text-[11px]"
+                    className="h-5 px-[7px] text-xs"
                     status={item.status}
                   />
                 </Button>
@@ -298,7 +300,13 @@ export function RunItemsPanel({
           <Button
             className="m-2"
             disabled={items.isFetchingNextPage}
-            onClick={() => items.fetchNextPage()}
+            onClick={() =>
+              notifyAction(items.fetchNextPage({ throwOnError: true }), {
+                error: "Could not load run items",
+                loading: "Loading more run items…",
+                success: "Run items loaded",
+              })
+            }
             size="xs"
             variant="outline"
           >

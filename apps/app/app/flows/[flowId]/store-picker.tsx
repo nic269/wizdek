@@ -55,7 +55,7 @@ export function StorePicker({
               value={store.id}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-[13px] leading-[1.3]">
+              <span className="block truncate font-semibold text-sm leading-[1.3]">
                 {store.name}
               </span>
               <span className="block truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">

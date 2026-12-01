@@ -1,4 +1,5 @@
 "use client";
+import { notifyAction } from "@repo/design-system";
 import { useEffect, useRef, useState } from "react";
 import type { TargetRef } from "../lib/contracts";
 import { MANAGEMENT_ROOT } from "../lib/navigation";
@@ -29,7 +30,6 @@ async function copyBundle(
   }
   signal.throwIfAborted();
   await navigator.clipboard.writeText(JSON.stringify(result.data.run, null, 2));
-  return "Debug bundle copied, including all log entries.";
 }
 async function downloadOriginal(
   target: TargetRef,
@@ -67,12 +67,10 @@ async function downloadOriginal(
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return "Import file downloaded.";
 }
 export function useWorkflowActions(target: TargetRef, runId: string | null) {
   const controller = useRef<AbortController | null>(null);
   const [action, setAction] = useState<"copy" | "download" | null>(null);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   // The detail component is keyed by target revision and run ID; abort when it is replaced.
   useEffect(() => () => controller.current?.abort(), []);
@@ -84,23 +82,29 @@ export function useWorkflowActions(target: TargetRef, runId: string | null) {
     const current = new AbortController();
     controller.current = current;
     setAction(kind);
-    setNotice("");
     setError("");
     try {
-      const message = await (kind === "copy" ? copyBundle : downloadOriginal)(
-        target,
-        runId,
-        current.signal
-      );
-      if (!current.signal.aborted) {
-        setNotice(message);
+      if (kind === "copy") {
+        await copyBundle(target, runId, current.signal);
+      } else {
+        await notifyAction(downloadOriginal(target, runId, current.signal), {
+          error: () =>
+            current.signal.aborted
+              ? "Download cancelled"
+              : "Could not download the file",
+          loading: "Downloading original file…",
+          success: "Download started",
+        });
       }
     } catch (failure) {
+      if (kind === "copy") {
+        throw failure;
+      }
       if (!current.signal.aborted) {
         setError(
           failure instanceof Error
             ? failure.message
-            : "The action could not be completed."
+            : "Could not download the file."
         );
       }
     } finally {
@@ -109,5 +113,5 @@ export function useWorkflowActions(target: TargetRef, runId: string | null) {
       }
     }
   };
-  return { action, error, notice, perform };
+  return { action, error, perform };
 }

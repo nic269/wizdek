@@ -58,10 +58,10 @@ const StorePicker = ({
           <>
             <IdentityChip id={store.id} name={store.name} size={22} />
             <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-              <span className="truncate font-semibold text-[13px] leading-none">
+              <span className="truncate font-semibold text-sm leading-none">
                 {store.name}
               </span>
-              <span className="truncate text-[11px] text-muted-foreground tabular-nums leading-none">
+              <span className="truncate text-muted-foreground text-xs tabular-nums leading-none">
                 {store.shopDomain}
               </span>
             </span>
@@ -80,7 +80,7 @@ const StorePicker = ({
         sideOffset={6}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 pt-2 pb-1.5 font-medium text-[11.5px] text-muted-foreground">
+          <DropdownMenuLabel className="px-2 pt-2 pb-1.5 font-medium text-muted-foreground text-xs">
             Connected stores
           </DropdownMenuLabel>
           {stores.map((item) => {
@@ -94,10 +94,10 @@ const StorePicker = ({
               >
                 <IdentityChip id={item.id} name={item.name} size={22} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-[13px] leading-[1.25]">
+                  <span className="block truncate font-medium text-sm leading-[1.25]">
                     {item.name}
                   </span>
-                  <span className="block truncate text-[11.5px] text-muted-foreground leading-[1.3]">
+                  <span className="block truncate text-muted-foreground text-xs leading-[1.3]">
                     {connected
                       ? `Connected · ${item.scopes.length} scopes`
                       : describeStatus(item.status).label}
@@ -152,7 +152,7 @@ export function ConsoleToolbar({
           />
           <OptionSelect
             aria-label="API version"
-            className="h-[30px]! w-auto text-[13px] tabular-nums"
+            className="h-[30px]! w-auto text-sm tabular-nums"
             onValueChange={onApiVersionChange}
             options={versions.map((version) => ({
               label: version.displayName,
@@ -160,7 +160,7 @@ export function ConsoleToolbar({
             }))}
             value={apiVersion || null}
           />
-          <Label className="h-[30px] gap-2 px-1 font-medium text-[12.5px] text-foreground-2">
+          <Label className="h-[30px] gap-2 px-1 font-medium text-foreground-2 text-sm">
             <Switch checked={costDebug} onCheckedChange={onCostDebugChange} />
             Detailed cost
           </Label>
@@ -171,7 +171,7 @@ export function ConsoleToolbar({
         { label: "Shopify" },
         {
           label: (
-            <h1 className="truncate font-[550] text-[13px] text-foreground">
+            <h1 className="truncate font-[550] text-foreground text-sm">
               GraphQL console
             </h1>
           ),

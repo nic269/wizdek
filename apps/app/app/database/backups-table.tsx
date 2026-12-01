@@ -1,14 +1,14 @@
 "use client";
 
-import { apiClient, getApiErrorMessage } from "@repo/api/client";
+import { apiClient } from "@repo/api/client";
 import {
   Button,
   buttonVariants,
   cn,
   Download,
+  notifyAction,
   StatusBadge,
   Trash2,
-  toast,
 } from "@repo/design-system";
 import {
   AlertDialog,
@@ -57,7 +57,7 @@ const StatusCell = ({ backup }: { backup: DatabaseBackup }) => {
           <div className="relative h-[5px] flex-1 overflow-hidden rounded-full bg-border">
             <div className="absolute inset-y-0 w-2/5 animate-[wz-indeterminate_1s_ease-in-out_infinite] rounded-full bg-(--status-info-dot)" />
           </div>
-          <span className="font-medium text-[11.5px] text-muted-foreground tabular-nums">
+          <span className="font-medium text-muted-foreground text-xs tabular-nums">
             {backup.status === "QUEUED"
               ? "waiting"
               : formatDuration(backup.startedAt ?? backup.createdAt)}
@@ -91,16 +91,18 @@ const DeleteBackup = ({
   const remove = async () => {
     setIsWorking(true);
     try {
-      await apiClient.databaseBackups.delete({ backupId: backup.id });
-      toast.success("Backup deleted", {
-        description: formatWhen(backup.createdAt),
-      });
+      await notifyAction(
+        apiClient.databaseBackups.delete({ backupId: backup.id }),
+        {
+          error: "Could not delete the backup",
+          loading: "Deleting backup…",
+          success: "Backup deleted",
+        }
+      );
       setOpen(false);
       onDeleted();
-    } catch (cause) {
-      toast.error("Could not delete the backup", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error. Keep the dialog available to retry.
     } finally {
       setIsWorking(false);
     }
@@ -180,7 +182,7 @@ export function BackupsTable({
               key={backup.id}
             >
               <TableCell className="h-[62px]">
-                <div className="font-medium text-[13px] text-foreground">
+                <div className="font-medium text-foreground text-sm">
                   {formatWhen(backup.startedAt ?? backup.createdAt)}
                 </div>
                 <div className="truncate text-muted-foreground text-xs leading-[1.4]">
@@ -191,10 +193,10 @@ export function BackupsTable({
               <TableCell className="whitespace-normal">
                 <StatusCell backup={backup} />
               </TableCell>
-              <TableCell className="text-[12.5px] tabular-nums">
+              <TableCell className="text-sm tabular-nums">
                 {formatBytes(backup.sizeBytes)}
               </TableCell>
-              <TableCell className="text-[12.5px] tabular-nums">
+              <TableCell className="text-sm tabular-nums">
                 {backup.startedAt && !active
                   ? formatDuration(backup.startedAt, backup.completedAt)
                   : "—"}

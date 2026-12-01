@@ -123,7 +123,7 @@ export const ListTitle = ({
   title: string;
 }) => (
   <div className="flex items-baseline gap-2">
-    <h2 className="font-semibold text-[15px] leading-[1.3]">{title}</h2>
+    <h2 className="font-semibold text-sm leading-[1.3]">{title}</h2>
     {count === undefined ? null : (
       <span className="font-medium text-muted-foreground text-xs tabular-nums">
         {count}

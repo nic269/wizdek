@@ -3,12 +3,12 @@
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   Button,
-  Copy,
+  CopyAction,
   ErrorAlert,
   Input,
+  notifyAction,
   Plus,
   Trash2,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -37,15 +37,6 @@ const hasMain = (fn: CodeFunction) =>
 
 const schedulesKey = (functionId: string) =>
   ["function-schedules", functionId] as const;
-
-const copy = async (text: string, label: string) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success("Copied", { description: label });
-  } catch {
-    toast.error("Could not copy", { description: label });
-  }
-};
 
 const triggerUrlOf = (functionId: string) =>
   `${window.location.origin}${HTTP_TRIGGER.pathPrefix}/${functionId}`;
@@ -84,33 +75,25 @@ const TokenDialog = ({
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <code
-              className="min-w-0 flex-1 truncate rounded-md border border-border bg-sunken px-2 py-1.5 font-mono text-[12px]"
+              className="min-w-0 flex-1 truncate rounded-md border border-border bg-sunken px-2 py-1.5 font-mono text-xs"
               data-testid="http-token"
             >
               {token}
             </code>
-            <Button
-              onClick={() => copy(token, "Token")}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
-              <Copy className="size-3" />
-              Copy
-            </Button>
+            <CopyAction
+              label="Copy token"
+              onCopy={() => navigator.clipboard.writeText(token)}
+            />
           </div>
-          <pre className="overflow-x-auto rounded-md border border-border bg-sunken p-2 font-mono text-[11.5px] leading-[1.45]">
+          <pre className="overflow-x-auto rounded-md border border-border bg-sunken p-2 font-mono text-xs leading-[1.45]">
             {curlOf(functionId, token)}
           </pre>
-          <Button
-            onClick={() => copy(curlOf(functionId, token), "curl command")}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            <Copy className="size-3" />
-            Copy curl
-          </Button>
+          <CopyAction
+            label="Copy curl command"
+            onCopy={() =>
+              navigator.clipboard.writeText(curlOf(functionId, token))
+            }
+          />
         </div>
       ) : null}
       <DialogFooter>
@@ -139,21 +122,37 @@ const HttpTriggerSection = ({
     try {
       const input = { functionId: fn.id };
       if (action === "disable") {
-        const { data } = await apiClient.functions.disableHttpTrigger(input);
+        const { data } = await notifyAction(
+          apiClient.functions.disableHttpTrigger(input),
+          {
+            error: "Could not disable the HTTP trigger",
+            loading: "Disabling HTTP trigger…",
+            success: "HTTP trigger turned off",
+          }
+        );
         setState(data);
-        toast.success("HTTP trigger turned off");
       } else {
-        const { data } =
+        const { data } = await notifyAction(
           action === "enable"
-            ? await apiClient.functions.enableHttpTrigger(input)
-            : await apiClient.functions.rotateHttpToken(input);
+            ? apiClient.functions.enableHttpTrigger(input)
+            : apiClient.functions.rotateHttpToken(input),
+          {
+            error: "Could not change the HTTP trigger",
+            loading:
+              action === "enable"
+                ? "Enabling HTTP trigger…"
+                : "Rotating trigger token…",
+            success:
+              action === "enable"
+                ? "HTTP trigger enabled"
+                : "Trigger token rotated",
+          }
+        );
         setState(data.httpTrigger);
         setToken(data.token);
       }
-    } catch (cause) {
-      toast.error("Could not change the HTTP trigger", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     } finally {
       setIsWorking(false);
     }
@@ -161,31 +160,27 @@ const HttpTriggerSection = ({
 
   return (
     <section className="space-y-2">
-      <h3 className="font-semibold text-[13px]">HTTP trigger</h3>
+      <h3 className="font-semibold text-sm">HTTP trigger</h3>
       {state.enabled ? (
         <>
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             On. POST JSON parameters to this URL with the token. The call waits
             up to 90 seconds for the result, then answers with the run id.
           </p>
           <div className="flex items-center gap-2">
             <code
-              className="min-w-0 flex-1 truncate font-mono text-[12px]"
+              className="min-w-0 flex-1 truncate font-mono text-xs"
               data-testid="http-url"
             >
               {HTTP_TRIGGER.pathPrefix}/{fn.id}
             </code>
-            <Button
-              aria-label="Copy the trigger URL"
-              onClick={() => copy(triggerUrlOf(fn.id), "Trigger URL")}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              <Copy className="size-3" />
-            </Button>
+            <CopyAction
+              iconOnly
+              label="Copy the trigger URL"
+              onCopy={() => navigator.clipboard.writeText(triggerUrlOf(fn.id))}
+            />
           </div>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Token ending in{" "}
             <code className="font-mono">…{state.tokenHint}</code>
           </p>
@@ -214,7 +209,7 @@ const HttpTriggerSection = ({
         </>
       ) : (
         <>
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Off. Turn it on to call this function from outside Wizdek with its
             own token.
           </p>
@@ -267,14 +262,20 @@ const ScheduleForm = ({
     setError(null);
     setIsSaving(true);
     try {
-      await apiClient.functionSchedules.create({
-        cron,
-        enabled: true,
-        functionId: fn.id,
-        params: paramsToSend(schema, values),
-        timezone,
-      });
-      toast.success("Schedule added", { description: cron });
+      await notifyAction(
+        apiClient.functionSchedules.create({
+          cron,
+          enabled: true,
+          functionId: fn.id,
+          params: paramsToSend(schema, values),
+          timezone,
+        }),
+        {
+          error: "Could not add the schedule",
+          loading: "Adding schedule…",
+          success: "Schedule added",
+        }
+      );
       await onCreated();
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not add the schedule."));
@@ -348,15 +349,16 @@ const ScheduleRow = ({
   allowEnable: boolean;
 }) => {
   const [isWorking, setIsWorking] = useState(false);
-  const change = async (work: () => Promise<unknown>, failure: string) => {
+  const change = async (
+    work: () => Promise<unknown>,
+    messages: { loading: string; success: string; error: string }
+  ) => {
     setIsWorking(true);
     try {
-      await work();
+      await notifyAction(work(), messages);
       await onChanged();
-    } catch (cause) {
-      toast.error(failure, {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     } finally {
       setIsWorking(false);
     }
@@ -370,8 +372,8 @@ const ScheduleRow = ({
       data-testid="schedule"
     >
       <div className="min-w-0 space-y-1">
-        <p className="font-mono text-[12.5px]">{schedule.cron}</p>
-        <p className="text-[11.5px] text-muted-foreground">
+        <p className="font-mono text-sm">{schedule.cron}</p>
+        <p className="text-muted-foreground text-xs">
           {schedule.timezone}
           {params ? ` · ${params}` : ""}
         </p>
@@ -388,7 +390,11 @@ const ScheduleRow = ({
                   enabled,
                   scheduleId: schedule.id,
                 }),
-              "Could not change the schedule"
+              {
+                error: "Could not change the schedule",
+                loading: "Updating schedule…",
+                success: enabled ? "Schedule enabled" : "Schedule paused",
+              }
             )
           }
         />
@@ -401,7 +407,11 @@ const ScheduleRow = ({
             change(
               () =>
                 apiClient.functionSchedules.delete({ scheduleId: schedule.id }),
-              "Could not delete the schedule"
+              {
+                error: "Could not delete the schedule",
+                loading: "Deleting schedule…",
+                success: "Schedule deleted",
+              }
             )
           }
           size="sm"
@@ -435,8 +445,8 @@ const SchedulesSection = ({
 
   return (
     <section className="space-y-2 border-border border-t pt-4">
-      <h3 className="font-semibold text-[13px]">Schedules</h3>
-      <p className="text-[12.5px] text-muted-foreground">
+      <h3 className="font-semibold text-sm">Schedules</h3>
+      <p className="text-muted-foreground text-sm">
         Each schedule starts a run with its own parameters, at most once a
         minute.
       </p>
@@ -463,7 +473,7 @@ const SchedulesSection = ({
         </ul>
       ) : null}
       {schedules.data && count === 0 ? (
-        <p className="text-[13px] text-muted-foreground">No schedules yet.</p>
+        <p className="text-muted-foreground text-sm">No schedules yet.</p>
       ) : null}
       {canManage && isAdding && hasMain(fn) ? (
         <ScheduleForm
@@ -501,7 +511,7 @@ export function TriggersTab({
   return (
     <div className="space-y-4 p-4">
       {!hasMain(fn) && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Add a main entry point to run this function over HTTP or on a
           schedule.
         </p>

@@ -38,6 +38,7 @@ import { BusinessTools } from "./business-tools";
 import { ConnectionEditor } from "./connection-editor";
 import { Diagnostics } from "./diagnostics";
 import { ConnectionSettings } from "./management-settings";
+import { refreshView } from "./oms-ui";
 import { SiteConfig } from "./site-config";
 
 const SECTION_TITLES: Record<ManagementSection, string> = {
@@ -308,7 +309,12 @@ function ManagementContent({
             dirty={dirty}
             onAdd={() => setEditing("new")}
             onEdit={setEditing}
-            onRefresh={() => client.invalidateQueries()}
+            onRefresh={() =>
+              refreshView(
+                client.invalidateQueries({}, { throwOnError: true }),
+                "OMS data"
+              )
+            }
             profile={profile}
           />
         }
@@ -338,8 +344,8 @@ function ManagementContent({
               aria-label="Environment"
               className={
                 production
-                  ? "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-[12.5px] shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)] sm:w-auto sm:min-w-48"
-                  : "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-[12.5px] shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
+                  ? "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-sm shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)] sm:w-auto sm:min-w-48"
+                  : "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-sm shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
               }
               size="sm"
             >
@@ -532,7 +538,7 @@ function SectionHeading({
     <PageHeader
       aside={
         actor ? (
-          <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <span className="flex items-center gap-2 text-muted-foreground text-sm">
             <StatusBadge tone="success">Session verified</StatusBadge>
             <span className="tabular-nums">{actor.email}</span>
           </span>

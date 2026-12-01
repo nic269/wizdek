@@ -40,6 +40,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
+import { notifyLoad } from "../lib/action-toast";
 import { useActiveOrganization } from "../lib/active-organization";
 import { formatBytes, formatRelative, formatWhen } from "../lib/format";
 import { usePermissions } from "../lib/permissions";
@@ -232,7 +233,7 @@ const ConnectionRow = ({
           <DatabaseChip />
           <div className="min-w-0">
             <div className="flex items-center gap-[7px]">
-              <span className="truncate font-semibold text-[13px] text-foreground leading-[1.3]">
+              <span className="truncate font-semibold text-foreground text-sm leading-[1.3]">
                 {connection.name}
               </span>
               <EnvTag compact environment={connection.environment} />
@@ -245,7 +246,7 @@ const ConnectionRow = ({
       </TableCell>
       <TableCell>
         <div className="min-w-0">
-          <div className="truncate font-medium text-[13px] text-foreground tabular-nums leading-[1.3]">
+          <div className="truncate font-medium text-foreground text-sm tabular-nums leading-[1.3]">
             {connection.databaseName}
           </div>
           <div
@@ -261,7 +262,7 @@ const ConnectionRow = ({
           <StatusBadge
             status={connection.lastCheckError ? "UNREACHABLE" : "REACHABLE"}
           />
-          <span className="text-[11.5px] text-muted-foreground leading-none">
+          <span className="text-muted-foreground text-xs leading-none">
             {connection.lastCheckedAt
               ? `${connection.lastCheckError ? "Failed" : "Checked"} ${formatRelative(connection.lastCheckedAt)}`
               : "Not checked yet"}
@@ -272,7 +273,7 @@ const ConnectionRow = ({
         {latest ? (
           <div className="flex flex-col items-start gap-1">
             <StatusBadge status={latest.status} />
-            <span className="text-[11.5px] text-muted-foreground leading-none">
+            <span className="text-muted-foreground text-xs leading-none">
               {backupMeta(latest)}
             </span>
           </div>
@@ -421,7 +422,12 @@ export function ConnectionsPanel({
       {connections.isError ? (
         <ErrorAlert
           message="Backups already running continue in the background."
-          onRetry={() => connections.refetch()}
+          onRetry={() =>
+            notifyLoad(
+              connections.refetch({ throwOnError: true }),
+              "connections"
+            ).catch(() => undefined)
+          }
           title="Couldn't load connections."
         />
       ) : null}

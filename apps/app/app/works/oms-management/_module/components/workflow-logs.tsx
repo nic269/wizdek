@@ -9,7 +9,7 @@ import type { Actor, PublicProfile, TargetRef } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
 import { LogFilters, type LogFilterValues } from "./log-filters";
 import { request } from "./management-app";
-import { ErrorNotice } from "./oms-ui";
+import { ErrorNotice, refreshView } from "./oms-ui";
 import { WorkflowRunDetailPanel } from "./workflow-run-detail";
 import {
   formatDuration,
@@ -161,7 +161,7 @@ export function WorkflowLogs({
           }}
           trailing={
             <label
-              className="flex items-center gap-2 text-[12.5px] text-foreground-2"
+              className="flex items-center gap-2 text-foreground-2 text-sm"
               htmlFor="workflow-auto-refresh"
             >
               <Switch
@@ -185,7 +185,7 @@ export function WorkflowLogs({
           className="flex min-w-0 flex-[1_1_440px] flex-col border-border border-b min-[1100px]:max-w-[520px] min-[1100px]:border-r min-[1100px]:border-b-0"
         >
           <header className="flex h-10 flex-none items-center gap-2 border-border border-b px-4">
-            <h2 className="flex-1 font-medium text-[11px] text-faint uppercase tracking-[0.06em]">
+            <h2 className="flex-1 font-medium text-faint text-xs uppercase tracking-[0.06em]">
               Workflow runs
             </h2>
             <p className="text-faint text-xs tabular-nums">
@@ -196,7 +196,12 @@ export function WorkflowLogs({
             <div className="space-y-3 p-4">
               <ErrorNotice message={list.error.message} />
               <Button
-                onClick={() => list.refetch()}
+                onClick={() =>
+                  refreshView(
+                    list.refetch({ throwOnError: true }),
+                    "workflow logs"
+                  )
+                }
                 size="sm"
                 type="button"
                 variant="outline"
@@ -245,7 +250,7 @@ export function WorkflowLogs({
                   </span>
                 </span>
                 <span className="flex w-full min-w-0 flex-col gap-0.5">
-                  <span className="line-clamp-2 break-words font-[550] text-[13px] text-foreground">
+                  <span className="line-clamp-2 break-words font-[550] text-foreground text-sm">
                     {run.title || run.id}
                   </span>
                   <span className="truncate text-muted-foreground text-xs tabular-nums">
@@ -279,7 +284,7 @@ export function WorkflowLogs({
               </Button>
             ))}
             {!(list.isPending || list.error) && runs.length === 0 ? (
-              <p className="m-4 rounded-card bg-sunken p-[18px] text-center text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+              <p className="m-4 rounded-card bg-sunken p-[18px] text-center text-muted-foreground text-sm shadow-[inset_0_0_0_1px_var(--border)]">
                 No workflow runs match these filters.
               </p>
             ) : null}

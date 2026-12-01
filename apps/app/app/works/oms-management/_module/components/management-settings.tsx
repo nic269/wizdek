@@ -1,6 +1,5 @@
 "use client";
-
-import { Button } from "@repo/design-system";
+import { Button, notifyAction } from "@repo/design-system";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { Actor, PublicProfile } from "../lib/contracts";
@@ -55,7 +54,6 @@ export function ConnectionSettings({
   const [editVersion, setEditVersion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const target = { profileId: profile.id, revision: profile.revision };
   const queryKey = [
     "oms-management-settings",
@@ -78,7 +76,6 @@ export function ConnectionSettings({
     setEditing(group);
     setDirty(group !== null);
     setError("");
-    setNotice("");
   }
   async function save(update: Record<string, unknown>) {
     if (!settings || busy) {
@@ -87,13 +84,19 @@ export function ConnectionSettings({
     setBusy(true);
     setError("");
     try {
-      const result = await request<ManagementSettings>("settings", {
-        body: JSON.stringify({ target, update, version: editVersion }),
-        method: "POST",
-      });
+      const result = await notifyAction(
+        request<ManagementSettings>("settings", {
+          body: JSON.stringify({ target, update, version: editVersion }),
+          method: "POST",
+        }),
+        {
+          error: () => "Could not save settings",
+          loading: "Saving settings…",
+          success: "Settings saved",
+        }
+      );
       client.setQueryData(queryKey, result);
       edit(null);
-      setNotice("Settings saved.");
       await client.invalidateQueries({ queryKey: ["oms-catalog"] });
     } catch (cause) {
       setError(
@@ -214,7 +217,6 @@ export function ConnectionSettings({
         </div>
       </dl>
       {error ? <ErrorNotice message={error} /> : null}
-      {notice ? <p role="status">{notice}</p> : null}
       <Panel action={actions("writes")} title="Write access">
         {editing === "writes" ? (
           <form className="grid gap-4" onSubmit={submit}>

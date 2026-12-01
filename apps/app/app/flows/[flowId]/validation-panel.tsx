@@ -45,10 +45,7 @@ export function ValidationPopover({
         ) : (
           <CircleCheck className="size-[15px] text-(--status-success-dot)" />
         )}
-        <h2
-          className="flex-1 font-semibold text-[13px] leading-none"
-          role="status"
-        >
+        <h2 className="flex-1 font-semibold text-sm leading-none" role="status">
           {count > 0
             ? `${count} issue${count === 1 ? "" : "s"} to fix before running`
             : "No issues — ready to run"}
@@ -90,10 +87,10 @@ export function ValidationPopover({
                     <span className="size-[22px]" />
                   )}
                   <span className="min-w-0 flex-1 whitespace-normal">
-                    <span className="block font-semibold text-[12.5px] leading-[1.3]">
+                    <span className="block font-semibold text-sm leading-[1.3]">
                       {node?.name ?? "Flow"}
                     </span>
-                    <span className="block text-[12.5px] text-muted-foreground leading-[1.4]">
+                    <span className="block text-muted-foreground text-sm leading-[1.4]">
                       {issueText(issue)}
                     </span>
                   </span>

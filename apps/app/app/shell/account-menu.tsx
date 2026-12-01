@@ -6,8 +6,8 @@ import {
   Ellipsis,
   initialsOf,
   LogOut,
+  notifyAction,
   Settings,
-  toast,
 } from "@repo/design-system";
 import {
   DropdownMenu,
@@ -34,15 +34,22 @@ export const AccountMenu = ({
   const handleSignOut = async () => {
     setIsPending(true);
     try {
-      const result = await signOut();
-      if (result.error) {
-        throw new Error(result.error.message);
-      }
+      await notifyAction(
+        signOut().then((result) => {
+          if (result.error) {
+            throw new Error(result.error.message);
+          }
+        }),
+        {
+          error: "Could not sign out. Try again.",
+          loading: "Signing out…",
+          success: "Signed out",
+        }
+      );
       // A full navigation drops every cached query of the signed-out user.
       window.location.assign("/sign-in");
     } catch {
       setIsPending(false);
-      toast.error("Could not sign out", { description: "Try again." });
     }
   };
 
@@ -59,11 +66,11 @@ export const AccountMenu = ({
       >
         <span
           aria-hidden="true"
-          className="grid size-6 shrink-0 place-items-center rounded-full bg-[#dfe7f6] font-semibold text-(--status-info-fg) text-[11px]"
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-[#dfe7f6] font-semibold text-(--status-info-fg) text-xs"
         >
           {initialsOf(name)}
         </span>
-        <span className="in-data-[collapsed=true]:hidden min-w-0 flex-1 truncate text-[13px] text-foreground-2">
+        <span className="in-data-[collapsed=true]:hidden min-w-0 flex-1 truncate text-foreground-2 text-sm">
           {name}
         </span>
         <Ellipsis className="in-data-[collapsed=true]:hidden size-3.5 text-faint" />
@@ -80,7 +87,7 @@ export const AccountMenu = ({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuItem
-          className="gap-[9px] px-2 py-[7px] font-medium text-[13px]"
+          className="gap-[9px] px-2 py-[7px] font-medium text-sm"
           render={<Link href="/settings" />}
         >
           <Settings className="size-[15px]" />
@@ -88,7 +95,7 @@ export const AccountMenu = ({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="gap-[9px] px-2 py-[7px] font-medium text-[13px]"
+          className="gap-[9px] px-2 py-[7px] font-medium text-sm"
           disabled={isPending}
           onClick={handleSignOut}
         >

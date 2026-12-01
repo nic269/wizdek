@@ -75,7 +75,7 @@
 
 .flow-canvas .react-flow__edge-text {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   fill: var(--trace-edge-ink, var(--foreground-2));

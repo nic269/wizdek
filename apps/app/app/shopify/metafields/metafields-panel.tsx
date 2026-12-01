@@ -6,6 +6,7 @@ import {
   ErrorAlert,
   InlineAlert,
   Input,
+  notifyAction,
   PageHeader,
   PencilLine,
   Plus,
@@ -94,6 +95,11 @@ const ownerLabel = (value: string) =>
 const message = (error: unknown) =>
   error instanceof Error ? error.message : "Request failed. Please try again.";
 
+type DefinitionMutation = (
+  action: () => Promise<void>,
+  feedback: Parameters<typeof notifyAction<void>>[1]
+) => Promise<void>;
+
 const countLabel = (search: string, shown: number, total: number) =>
   search ? `${shown} of ${total} definitions` : `${total} definitions`;
 
@@ -145,7 +151,7 @@ function StorePicker({
         context={
           <div className="flex items-center gap-2">
             <label
-              className="text-[10.5px] text-faint uppercase tracking-[0.05em]"
+              className="text-faint text-xs uppercase tracking-[0.05em]"
               htmlFor="metafields-store"
             >
               Store
@@ -172,13 +178,13 @@ function StorePicker({
           aria-label="Resource"
           className="flex flex-col gap-0.5 md:border-border md:border-r md:pr-3"
         >
-          <span className="px-2 pb-2 font-medium text-[11px] text-faint uppercase tracking-[0.06em]">
+          <span className="px-2 pb-2 font-medium text-faint text-xs uppercase tracking-[0.06em]">
             Resource
           </span>
           {OWNERS.map((owner) => (
             <button
               aria-current={owner.value === ownerType ? "page" : undefined}
-              className="flex h-8 items-center rounded-md px-2 text-left text-[13px] text-foreground-2 hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:bg-card aria-[current=page]:font-[550] aria-[current=page]:text-foreground aria-[current=page]:shadow-(--sidebar-active-shadow)"
+              className="flex h-8 items-center rounded-md px-2 text-left text-foreground-2 text-sm hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:bg-card aria-[current=page]:font-[550] aria-[current=page]:text-foreground aria-[current=page]:shadow-(--sidebar-active-shadow)"
               disabled={busy}
               key={owner.value}
               onClick={() => setOwnerType(owner.value)}
@@ -212,7 +218,7 @@ function StorePicker({
               stores={stores}
             />
           ) : (
-            <p className="rounded-card bg-sunken p-[18px] text-center text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+            <p className="rounded-card bg-sunken p-[18px] text-center text-muted-foreground text-sm shadow-[inset_0_0_0_1px_var(--border)]">
               Choose a connected store to view its metafield definitions.
             </p>
           )}
@@ -245,7 +251,6 @@ function DefinitionManager({
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const definitions = useQuery({
     queryFn: () => listDefinitions(store.id, ownerType),
     queryKey: [
@@ -266,7 +271,7 @@ function DefinitionManager({
       ).metafieldDefinitionTypes,
     queryKey: ["metafield-types", store.organizationId, store.id],
   });
-  const run = async (action: () => Promise<void>) => {
+  const run: DefinitionMutation = async (action, feedback) => {
     if (lock.current || !canMutate) {
       return;
     }
@@ -274,13 +279,12 @@ function DefinitionManager({
     setBusy(true);
     onBusy(true);
     setError("");
-    setNotice("");
     try {
-      await action();
-      await definitions.refetch();
+      await notifyAction(action(), feedback);
     } catch (failure) {
       setError(message(failure));
     } finally {
+      await definitions.refetch();
       lock.current = false;
       setBusy(false);
       onBusy(false);
@@ -295,6 +299,18 @@ function DefinitionManager({
     selectedIds.has(item.id)
   );
   const locked = !canMutate || busy;
+  const refreshDefinitions = () =>
+    notifyAction(
+      Promise.all([
+        definitions.refetch({ throwOnError: true }),
+        types.refetch({ throwOnError: true }),
+      ]),
+      {
+        error: "Could not refresh definitions",
+        loading: "Refreshing definitions…",
+        success: "Definitions refreshed",
+      }
+    ).catch(() => undefined);
   return (
     <>
       {canMutate ? null : (
@@ -322,21 +338,12 @@ function DefinitionManager({
           {countLabel(search, visible.length, allDefinitions.length)}
         </span>
         <ShellActions>
-          <Button
-            aria-label="Refresh definitions"
-            disabled={busy || definitions.isFetching}
-            onClick={() => {
-              definitions.refetch();
-              types.refetch();
-            }}
-            size="icon"
-            title="Refresh definitions"
-            variant="ghost"
-          >
-            <RefreshCw
-              className={definitions.isFetching ? "animate-spin" : ""}
-            />
-          </Button>
+          <RefreshDefinitionsButton
+            busy={busy}
+            checkingDefinitions={definitions.isFetching}
+            checkingTypes={types.isFetching}
+            onRefresh={refreshDefinitions}
+          />
           <CopyDefinitions
             disabled={locked}
             onBusy={(value) => {
@@ -363,7 +370,6 @@ function DefinitionManager({
       <Feedback
         definitionsError={definitions.error}
         error={error}
-        notice={notice}
         typesError={types.error}
       />
       <DefinitionsTable
@@ -454,22 +460,28 @@ function DefinitionManager({
               onSubmit={(event) => {
                 event.preventDefault();
                 const current = editing;
-                run(async () => {
-                  const data = await execute<{
-                    metafieldDefinitionUpdate: MutationPayload;
-                  }>(store.id, UPDATE, {
-                    definition: {
-                      description: current.description ?? "",
-                      key: current.key,
-                      name: current.name.trim(),
-                      namespace: current.namespace,
-                      ownerType,
-                    },
-                  });
-                  checkMutation(data.metafieldDefinitionUpdate);
-                  setEditing(null);
-                  setNotice("Definition updated.");
-                });
+                run(
+                  async () => {
+                    const data = await execute<{
+                      metafieldDefinitionUpdate: MutationPayload;
+                    }>(store.id, UPDATE, {
+                      definition: {
+                        description: current.description ?? "",
+                        key: current.key,
+                        name: current.name.trim(),
+                        namespace: current.namespace,
+                        ownerType,
+                      },
+                    });
+                    checkMutation(data.metafieldDefinitionUpdate);
+                    setEditing(null);
+                  },
+                  {
+                    error: "Could not save definition",
+                    loading: "Saving definition…",
+                    success: "Definition updated",
+                  }
+                );
               }}
             >
               <FieldGroup>
@@ -572,18 +584,22 @@ function DefinitionManager({
                   return;
                 }
                 const current = deleting;
-                run(async () => {
-                  const data = await execute<{
-                    metafieldDefinitionDelete: MutationPayload;
-                  }>(store.id, DELETE, { deleteValues, id: current.id });
-                  checkMutation(data.metafieldDefinitionDelete);
-                  setDeleting(null);
-                  setNotice(
-                    deleteValues
+                run(
+                  async () => {
+                    const data = await execute<{
+                      metafieldDefinitionDelete: MutationPayload;
+                    }>(store.id, DELETE, { deleteValues, id: current.id });
+                    checkMutation(data.metafieldDefinitionDelete);
+                    setDeleting(null);
+                  },
+                  {
+                    error: "Could not delete definition",
+                    loading: "Deleting definition…",
+                    success: deleteValues
                       ? "Definition deleted. Shopify will remove associated values asynchronously."
-                      : "Definition deleted. Existing values were kept."
-                  );
-                });
+                      : "Definition deleted. Existing values were kept.",
+                  }
+                );
               }}
               variant="destructive"
             >
@@ -593,6 +609,32 @@ function DefinitionManager({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function RefreshDefinitionsButton({
+  busy,
+  checkingDefinitions,
+  checkingTypes,
+  onRefresh,
+}: {
+  busy: boolean;
+  checkingDefinitions: boolean;
+  checkingTypes: boolean;
+  onRefresh: () => void;
+}) {
+  const refreshing = checkingDefinitions || checkingTypes;
+  return (
+    <Button
+      aria-label="Refresh definitions"
+      disabled={busy || refreshing}
+      onClick={onRefresh}
+      size="icon"
+      title="Refresh definitions"
+      variant="ghost"
+    >
+      <RefreshCw className={refreshing ? "animate-spin" : ""} />
+    </Button>
   );
 }
 
@@ -610,7 +652,7 @@ function BatchEditor({
   types: { name: string }[];
   busy: boolean;
   canMutate: boolean;
-  run: (action: () => Promise<void>) => Promise<void>;
+  run: DefinitionMutation;
   onClose: () => void;
 }) {
   const [rows, setRows] = useState<Draft[]>(() => [newDraft()]);
@@ -629,42 +671,58 @@ function BatchEditor({
     if (validation) {
       return;
     }
-    run(async () => {
-      for (const row of pending) {
-        try {
-          const data = await execute<{
-            metafieldDefinitionCreate: MutationPayload;
-          }>(storeId, CREATE, {
-            definition: {
-              description: row.description,
-              key: row.key,
-              name: row.name.trim(),
-              namespace: row.namespace,
-              ownerType,
-              type: row.type,
-              validations: referenceValidations(
-                row.type,
-                row.metaobjectIds ?? []
-              ),
-            },
-          });
-          checkMutation(data.metafieldDefinitionCreate);
-          setRows((current) =>
-            current.map((item) =>
-              item.id === row.id
-                ? { ...item, created: true, result: "Created" }
-                : item
-            )
-          );
-        } catch (failure) {
-          setRows((current) =>
-            current.map((item) =>
-              item.id === row.id ? { ...item, result: message(failure) } : item
-            )
+    run(
+      async () => {
+        let failed = 0;
+        for (const row of pending) {
+          try {
+            const data = await execute<{
+              metafieldDefinitionCreate: MutationPayload;
+            }>(storeId, CREATE, {
+              definition: {
+                description: row.description,
+                key: row.key,
+                name: row.name.trim(),
+                namespace: row.namespace,
+                ownerType,
+                type: row.type,
+                validations: referenceValidations(
+                  row.type,
+                  row.metaobjectIds ?? []
+                ),
+              },
+            });
+            checkMutation(data.metafieldDefinitionCreate);
+            setRows((current) =>
+              current.map((item) =>
+                item.id === row.id
+                  ? { ...item, created: true, result: "Created" }
+                  : item
+              )
+            );
+          } catch (failure) {
+            failed += 1;
+            setRows((current) =>
+              current.map((item) =>
+                item.id === row.id
+                  ? { ...item, result: message(failure) }
+                  : item
+              )
+            );
+          }
+        }
+        if (failed > 0) {
+          throw new Error(
+            `${failed} of ${pending.length} definitions could not be created. See the row results.`
           );
         }
+      },
+      {
+        error: "Could not create every definition",
+        loading: "Creating definitions…",
+        success: "Definitions created",
       }
-    });
+    );
   };
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5">
@@ -841,7 +899,7 @@ function BulkBar({
   return (
     <div
       aria-label="Bulk actions"
-      className="sticky bottom-6 z-10 mx-auto flex items-center gap-2.5 rounded-card bg-(--toast-bg) py-1.5 pr-1.5 pl-3.5 text-(--toast-fg) text-[13px] shadow-toast"
+      className="sticky bottom-6 z-10 mx-auto flex items-center gap-2.5 rounded-card bg-(--toast-bg) py-1.5 pr-1.5 pl-3.5 text-(--toast-fg) text-sm shadow-toast"
       role="toolbar"
     >
       <span className="font-[550] tabular-nums">{count} selected</span>
@@ -977,7 +1035,7 @@ function DefinitionsTable({
                 </TableCell>
                 <TableCell>
                   <span
-                    className="inline-flex h-5 max-w-full items-center truncate rounded-[5px] bg-hover px-1.5 text-[11px] text-foreground-2 tabular-nums"
+                    className="inline-flex h-5 max-w-full items-center truncate rounded-[5px] bg-hover px-1.5 text-foreground-2 text-xs tabular-nums"
                     title={typeLabel(item.type.name)}
                   >
                     {item.type.name}
@@ -1018,7 +1076,7 @@ function DefinitionsTable({
         </TableBody>
       </Table>
       {visible.length === 0 && !error ? (
-        <p className="p-10 text-center text-[13px] text-muted-foreground">
+        <p className="p-10 text-center text-muted-foreground text-sm">
           {search
             ? "No matching definitions."
             : "No definitions yet for this resource. Create your first batch."}
@@ -1030,19 +1088,16 @@ function DefinitionsTable({
 
 function Feedback({
   error,
-  notice,
   typesError,
   definitionsError,
 }: {
   error: string;
-  notice: string;
   typesError: Error | null;
   definitionsError: Error | null;
 }) {
   return (
     <>
       {error ? <ErrorAlert message={error} title="That didn't work." /> : null}
-      {notice ? <InlineAlert tone="neutral">{notice}</InlineAlert> : null}
       {typesError ? (
         <ErrorAlert
           message={message(typesError)}

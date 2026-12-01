@@ -2,9 +2,10 @@
 
 import {
   Button,
-  Copy,
+  CopyAction,
   cn,
   Download,
+  notifyAction,
   RefreshCw,
   SegmentedControl,
   StatusBadge,
@@ -15,7 +16,7 @@ import { useState } from "react";
 import type { Actor, PublicProfile, TargetRef } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
 import { request } from "./management-app";
-import { ErrorNotice } from "./oms-ui";
+import { ErrorNotice, refreshView } from "./oms-ui";
 import { useWorkflowActions } from "./workflow-actions";
 import {
   formatDuration,
@@ -41,7 +42,7 @@ export function WorkflowRunDetailPanel({
   timeZone?: string | undefined;
 }) {
   const target = { profileId: profile.id, revision: profile.revision };
-  const { action, notice, error, perform } = useWorkflowActions(target, runId);
+  const { action, error, perform } = useWorkflowActions(target, runId);
   const query = useInfiniteQuery({
     enabled: Boolean(runId),
     getNextPageParam: (last: WorkflowDetail) => last.nextSequence ?? undefined,
@@ -75,8 +76,8 @@ export function WorkflowRunDetailPanel({
   if (!runId) {
     return (
       <div className={cn(PANE, "place-content-center p-8 text-center")}>
-        <h2 className="font-semibold text-[15px]">Select a workflow run</h2>
-        <p className="mt-1 text-[13px] text-muted-foreground">
+        <h2 className="font-semibold text-sm">Select a workflow run</h2>
+        <p className="mt-1 text-muted-foreground text-sm">
           Run timeline and error payloads will appear here.
         </p>
       </div>
@@ -95,7 +96,16 @@ export function WorkflowRunDetailPanel({
     return (
       <div className={cn(PANE, "content-start justify-items-start gap-3 p-6")}>
         <ErrorNotice message={query.error.message} />
-        <Button onClick={() => query.refetch()} type="button" variant="outline">
+        <Button
+          onClick={() =>
+            refreshView(
+              query.refetch({ throwOnError: true }),
+              "workflow details"
+            )
+          }
+          type="button"
+          variant="outline"
+        >
           Retry details
         </Button>
       </div>
@@ -106,6 +116,7 @@ export function WorkflowRunDetailPanel({
   }
   const visibleLogs =
     level === "ALL" ? logs : logs.filter((log) => log.level === level);
+  const failure = error || query.error?.message;
   const countOf = (name: string) =>
     logs.filter((log) => log.level === name).length;
   return (
@@ -116,7 +127,7 @@ export function WorkflowRunDetailPanel({
       <header className="flex flex-wrap items-start gap-3 border-border border-b px-6 pt-4 pb-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="break-words font-semibold text-[15px] leading-[22px] tracking-[-0.01em]">
+            <h2 className="break-words font-semibold text-sm leading-[22px] tracking-[-0.01em]">
               {run.title || run.id}
             </h2>
             <StatusBadge status={run.status.toUpperCase()}>
@@ -141,20 +152,21 @@ export function WorkflowRunDetailPanel({
               {action === "download" ? "Downloading…" : "Download Original"}
             </Button>
           ) : null}
-          <Button
-            disabled={action !== null}
-            onClick={() => perform("copy")}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            <Copy />
-            {action === "copy" ? "Copying…" : "Copy Bundle"}
-          </Button>
+          <CopyAction
+            disabled={action === "download"}
+            idleLabel="Copy Bundle"
+            label="Copy Bundle"
+            onCopy={() => perform("copy")}
+          />
           <Button
             aria-label="Refresh workflow details"
             disabled={query.isFetching}
-            onClick={() => query.refetch()}
+            onClick={() =>
+              refreshView(
+                query.refetch({ throwOnError: true }),
+                "workflow details"
+              )
+            }
             size="icon-sm"
             type="button"
             variant="ghost"
@@ -165,11 +177,11 @@ export function WorkflowRunDetailPanel({
       </header>
       <div className="flex min-w-0 flex-col gap-5 px-6 py-5">
         <RunMetrics logs={logs} run={run} timeZone={timeZone} />
-        <ActionNotice error={error} notice={notice} queryError={query.error} />
+        {failure ? <ErrorNotice message={failure} /> : null}
         <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <div className="flex min-w-0 flex-col gap-2">
             <h3 className={LABEL}>Run context</h3>
-            <pre className="max-h-[560px] overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-[12px] text-foreground-2 leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <pre className="max-h-[560px] overflow-auto rounded-[10px] bg-sunken px-3.5 py-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
               {json(run.summary)}
             </pre>
           </div>
@@ -197,7 +209,7 @@ export function WorkflowRunDetailPanel({
                 <TimelineLog key={log.id} log={log} timeZone={timeZone} />
               ))}
               {visibleLogs.length ? null : (
-                <p className="py-8 text-center text-[13px] text-muted-foreground">
+                <p className="py-8 text-center text-muted-foreground text-sm">
                   No log entries recorded.
                 </p>
               )}
@@ -206,7 +218,13 @@ export function WorkflowRunDetailPanel({
               <Button
                 className="self-start"
                 disabled={query.isFetchingNextPage}
-                onClick={() => query.fetchNextPage()}
+                onClick={() =>
+                  notifyAction(query.fetchNextPage({ throwOnError: true }), {
+                    error: () => "Could not load log entries",
+                    loading: "Loading log entries…",
+                    success: "Log entries loaded",
+                  }).catch(() => undefined)
+                }
                 size="sm"
                 type="button"
                 variant="outline"
@@ -224,7 +242,7 @@ export function WorkflowRunDetailPanel({
 }
 
 const PANE = "grid min-h-96 min-w-0 flex-[999_1_520px]";
-const LABEL = "font-medium text-[11px] text-faint uppercase tracking-[0.06em]";
+const LABEL = "font-medium text-xs text-faint uppercase tracking-[0.06em]";
 
 const LEVEL_SURFACES: Record<string, string> = {
   ERROR: "bg-prod-soft",
@@ -254,7 +272,7 @@ function Metric({
       <dt className={LABEL}>{label}</dt>
       <dd
         className={cn(
-          "break-words text-[13px] tabular-nums",
+          "break-words text-sm tabular-nums",
           tone && METRIC_TONES[tone]
         )}
       >
@@ -273,7 +291,7 @@ function TimelineLog({
   const hasDetails = Boolean(log.errorDetails || log.metadata);
   return (
     <article className={cn("px-3 py-1", LEVEL_SURFACES[log.level])}>
-      <div className="flex flex-wrap items-baseline gap-x-3 font-mono text-[11.5px] leading-[22px] tracking-[-0.01em]">
+      <div className="flex flex-wrap items-baseline gap-x-3 font-mono text-xs leading-[22px] tracking-[-0.01em]">
         <time
           className="text-faint"
           dateTime={log.createdAt}
@@ -325,7 +343,7 @@ function TimelineLog({
           <summary className="cursor-pointer font-medium text-xs">
             Payload
           </summary>
-          <pre className="mt-1.5 max-h-72 overflow-auto rounded-[10px] bg-card p-3 font-mono text-[12px] text-foreground-2 leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+          <pre className="mt-1.5 max-h-72 overflow-auto rounded-[10px] bg-card p-3 font-mono text-foreground-2 text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
             {json({ errorDetails: log.errorDetails, metadata: log.metadata })}
           </pre>
         </details>
@@ -384,27 +402,5 @@ function RunMetrics({
         )}
       />
     </dl>
-  );
-}
-
-function ActionNotice({
-  notice,
-  error,
-  queryError,
-}: {
-  notice: string;
-  error: string;
-  queryError: Error | null;
-}) {
-  const failure = error || queryError?.message;
-  return (
-    <>
-      {notice ? (
-        <p className="text-[13px]" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {failure ? <ErrorNotice message={failure} /> : null}
-    </>
   );
 }

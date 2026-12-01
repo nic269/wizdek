@@ -16,7 +16,7 @@ import type { Actor, PublicProfile } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
 import { managementHref } from "../lib/navigation";
 import { request } from "./management-app";
-import { ErrorNotice, Panel } from "./oms-ui";
+import { ErrorNotice, Panel, refreshView } from "./oms-ui";
 import { WorkflowLogs } from "./workflow-logs";
 import {
   formatLogDate,
@@ -91,7 +91,9 @@ function GeneralDiagnostics({
         <div className="flex flex-col items-start gap-3">
           <ErrorNotice message={query.error.message} />
           <Button
-            onClick={() => query.refetch()}
+            onClick={() =>
+              refreshView(query.refetch({ throwOnError: true }), "diagnostics")
+            }
             size="sm"
             type="button"
             variant="outline"
@@ -140,7 +142,7 @@ function GeneralDiagnostics({
         <Panel
           action={
             <Link
-              className="text-[12.5px] text-accent-ink hover:text-accent"
+              className="text-accent-ink text-sm hover:text-accent"
               href={`${managementHref("logs", profile.id)}&status=FAILED`}
             >
               Open in Debug logs
@@ -151,7 +153,7 @@ function GeneralDiagnostics({
           title={
             <span className="flex items-center gap-2.5">
               Recent failed workflows
-              <span className="inline-flex h-5 items-center rounded-[5px] bg-hover px-1.5 font-normal text-[11px] text-foreground-2 tabular-nums">
+              <span className="inline-flex h-5 items-center rounded-[5px] bg-hover px-1.5 font-normal text-foreground-2 text-xs tabular-nums">
                 {failures.length}
               </span>
             </span>
@@ -172,7 +174,7 @@ function GeneralDiagnostics({
           <ul className="flex flex-col gap-0.5">
             {compatibility.features.map((feature) => (
               <li
-                className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px]"
+                className="flex h-8 items-center gap-2.5 rounded-md px-2 text-sm"
                 key={feature}
               >
                 <Check className="size-3.5 shrink-0 text-(--status-success-dot)" />
@@ -200,12 +202,12 @@ function Metric({
   return (
     <div className="flex flex-col gap-2.5 rounded-card bg-card p-4 shadow-card">
       <div className="flex min-h-[22px] items-center gap-2">
-        <p className="flex-1 font-medium text-[11px] text-faint uppercase tracking-[0.06em]">
+        <p className="flex-1 font-medium text-faint text-xs uppercase tracking-[0.06em]">
           {label}
         </p>
         {badge}
       </div>
-      <p className="font-semibold text-[26px] text-foreground leading-none tracking-[-0.02em]">
+      <p className="font-semibold text-foreground text-xl leading-none tracking-[-0.02em]">
         {value}
       </p>
       <p className="truncate text-muted-foreground text-xs tabular-nums">
@@ -234,7 +236,7 @@ function FailedRunsTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">
+      <p className="px-4 py-10 text-center text-muted-foreground text-sm">
         No failed workflows. Recent failures will appear here.
       </p>
     );

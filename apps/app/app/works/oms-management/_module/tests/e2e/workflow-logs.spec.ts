@@ -186,16 +186,20 @@ test("copies all bundle logs and downloads the original import file", async ({
   await page.goto("/works/oms-management/debug-logs?profile=stage");
   await page.getByRole("button", { name: "Copy Bundle" }).click();
   await expect(
-    page.getByText("Debug bundle copied, including all log entries.")
-  ).toBeVisible();
+    page.getByRole("button", { name: "Copy Bundle" }).getByRole("status")
+  ).toHaveText("Copied");
   const copied = await page.evaluate(() =>
     JSON.parse(document.documentElement.dataset.copiedBundle ?? "{}")
   );
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
   expect(copied.logs).toHaveLength(2);
   expect(copied.logs[1].errorCode).toBe("LABEL_NOT_FOUND");
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Original" }).click();
   expect((await downloaded).suggestedFilename()).toBe("shipment.csv");
+  await expect(page.locator("[data-sonner-toast]")).toContainText(
+    "Download started"
+  );
 });
 
 test("reports download failures without a fake successful download", async ({

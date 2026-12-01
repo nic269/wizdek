@@ -8,6 +8,7 @@ import {
   InlineAlert,
   Input,
   LoaderCircle,
+  notifyAction,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import Link from "next/link";
@@ -141,19 +142,26 @@ export const AuthForm = ({
     const name = String(formData.get("name") ?? "");
 
     try {
-      const response = signingUp
-        ? await signUp.email({
+      const request = signingUp
+        ? signUp.email({
             callbackURL: callbackUrl,
             email,
             name,
             password,
           })
-        : await signIn.email({ callbackURL: callbackUrl, email, password });
-
-      if (response.error) {
-        setError(getErrorMessage(response.error));
-        return;
-      }
+        : signIn.email({ callbackURL: callbackUrl, email, password });
+      await notifyAction(
+        request.then((response) => {
+          if (response.error) {
+            throw response.error;
+          }
+        }),
+        {
+          error: getErrorMessage,
+          loading: signingUp ? "Creating your account…" : "Signing in…",
+          success: signingUp ? "Account created" : "Signed in",
+        }
+      );
 
       if (signingUp && authFeatureConfig.requireEmailVerification) {
         const verificationParams = new URLSearchParams({
@@ -211,7 +219,7 @@ export const AuthForm = ({
               Password
             </FieldLabel>
             {!signingUp && authFeatureConfig.passwordReset ? (
-              <span className="text-[13px] leading-none">
+              <span className="text-sm leading-none">
                 <AuthLink href="/forgot-password">Forgot password?</AuthLink>
               </span>
             ) : null}
@@ -233,7 +241,7 @@ export const AuthForm = ({
         {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
         <AuthSubmit pending={isPending}>{text.submit}</AuthSubmit>
       </form>
-      <p className="text-[13px] text-muted-foreground leading-normal">
+      <p className="text-muted-foreground text-sm leading-normal">
         {text.switchLabel}{" "}
         <AuthLink
           href={`${text.switchHref}?callbackUrl=${encodeURIComponent(callbackUrl)}`}

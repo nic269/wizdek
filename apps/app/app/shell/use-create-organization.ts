@@ -1,7 +1,7 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { toast } from "@repo/design-system";
+import { notifyAction } from "@repo/design-system";
 import { useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
 
@@ -20,12 +20,17 @@ export const useCreateOrganization = () => {
     setError(null);
     setIsPending(true);
     try {
-      const { data } = await apiClient.organizations.create({ name });
+      const { data } = await notifyAction(
+        apiClient.organizations.create({ name }),
+        {
+          error: (cause) =>
+            getApiErrorMessage(cause, "Could not create the organization."),
+          loading: "Creating organization…",
+          success: "Organization created",
+        }
+      );
       await refresh();
       setOrganizationId(data.id);
-      toast.success("Organization created", {
-        description: "You are its Owner.",
-      });
       return true;
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not create the organization."));

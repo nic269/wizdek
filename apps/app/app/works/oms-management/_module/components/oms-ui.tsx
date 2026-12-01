@@ -1,6 +1,5 @@
 "use client";
-
-import { cn, Input } from "@repo/design-system";
+import { cn, Input, notifyAction } from "@repo/design-system";
 import {
   Alert,
   AlertDescription,
@@ -180,4 +179,13 @@ export function ErrorNotice({ message }: { message: string }) {
       <AlertDescription>{message}</AlertDescription>
     </Alert>
   );
+}
+
+/** Only for explicit refresh/retry controls. React Query callers enable throwOnError. */
+export function refreshView(request: Promise<unknown>, label: string) {
+  return notifyAction(request, {
+    error: () => `Could not refresh ${label}`,
+    loading: `Refreshing ${label}…`,
+    success: `Refreshed ${label}`,
+  }).catch(() => undefined);
 }

@@ -4,6 +4,7 @@ import {
   Button,
   cn,
   ErrorAlert,
+  notifyAction,
   Shimmer,
   StatusBadge,
 } from "@repo/design-system";
@@ -45,16 +46,20 @@ export function HistoryTab({
     return (
       <div className="p-4">
         <ErrorAlert
-          onRetry={() => runs.refetch()}
+          onRetry={() =>
+            notifyAction(runs.refetch({ throwOnError: true }), {
+              error: "Could not load runs",
+              loading: "Refreshing runs…",
+              success: "Runs refreshed",
+            })
+          }
           title="Couldn't load the runs."
         />
       </div>
     );
   }
   if (all.length === 0) {
-    return (
-      <p className="p-4 text-[13px] text-muted-foreground">No runs yet.</p>
-    );
+    return <p className="p-4 text-muted-foreground text-sm">No runs yet.</p>;
   }
 
   return (
@@ -71,7 +76,7 @@ export function HistoryTab({
               onClick={() => onSelect(run.id)}
               type="button"
             >
-              <span className="w-9 shrink-0 font-medium text-[12.5px] tabular-nums">
+              <span className="w-9 shrink-0 font-medium text-sm tabular-nums">
                 #{run.number}
               </span>
               <StatusBadge status={run.status} />
@@ -92,7 +97,13 @@ export function HistoryTab({
         <Button
           className="m-3"
           disabled={runs.isFetchingNextPage}
-          onClick={() => runs.fetchNextPage()}
+          onClick={() =>
+            notifyAction(runs.fetchNextPage({ throwOnError: true }), {
+              error: "Could not load runs",
+              loading: "Loading more runs…",
+              success: "Runs loaded",
+            })
+          }
           size="sm"
           type="button"
           variant="outline"

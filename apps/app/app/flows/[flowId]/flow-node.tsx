@@ -76,7 +76,7 @@ const CountChip = ({
 }) => (
   <span
     className={cn(
-      "inline-flex h-5 items-center rounded-full px-[7px] font-semibold text-[11px] leading-none",
+      "inline-flex h-5 items-center rounded-full px-[7px] font-semibold text-xs leading-none",
       className
     )}
   >
@@ -156,12 +156,10 @@ export function FlowNodeCard({ data, id, selected }: NodeProps<CanvasNode>) {
       <div className="flex h-16 items-center gap-2.5 pr-3 pl-3.5">
         <CategoryChip category={category} nodeType={data.nodeType} size={28} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-[550] text-[13px] leading-5">
-            {title}
-          </span>
+          <span className="truncate font-[550] text-sm leading-5">{title}</span>
           <span
             className={cn(
-              "truncate text-[11px] tabular-nums leading-4",
+              "truncate text-xs tabular-nums leading-4",
               issue ? "text-(--status-warning-fg)" : "text-faint"
             )}
           >
@@ -187,9 +185,7 @@ export function FlowNodeCard({ data, id, selected }: NodeProps<CanvasNode>) {
         <div className="flex min-h-[30px] flex-wrap gap-1 border-border border-t px-2.5 py-[7px]">
           <RunCountChips counts={overlay.counts} />
           {Object.values(overlay.counts).every((count) => !count) ? (
-            <span className="text-[11.5px] text-muted-foreground">
-              No items
-            </span>
+            <span className="text-muted-foreground text-xs">No items</span>
           ) : null}
         </div>
       ) : null}
@@ -204,7 +200,7 @@ export function FlowNodeCard({ data, id, selected }: NodeProps<CanvasNode>) {
           type="source"
         >
           {outputs.length > 1 ? (
-            <span className="pointer-events-none absolute top-1/2 left-[14px] -translate-y-1/2 font-medium text-[10.5px] text-muted-foreground tabular-nums leading-none">
+            <span className="pointer-events-none absolute top-1/2 left-[14px] -translate-y-1/2 font-medium text-muted-foreground text-xs tabular-nums leading-none">
               {output}
             </span>
           ) : null}

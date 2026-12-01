@@ -13,7 +13,6 @@ import {
   ShellHeader,
   Shimmer,
   StatusBadge,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -117,7 +116,7 @@ function BuilderHeader({
           <Button
             aria-pressed={showValidation}
             className={cn(
-              "h-8 px-[11px] text-[13px]",
+              "h-8 px-[11px] text-sm",
               showValidation && "bg-hover"
             )}
             onClick={onToggleValidation}
@@ -127,7 +126,7 @@ function BuilderHeader({
             <ListChecks />
             Validate
             {issueCount > 0 ? (
-              <span className="min-w-[18px] rounded-full bg-(--status-warning-bg) px-[5px] text-center font-semibold text-(--status-warning-fg) text-[11px] leading-[18px]">
+              <span className="min-w-[18px] rounded-full bg-(--status-warning-bg) px-[5px] text-center font-semibold text-(--status-warning-fg) text-xs leading-[18px]">
                 {issueCount}
               </span>
             ) : null}
@@ -136,24 +135,21 @@ function BuilderHeader({
             <Button
               aria-keyshortcuts="Meta+S"
               aria-label={editor.isSaving ? "Saving" : "Save"}
-              className={cn(
-                "h-8 text-[13px]",
-                !isDirty && "text-muted-foreground"
-              )}
+              className={cn("h-8 text-sm", !isDirty && "text-muted-foreground")}
               disabled={editor.isSaving || !isDirty}
               onClick={onSave}
               type="button"
               variant="outline"
             >
               {editor.isSaving ? "Saving…" : "Save"}
-              <kbd className="font-medium text-[10.5px] text-muted-foreground tabular-nums">
+              <kbd className="font-medium text-muted-foreground text-xs tabular-nums">
                 ⌘S
               </kbd>
             </Button>
           ) : null}
           {canRun && startsManually ? (
             <Button
-              className="h-8 text-[13px]"
+              className="h-8 text-sm"
               disabled={isDirty || issueCount > 0}
               onClick={onRun}
               title={runBlockedReason(isDirty, issueCount)}
@@ -165,7 +161,7 @@ function BuilderHeader({
           ) : null}
           {startsAutomatically ? (
             <Button
-              className="h-8 text-[13px]"
+              className="h-8 text-sm"
               onClick={onActivate}
               type="button"
               variant={canManage ? "default" : "outline"}
@@ -181,7 +177,7 @@ function BuilderHeader({
         { href: "/flows", label: "Flows" },
         {
           label: (
-            <h1 className="truncate font-[550] text-[13px] text-foreground">
+            <h1 className="truncate font-[550] text-foreground text-sm">
               {flow.name}
             </h1>
           ),
@@ -262,21 +258,6 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
-  const saveVersion = useCallback(async () => {
-    const issues = editor.issues.length;
-    if (await save()) {
-      toast[issues > 0 ? "warning" : "success"](
-        `Saved as version ${editor.version + 1}`,
-        {
-          description:
-            issues > 0
-              ? `Saved with ${issues} validation issue${issues === 1 ? "" : "s"}.`
-              : "Flow is valid.",
-        }
-      );
-    }
-  }, [editor.issues.length, editor.version, save]);
-
   // ⌘S saves a new version, as the empty settings panel says.
   useEffect(() => {
     if (!canManage) {
@@ -286,13 +267,13 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         if (isDirty && !editor.isSaving) {
-          saveVersion();
+          save();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canManage, editor.isSaving, isDirty, saveVersion]);
+  }, [canManage, editor.isSaving, isDirty, save]);
 
   const firstIssueByNode = useMemo(() => {
     const first = new Map<string, string>();
@@ -407,7 +388,7 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
           flow={editor.flow}
           onActivate={() => setIsActivationOpen(true)}
           onRun={() => setIsRunDialogOpen(true)}
-          onSave={saveVersion}
+          onSave={save}
           onToggleValidation={() => setShowValidation((current) => !current)}
           showValidation={showValidation}
         />

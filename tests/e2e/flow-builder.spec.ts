@@ -195,6 +195,9 @@ test("a second save of the same version gets a conflict and keeps local edits", 
   await other.getByRole("button", { exact: true, name: "Save" }).click();
   const dialog = other.getByRole("dialog");
   await expect(dialog).toContainText("This flow was changed by someone else");
+  await expect(
+    other.locator('[data-sonner-toast][data-type="error"]')
+  ).toContainText("Could not save the flow");
 
   await dialog.getByRole("button", { name: "Keep editing" }).click();
   await expect(dialog).toHaveCount(0);

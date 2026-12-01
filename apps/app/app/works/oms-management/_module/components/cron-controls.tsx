@@ -40,7 +40,7 @@ export function CronControls({
       <div className="grid items-start gap-x-4 gap-y-3 xl:grid-cols-[minmax(0,1.3fr)_170px_minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-[550] text-[13px]">
+            <h3 className="font-[550] text-sm">
               {String(job.title ?? jobKey)}
             </h3>
             <StatusBadge tone={enabled ? "success" : "neutral"}>
@@ -52,7 +52,7 @@ export function CronControls({
               {String(job.description)}
             </p>
           ) : null}
-          <p className="font-mono text-[11.5px] text-faint tracking-[-0.01em]">
+          <p className="font-mono text-faint text-xs tracking-[-0.01em]">
             {jobKey}
             {job.module ? ` · ${String(job.module)}` : ""}
           </p>
@@ -82,9 +82,7 @@ export function CronControls({
               />
             ) : null}
           </div>
-          <span className="text-[11px] text-faint">
-            min hour day month weekday
-          </span>
+          <span className="text-faint text-xs">min hour day month weekday</span>
         </div>
         <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 pt-1.5 text-xs tabular-nums">
           <dt className="text-faint">Next run</dt>

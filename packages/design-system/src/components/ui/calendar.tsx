@@ -115,7 +115,7 @@ function Calendar({
         ),
         week: cn("mt-2 flex w-full", defaultClassNames.week),
         week_number: cn(
-          "select-none text-[0.8rem] text-muted-foreground",
+          "select-none text-muted-foreground text-sm",
           defaultClassNames.week_number
         ),
         week_number_header: cn(
@@ -123,7 +123,7 @@ function Calendar({
           defaultClassNames.week_number_header
         ),
         weekday: cn(
-          "flex-1 select-none rounded-(--cell-radius) font-normal text-[0.8rem] text-muted-foreground",
+          "flex-1 select-none rounded-(--cell-radius) font-normal text-muted-foreground text-sm",
           defaultClassNames.weekday
         ),
         weekdays: cn("flex", defaultClassNames.weekdays),

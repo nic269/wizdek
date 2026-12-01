@@ -13,6 +13,7 @@ import {
   HardDriveDownload,
   Input,
   LoaderCircle,
+  notifyAction,
   PageHeader,
   PencilLine,
   RefreshCw,
@@ -40,6 +41,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { notifyLoad } from "../../lib/action-toast";
 import {
   formatBytes,
   formatDateTime,
@@ -142,15 +144,19 @@ function EditConnectionForm({
     setError(null);
     setIsSaving(true);
     try {
-      const { data } = await apiClient.databaseConnections.update({
-        connectionId: connection.id,
-        environment,
-        name,
-        ...(url.trim() ? { url } : {}),
-      });
-      toast.success("Connection updated", {
-        description: url.trim() ? "Tested successfully before saving." : name,
-      });
+      const { data } = await notifyAction(
+        apiClient.databaseConnections.update({
+          connectionId: connection.id,
+          environment,
+          name,
+          ...(url.trim() ? { url } : {}),
+        }),
+        {
+          error: "Could not save the connection",
+          loading: "Saving connection…",
+          success: "Connection updated",
+        }
+      );
       onDone(data);
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not save the connection."));
@@ -189,7 +195,7 @@ function EditConnectionForm({
         value={url}
       />
       <div className="flex flex-col gap-1.5">
-        <span className="font-medium text-[13px]">Environment</span>
+        <span className="font-medium text-sm">Environment</span>
         <SegmentedControl
           aria-label="Environment"
           className="self-start"
@@ -222,21 +228,23 @@ const FactsStrip = ({
   const check = async () => {
     setIsChecking(true);
     try {
-      const { data } = await apiClient.databaseConnections.check({
-        connectionId: connection.id,
-      });
-      onChecked(data);
-      if (data.lastCheckError) {
-        toast.error("Connection failed", { description: data.lastCheckError });
-      } else {
-        toast.success("Connection OK", {
-          description: `${data.databaseName} is reachable`,
+      const result = apiClient.databaseConnections
+        .check({ connectionId: connection.id })
+        .then(({ data }) => {
+          onChecked(data);
+          if (data.lastCheckError) {
+            throw new Error(data.lastCheckError);
+          }
+          return data;
         });
-      }
-    } catch (cause) {
-      toast.error("Could not check the connection", {
-        description: getApiErrorMessage(cause, "Try again."),
+      await notifyAction(result, {
+        error: "Could not check the connection",
+        loading: "Checking connection…",
+        success: ({ databaseName }) =>
+          `Connection OK · ${databaseName} is reachable`,
       });
+    } catch {
+      // The action toast reports the connection or transport error.
     } finally {
       setIsChecking(false);
     }
@@ -260,7 +268,7 @@ const FactsStrip = ({
               {label}
             </dt>
             <dd
-              className="truncate font-medium text-[13px] tabular-nums leading-[1.3]"
+              className="truncate font-medium text-sm tabular-nums leading-[1.3]"
               title={value}
             >
               {value}
@@ -270,7 +278,7 @@ const FactsStrip = ({
       </dl>
       <div className="flex flex-wrap items-center gap-2.5 border-border border-t bg-sunken px-4 py-2.5">
         <Activity className="size-3.5 text-muted-foreground" />
-        <span className="flex-1 text-[12.5px] text-muted-foreground leading-[1.4]">
+        <span className="flex-1 text-muted-foreground text-sm leading-[1.4]">
           {isChecking
             ? "Checking connection…"
             : `Last checked ${formatDateTime(connection.lastCheckedAt)}`}
@@ -323,7 +331,7 @@ const BackupConfirm = ({
       <AlertDialogContent>
         <AlertDialogHeader className="border-b-0 pb-0">
           <AlertDialogTitle>Back up {connection.name} now?</AlertDialogTitle>
-          <AlertDialogDescription className="text-[13px]">
+          <AlertDialogDescription className="text-sm">
             Runs <span className="font-mono text-foreground-2">pg_dump</span>{" "}
             against the {ENVIRONMENT_WORDS[connection.environment]} database.
             Read-only, but it adds load{expectation}.
@@ -333,16 +341,16 @@ const BackupConfirm = ({
           <div className="flex items-center gap-2.5 rounded-menu border border-border bg-sunken px-3 py-2.5">
             <DatabaseChip size={28} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-[13px] tabular-nums leading-[1.3]">
+              <span className="block truncate font-semibold text-sm tabular-nums leading-[1.3]">
                 {connection.databaseName}
               </span>
-              <span className="block truncate text-[11.5px] text-muted-foreground tabular-nums leading-[1.3]">
+              <span className="block truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">
                 {connection.host}
               </span>
             </span>
             <EnvTag environment={connection.environment} />
           </div>
-          <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground leading-[1.4]">
+          <p className="flex items-center gap-2 text-muted-foreground text-sm leading-[1.4]">
             {prod ? (
               <TriangleAlert className="size-3.5" />
             ) : (
@@ -377,25 +385,26 @@ const DangerZone = ({
   const remove = async () => {
     setIsWorking(true);
     try {
-      await apiClient.databaseConnections.delete({
-        connectionId: connection.id,
-      });
-      toast.success("Connection deleted", { description: connection.name });
+      await notifyAction(
+        apiClient.databaseConnections.delete({ connectionId: connection.id }),
+        {
+          error: "Could not delete the connection",
+          loading: "Deleting connection…",
+          success: "Connection deleted",
+        }
+      );
       router.push("/database");
-    } catch (cause) {
-      toast.error("Could not delete the connection", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
       setIsWorking(false);
     }
   };
   return (
     <section className="flex flex-wrap items-center gap-4 rounded-card p-4 shadow-[inset_0_0_0_1px_var(--prod-line)]">
       <div className="min-w-[240px] flex-1">
-        <h2 className="font-semibold text-[14px] text-foreground leading-[1.3] tracking-[-0.01em]">
+        <h2 className="font-semibold text-foreground text-sm leading-[1.3] tracking-[-0.01em]">
           Delete connection
         </h2>
-        <p className="text-[13px] text-muted-foreground leading-normal">
+        <p className="text-muted-foreground text-sm leading-normal">
           Removes the stored URL. Finished backups are kept and stay listed
           until you delete them.
         </p>
@@ -453,17 +462,17 @@ const BackupsSection = ({
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[240px] flex-1">
-          <h2 className="font-semibold text-[15px] leading-[22px] tracking-[-0.01em]">
+          <h2 className="font-semibold text-sm leading-[22px] tracking-[-0.01em]">
             Backups
           </h2>
-          <p className="text-[13px] text-muted-foreground leading-normal">
+          <p className="text-muted-foreground text-sm leading-normal">
             Full copies in PostgreSQL custom format, restorable with{" "}
-            <span className="font-mono text-[12.5px]">pg_restore</span>. Files
-            are kept until you delete them.
+            <span className="font-mono text-sm">pg_restore</span>. Files are
+            kept until you delete them.
           </p>
         </div>
         {completed.length > 0 ? (
-          <span className="text-[12.5px] text-muted-foreground">
+          <span className="text-muted-foreground text-sm">
             {plural(completed.length, "file")} · {formatBytes(stored)} stored
           </span>
         ) : null}
@@ -471,7 +480,12 @@ const BackupsSection = ({
       {backups.isError ? (
         <ErrorAlert
           message={getApiErrorMessage(backups.error, "Could not load backups.")}
-          onRetry={() => backups.refetch()}
+          onRetry={() =>
+            notifyLoad(
+              backups.refetch({ throwOnError: true }),
+              "backups"
+            ).catch(() => undefined)
+          }
           title="Couldn't load backups."
         />
       ) : null}
@@ -537,7 +551,12 @@ export function ConnectionDetail({
           connection.error,
           "Could not load the connection."
         )}
-        onRetry={() => connection.refetch()}
+        onRetry={() =>
+          notifyLoad(
+            connection.refetch({ throwOnError: true }),
+            "connection"
+          ).catch(() => undefined)
+        }
         title="Couldn't load the connection."
       />
     );
@@ -558,17 +577,15 @@ export function ConnectionDetail({
   const startBackup = async () => {
     setStarting(true);
     try {
-      await apiClient.databaseBackups.start({ connectionId });
-      toast.loading("Backup started", {
-        description: "You can leave this page — it keeps running.",
-        duration: 4000,
+      await notifyAction(apiClient.databaseBackups.start({ connectionId }), {
+        error: "Could not start the backup",
+        loading: "Starting backup…",
+        success: "Backup started",
       });
       setConfirming(false);
       await backups.refetch();
-    } catch (cause) {
-      toast.error("Could not start the backup", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // On failure the toast reports the error and the dialog stays open.
     } finally {
       setStarting(false);
     }
@@ -622,9 +639,7 @@ export function ConnectionDetail({
         description={
           <>
             {ENGINE_LABELS[current.engine]} {current.serverVersion ?? ""} ·{" "}
-            <span className="text-[13px] tabular-nums">
-              {current.databaseName}
-            </span>
+            <span className="text-sm tabular-nums">{current.databaseName}</span>
           </>
         }
         title={current.name}

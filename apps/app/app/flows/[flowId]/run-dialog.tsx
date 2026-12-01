@@ -5,9 +5,9 @@ import {
   Button,
   ErrorAlert,
   Input,
+  notifyAction,
   Play,
   TriangleAlert,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -68,7 +68,7 @@ const FileInputRow = ({
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-col gap-2">
-      <span className="font-medium text-[13px]">
+      <span className="font-medium text-sm">
         {input.label}{" "}
         <span className="font-normal text-muted-foreground">
           · trigger input
@@ -77,7 +77,7 @@ const FileInputRow = ({
       <div className="flex items-center gap-2.5 rounded-menu border border-input border-dashed bg-sunken p-3">
         <CategoryChip category="data" nodeType="data.parseCsv" size={32} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-[13px] leading-[1.3]">
+          <span className="block truncate font-medium text-sm leading-[1.3]">
             {preview?.file.name ?? "No file chosen"}
           </span>
           <span className="block truncate text-muted-foreground text-xs leading-[1.3]">
@@ -98,10 +98,14 @@ const FileInputRow = ({
           accept=".csv,text/csv"
           aria-label={input.label}
           className="sr-only"
-          onChange={async (event) => {
+          onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) {
-              onChange(await previewCsv(file));
+              notifyAction(previewCsv(file).then(onChange), {
+                error: "Could not read the CSV",
+                loading: "Reading CSV…",
+                success: "CSV preview ready",
+              });
             }
           }}
           ref={fileInput}
@@ -158,6 +162,56 @@ export function RunDialog({
     input.type === "file" ? !files[input.key] : !values[input.key]
   );
 
+  const queueRuns = async () => {
+    const runInputs: Record<string, unknown> = {};
+    for (const input of inputs) {
+      if (input.type === "file") {
+        const preview = files[input.key];
+        if (!preview) {
+          throw new Error(`Choose a file for "${input.label}".`);
+        }
+        const uploaded = await apiClient.files.upload({
+          file: preview.file,
+          organizationId,
+        });
+        runInputs[input.key] = uploaded.data.id;
+      } else {
+        runInputs[input.key] = values[input.key] ?? "";
+      }
+    }
+    const results = await Promise.allSettled(
+      selectedStores.map((store) =>
+        apiClient.flows.runs.start({
+          flowId,
+          inputs: runInputs,
+          storeId: store.id,
+        })
+      )
+    );
+    const failed = selectedStores.filter(
+      (_, index) => results[index]?.status === "rejected"
+    );
+    const succeeded = results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value.data] : []
+    );
+
+    if (failed.length > 0) {
+      setStoreIds(failed.map(({ id }) => id));
+      throw new Error(
+        `${plural(succeeded.length, "run")} queued. ${results
+          .flatMap((result, index) =>
+            result.status === "rejected"
+              ? [
+                  `${selectedStores[index]?.name}: ${getApiErrorMessage(result.reason, "Could not start the run.")}`,
+                ]
+              : []
+          )
+          .join(" ")} Only failed stores remain selected.`
+      );
+    }
+    return succeeded;
+  };
+
   const start = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (starting.current || selectedStores.length === 0) {
@@ -167,55 +221,11 @@ export function RunDialog({
     setError(null);
     setIsStarting(true);
     try {
-      const runInputs: Record<string, unknown> = {};
-      for (const input of inputs) {
-        if (input.type === "file") {
-          const preview = files[input.key];
-          if (!preview) {
-            throw new Error(`Choose a file for "${input.label}".`);
-          }
-          const uploaded = await apiClient.files.upload({
-            file: preview.file,
-            organizationId,
-          });
-          runInputs[input.key] = uploaded.data.id;
-        } else {
-          runInputs[input.key] = values[input.key] ?? "";
-        }
-      }
-      const results = await Promise.allSettled(
-        selectedStores.map((store) =>
-          apiClient.flows.runs.start({
-            flowId,
-            inputs: runInputs,
-            storeId: store.id,
-          })
-        )
-      );
-      const failed = selectedStores.filter(
-        (_, index) => results[index]?.status === "rejected"
-      );
-      const succeeded = results.flatMap((result) =>
-        result.status === "fulfilled" ? [result.value.data] : []
-      );
-      if (succeeded.length > 0) {
-        toast.success(`${plural(succeeded.length, "run")} queued`);
-      }
-      if (failed.length > 0) {
-        setStoreIds(failed.map(({ id }) => id));
-        setError(
-          `${results
-            .flatMap((result, index) =>
-              result.status === "rejected"
-                ? [
-                    `${selectedStores[index]?.name}: ${getApiErrorMessage(result.reason, "Could not start the run.")}`,
-                  ]
-                : []
-            )
-            .join(" ")} Only failed stores remain selected.`
-        );
-        return;
-      }
+      const succeeded = await notifyAction(queueRuns(), {
+        error: (cause) => getApiErrorMessage(cause, "Could not start the run."),
+        loading: `Queuing ${plural(selectedStores.length, "run")}…`,
+        success: (runs) => `${plural(runs.length, "run")} queued`,
+      });
       onOpenChange(false);
       router.push(
         succeeded.length === 1
@@ -252,7 +262,7 @@ export function RunDialog({
           <DialogBody>
             <div className="flex flex-col gap-2">
               <div className="flex min-h-7 items-center gap-2">
-                <span className="flex-1 font-medium text-[12.5px] text-foreground-2">
+                <span className="flex-1 font-medium text-foreground-2 text-sm">
                   Stores
                 </span>
                 {connected.length > 1 ? (
@@ -332,7 +342,7 @@ export function RunDialog({
               )
             )}
             {liveStores.length > 0 ? (
-              <div className="flex gap-2.5 rounded-[10px] bg-(--alert-warning-bg) px-3.5 py-3 text-(--alert-warning-fg) text-[13px] shadow-[inset_0_0_0_1px_var(--alert-warning-border)]">
+              <div className="flex gap-2.5 rounded-[10px] bg-(--alert-warning-bg) px-3.5 py-3 text-(--alert-warning-fg) text-sm shadow-[inset_0_0_0_1px_var(--alert-warning-border)]">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
                   <strong className="font-semibold">
@@ -348,7 +358,7 @@ export function RunDialog({
             ) : null}
           </DialogBody>
           <DialogFooter className="sm:items-center">
-            <span className="flex-1 text-[11.5px] text-faint tabular-nums">
+            <span className="flex-1 text-faint text-xs tabular-nums">
               {plural(selectedStores.length, "store")} selected
             </span>
             <Button

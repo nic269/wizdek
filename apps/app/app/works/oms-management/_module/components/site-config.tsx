@@ -11,7 +11,7 @@ import { type Actor, type PublicProfile, queryKey } from "../lib/contracts";
 import { mergeCronJobs, type SiteConfigData } from "../lib/site-config";
 import { CronControls } from "./cron-controls";
 import { request } from "./management-app";
-import { ErrorNotice, Panel } from "./oms-ui";
+import { ErrorNotice, Panel, refreshView } from "./oms-ui";
 import { MaintenanceEditor, OperationHistory } from "./operation-controls";
 import {
   GeneralSiteSettings,
@@ -77,7 +77,9 @@ export function SiteConfig({
         <ErrorNotice message={query.error.message} />
         <Button
           className="mt-3"
-          onClick={() => query.refetch()}
+          onClick={() =>
+            refreshView(query.refetch({ throwOnError: true }), "site settings")
+          }
           variant="outline"
         >
           Try again
@@ -144,7 +146,12 @@ export function SiteConfig({
           action={
             <Button
               disabled={query.isFetching || dirtySections.current.size > 0}
-              onClick={() => query.refetch()}
+              onClick={() =>
+                refreshView(
+                  query.refetch({ throwOnError: true }),
+                  "site settings"
+                )
+              }
               size="sm"
               variant="outline"
             >
@@ -193,10 +200,10 @@ function CronSyntaxHelp() {
       aria-label="Cron syntax help"
       className="flex flex-col gap-3 rounded-card bg-sunken p-4 shadow-[inset_0_0_0_1px_var(--border)]"
     >
-      <h3 className="font-medium text-[11px] text-faint uppercase tracking-[0.06em]">
+      <h3 className="font-medium text-faint text-xs uppercase tracking-[0.06em]">
         Cron syntax
       </h3>
-      <pre className="font-mono text-[12px] text-foreground-2 leading-[22px] tracking-[-0.01em]">
+      <pre className="font-mono text-foreground-2 text-xs leading-[22px] tracking-[-0.01em]">
         {`┌ minute      0–59
 │ ┌ hour      0–23
 │ │ ┌ day     1–31
@@ -205,7 +212,7 @@ function CronSyntaxHelp() {
 * * * * *`}
       </pre>
       <div className="h-px bg-border" />
-      <dl className="flex flex-col gap-1.5 text-[12.5px]">
+      <dl className="flex flex-col gap-1.5 text-sm">
         {(
           [
             ["*/5", "every 5 units"],
@@ -214,7 +221,7 @@ function CronSyntaxHelp() {
           ] as const
         ).map(([syntax, meaning]) => (
           <div className="flex items-center gap-2" key={syntax}>
-            <dt className="w-[90px] font-mono text-[12px] tracking-[-0.01em]">
+            <dt className="w-[90px] font-mono text-xs tracking-[-0.01em]">
               {syntax}
             </dt>
             <dd className="text-muted-foreground">{meaning}</dd>

@@ -56,7 +56,7 @@ export function TemplateInput({
       <Input
         aria-label={label}
         className={cn(
-          "font-mono text-[12.5px]",
+          "font-mono text-sm",
           showPills && "text-transparent caret-transparent"
         )}
         disabled={disabled}
@@ -75,14 +75,14 @@ export function TemplateInput({
           {parts.map((part) =>
             part.template ? (
               <span
-                className="shrink-0 rounded bg-accent-soft px-1.5 py-1 font-medium text-[12px] text-accent-ink tabular-nums leading-none"
+                className="shrink-0 rounded bg-accent-soft px-1.5 py-1 font-medium text-accent-ink text-xs tabular-nums leading-none"
                 key={part.key}
               >
                 {part.text}
               </span>
             ) : (
               <span
-                className="font-mono text-[12.5px] text-foreground"
+                className="font-mono text-foreground text-sm"
                 key={part.key}
               >
                 {part.text}

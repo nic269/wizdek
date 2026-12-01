@@ -3,17 +3,17 @@
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   Button,
-  Copy,
+  CopyAction,
   cn,
   EmptyState,
   ErrorAlert,
   Lock,
   Mail,
+  notifyAction,
   ReadOnlyBanner,
   Send,
   SkeletonRows,
   StatusBadge,
-  toast,
 } from "@repo/design-system";
 import {
   InputGroup,
@@ -26,6 +26,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { notifyLoad } from "../../lib/action-toast";
 import { useActiveOrganization } from "../../lib/active-organization";
 import { formatRelative, plural } from "../../lib/format";
 import { usePermissions } from "../../lib/permissions";
@@ -85,26 +86,24 @@ const InviteCard = ({
   const [acceptUrl, setAcceptUrl] = useState<string | null>(null);
   const invite = useMutation({
     mutationFn: (address: string) =>
-      apiClient.organizations.invitations.create({
-        email: address,
-        organizationId,
-      }),
-    onError: (cause) =>
-      toast.error("Could not send the invitation", {
-        description: getApiErrorMessage(cause, "Try again."),
-      }),
+      notifyAction(
+        apiClient.organizations.invitations.create({
+          email: address,
+          organizationId,
+        }),
+        {
+          error: (cause) =>
+            getApiErrorMessage(cause, "Could not send the invitation."),
+          loading: "Sending invitation…",
+          success: ({ data }) =>
+            data.delivery === "failed"
+              ? "Invitation created. Email delivery failed. Share the invite link."
+              : "Invitation sent",
+        }
+      ),
     onSuccess: ({ data }) => {
       setAcceptUrl(data.acceptUrl);
       setEmail("");
-      if (data.delivery === "failed") {
-        toast.warning("Invitation created, but the email failed", {
-          description: "Share the invite link instead.",
-        });
-      } else {
-        toast.success("Invitation sent", {
-          description: `${data.email} · expires in 7 days`,
-        });
-      }
       queryClient.invalidateQueries({
         queryKey: invitationsKey(organizationId),
       });
@@ -123,7 +122,7 @@ const InviteCard = ({
         <h2 className="font-semibold text-sm leading-[1.3]">
           Invite people to {organizationName}
         </h2>
-        <p className="text-[12.5px] text-muted-foreground leading-[1.4]">
+        <p className="text-muted-foreground text-sm leading-[1.4]">
           Invitations grant the Member role and expire after 7 days. Change
           roles under Access.
         </p>
@@ -149,7 +148,7 @@ const InviteCard = ({
         </Button>
       </form>
       {acceptUrl ? (
-        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
           <span>Invite link, if the email doesn't arrive:</span>
           <a
             className="min-w-0 break-all text-foreground-2 tabular-nums hover:underline"
@@ -157,19 +156,11 @@ const InviteCard = ({
           >
             {acceptUrl}
           </a>
-          <Button
-            aria-label="Copy invite link"
-            onClick={() => {
-              navigator.clipboard
-                .writeText(acceptUrl)
-                .then(() => toast.success("Invite link copied"))
-                .catch(() => toast.error("Could not copy the link"));
-            }}
-            size="icon-xs"
-            variant="ghost"
-          >
-            <Copy />
-          </Button>
+          <CopyAction
+            iconOnly
+            label="Copy invite link"
+            onCopy={() => navigator.clipboard.writeText(acceptUrl)}
+          />
         </div>
       ) : null}
     </section>
@@ -184,7 +175,7 @@ const MemberRow = ({ member, you }: { member: Member; you: boolean }) => (
     <div className="flex min-w-0 items-center gap-[11px]">
       <PersonAvatar id={member.user.id} name={member.user.name} />
       <div className="min-w-0">
-        <div className="truncate font-semibold text-[13px] leading-[1.3]">
+        <div className="truncate font-semibold text-sm leading-[1.3]">
           {member.user.name}
           {you ? (
             <span className="font-normal text-muted-foreground"> · you</span>
@@ -198,7 +189,7 @@ const MemberRow = ({ member, you }: { member: Member; you: boolean }) => (
     <span className="justify-self-start rounded-full border border-input px-2 py-[5px] font-medium text-foreground-2 text-xs leading-none">
       {member.role?.name ?? "No role"}
     </span>
-    <span className="text-[12.5px] text-muted-foreground leading-[1.3]">
+    <span className="text-muted-foreground text-sm leading-[1.3]">
       Joined {formatJoined(member.createdAt)}
     </span>
   </div>
@@ -218,7 +209,9 @@ const MembersList = ({
       {members.isError ? (
         <ErrorAlert
           message="Members keep their access."
-          onRetry={() => members.refetch()}
+          onRetry={() =>
+            notifyLoad(members.refetch({ throwOnError: true }), "members")
+          }
           title="Couldn't load members."
         />
       ) : (
@@ -261,7 +254,7 @@ const InvitationRow = ({
       style={{ gridTemplateColumns: INVITATION_COLUMNS }}
     >
       <div className="min-w-0">
-        <div className="truncate font-medium text-[13px] leading-[1.3]">
+        <div className="truncate font-medium text-sm leading-[1.3]">
           {invitation.email}
         </div>
         <div className="truncate text-muted-foreground text-xs leading-[1.3]">
@@ -270,7 +263,7 @@ const InvitationRow = ({
         </div>
       </div>
       <StatusBadge className="justify-self-start" status={invitation.status} />
-      <span className="text-[12.5px] text-muted-foreground leading-[1.3]">
+      <span className="text-muted-foreground text-sm leading-[1.3]">
         {expiryText(invitation)}
       </span>
       <div className="flex justify-end">
@@ -313,16 +306,19 @@ const InvitationsList = ({
   });
   const revoke = useMutation({
     mutationFn: (invitation: Invitation) =>
-      apiClient.organizations.invitations.revoke({
-        invitationId: invitation.id,
-        organizationId,
-      }),
-    onError: (cause) =>
-      toast.error("Could not revoke the invitation", {
-        description: getApiErrorMessage(cause, "Try again."),
-      }),
-    onSuccess: (_, invitation) => {
-      toast.warning("Invitation revoked", { description: invitation.email });
+      notifyAction(
+        apiClient.organizations.invitations.revoke({
+          invitationId: invitation.id,
+          organizationId,
+        }),
+        {
+          error: (cause) =>
+            getApiErrorMessage(cause, "Could not revoke the invitation."),
+          loading: "Revoking invitation…",
+          success: "Invitation revoked",
+        }
+      ),
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: invitationsKey(organizationId),
       });
@@ -340,7 +336,12 @@ const InvitationsList = ({
       {invitations.isError ? (
         <ErrorAlert
           message="Sent invitations still work."
-          onRetry={() => invitations.refetch()}
+          onRetry={() =>
+            notifyLoad(
+              invitations.refetch({ throwOnError: true }),
+              "invitations"
+            )
+          }
           title="Couldn't load invitations."
         />
       ) : (
@@ -349,7 +350,7 @@ const InvitationsList = ({
             <SkeletonRows columns={INVITATION_COLUMNS} count={3} />
           ) : null}
           {invitations.isSuccess && list.length === 0 ? (
-            <p className="px-4 py-5 text-center text-[13px] text-muted-foreground">
+            <p className="px-4 py-5 text-center text-muted-foreground text-sm">
               No invitations yet. People you invite show up here until they
               accept.
             </p>
@@ -367,9 +368,14 @@ const InvitationsList = ({
           ))}
           {invitations.hasNextPage ? (
             <Button
-              className="h-10 w-full rounded-none font-medium text-[12.5px] text-muted-foreground"
+              className="h-10 w-full rounded-none font-medium text-muted-foreground text-sm"
               disabled={invitations.isFetchingNextPage}
-              onClick={() => invitations.fetchNextPage()}
+              onClick={() =>
+                notifyLoad(
+                  invitations.fetchNextPage({ throwOnError: true }),
+                  "invitations"
+                )
+              }
               variant="ghost"
             >
               {invitations.isFetchingNextPage ? "Loading…" : "Load more"}

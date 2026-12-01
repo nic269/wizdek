@@ -7,9 +7,9 @@ import {
   cn,
   Ellipsis,
   Input,
+  notifyAction,
   Search,
   SectionLabel,
-  toast,
 } from "@repo/design-system";
 import {
   DropdownMenu,
@@ -18,7 +18,13 @@ import {
   DropdownMenuTrigger,
 } from "@repo/design-system/components/ui/dropdown-menu";
 import type { GraphiQLProps } from "graphiql";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { formatRelative } from "../lib/format";
 import { operationOf } from "./operation-kind";
 
@@ -59,7 +65,7 @@ export const KindBadge = ({ query }: { query: string }) => {
   return (
     <span
       className={cn(
-        "flex-none rounded-[3px] px-1 font-semibold text-[9.5px] tabular-nums leading-4",
+        "flex-none rounded-[3px] px-1 font-semibold text-xs tabular-nums leading-4",
         KIND_BADGES[kind]
       )}
       title={kind}
@@ -70,11 +76,13 @@ export const KindBadge = ({ query }: { query: string }) => {
 };
 
 const SavedRow = ({
+  busy,
   onDelete,
   onLoad,
   onRename,
   savedQuery,
 }: {
+  busy: boolean;
   onDelete: () => void;
   onLoad: () => void;
   onRename: (name: string) => Promise<boolean>;
@@ -96,13 +104,14 @@ const SavedRow = ({
         <Input
           aria-label="New name"
           autoFocus
-          className="h-[30px] text-[12.5px]"
+          className="h-[30px] text-sm"
+          disabled={busy}
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
           required
           value={name}
         />
-        <Button size="sm" type="submit">
+        <Button disabled={busy} size="sm" type="submit">
           Rename
         </Button>
       </form>
@@ -118,10 +127,10 @@ const SavedRow = ({
       >
         <KindBadge query={savedQuery.query} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-[12.5px] tabular-nums leading-[1.3]">
+          <span className="block truncate font-medium text-sm tabular-nums leading-[1.3]">
             {savedQuery.name}
           </span>
-          <span className="block text-[11.5px] text-muted-foreground leading-[1.35]">
+          <span className="block text-muted-foreground text-xs leading-[1.35]">
             {formatRelative(savedQuery.updatedAt)}
           </span>
         </span>
@@ -132,6 +141,7 @@ const SavedRow = ({
             <Button
               aria-label={`More actions for ${savedQuery.name}`}
               className="mt-1 size-6 text-muted-foreground opacity-0 group-hover:opacity-100 aria-expanded:opacity-100"
+              disabled={busy}
               size="icon-xs"
               variant="ghost"
             />
@@ -171,29 +181,52 @@ function SavedQueriesPanel({
   const [filter, setFilter] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
 
   const load = useCallback(async () => {
     const { data } = await apiClient.savedQueries.list({ organizationId });
     setSavedQueries(data);
+    setListError(null);
   }, [organizationId]);
 
-  const attempt = async (action: () => Promise<unknown>, fallback: string) => {
+  const reportListError = useCallback((cause: unknown) => {
+    setListError(getApiErrorMessage(cause, "Could not load saved queries."));
+  }, []);
+  const attempt = async (
+    action: () => Promise<unknown>,
+    messages: { error: string; loading: string; success: string }
+  ) => {
+    if (lock.current) {
+      return false;
+    }
+    lock.current = true;
+    setBusy(true);
     setError(null);
     try {
-      await action();
-      await load();
+      await notifyAction(action(), messages);
+      await load().catch(reportListError);
       return true;
     } catch (cause) {
-      setError(getApiErrorMessage(cause, fallback));
+      setError(getApiErrorMessage(cause, messages.error));
       return false;
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
   };
 
   useEffect(() => {
-    load().catch((cause: unknown) =>
-      setError(getApiErrorMessage(cause, "Could not load saved queries."))
-    );
-  }, [load]);
+    load().catch(reportListError);
+  }, [load, reportListError]);
+
+  const retry = () =>
+    notifyAction(load(), {
+      error: "Could not load saved queries",
+      loading: "Loading saved queries…",
+      success: "Saved queries loaded",
+    }).catch(reportListError);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -203,18 +236,21 @@ function SavedQueriesPanel({
       setError("Write a query before saving it.");
       return;
     }
-    const saved = await attempt(async () => {
-      await apiClient.savedQueries.create({
-        name,
-        organizationId,
-        query,
-        ...(variables.trim() ? { variables } : {}),
-      });
-    }, "Could not save the query.");
+    const saved = await attempt(
+      () =>
+        apiClient.savedQueries.create({
+          name,
+          organizationId,
+          query,
+          ...(variables.trim() ? { variables } : {}),
+        }),
+      {
+        error: "Could not save the query",
+        loading: "Saving query…",
+        success: "Query saved",
+      }
+    );
     if (saved) {
-      toast.success("Query saved", {
-        description: `Shared with everyone in ${organizationName}.`,
-      });
       setName("");
     }
   };
@@ -236,6 +272,7 @@ function SavedQueriesPanel({
 
   const row = (savedQuery: SavedQuery) => (
     <SavedRow
+      busy={busy}
       key={savedQuery.id}
       onDelete={() =>
         attempt(
@@ -244,7 +281,11 @@ function SavedQueriesPanel({
               organizationId,
               savedQueryId: savedQuery.id,
             }),
-          "Could not delete the query."
+          {
+            error: "Could not delete the query",
+            loading: "Deleting query…",
+            success: "Query deleted",
+          }
         )
       }
       onLoad={() => {
@@ -259,7 +300,11 @@ function SavedQueriesPanel({
               organizationId,
               savedQueryId: savedQuery.id,
             }),
-          "Could not rename the query."
+          {
+            error: "Could not rename the query",
+            loading: "Renaming query…",
+            success: "Query renamed",
+          }
         )
       }
       savedQuery={savedQuery}
@@ -268,12 +313,12 @@ function SavedQueriesPanel({
 
   return (
     <div className="wizdek-saved-queries flex flex-col gap-2.5 text-sm">
-      <h2 className="font-semibold text-[13px] leading-none">Saved queries</h2>
+      <h2 className="font-semibold text-sm leading-none">Saved queries</h2>
       <div className="relative">
         <Search className="pointer-events-none absolute top-2 left-2 size-[13px] text-muted-foreground" />
         <Input
           aria-label="Filter saved queries"
-          className="h-[30px] pl-[27px] text-[12.5px]"
+          className="h-[30px] pl-[27px] text-sm"
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Filter"
           type="search"
@@ -283,19 +328,28 @@ function SavedQueriesPanel({
       <form className="flex gap-1.5" onSubmit={save}>
         <Input
           aria-label="Saved query name"
-          className="h-[30px] text-[12.5px]"
+          className="h-[30px] text-sm"
+          disabled={busy}
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
           placeholder="Name the current query"
           required
           value={name}
         />
-        <Button size="sm" type="submit">
+        <Button disabled={busy} size="sm" type="submit">
           Save
         </Button>
       </form>
       {error ? (
         <p className="text-(--status-danger-fg) text-xs">{error}</p>
+      ) : null}
+      {listError ? (
+        <div className="flex items-center gap-2 text-(--status-danger-fg) text-xs">
+          <p role="alert">{listError}</p>
+          <Button disabled={busy} onClick={retry} size="xs" variant="outline">
+            Retry
+          </Button>
+        </div>
       ) : null}
       {savedQueries.length === 0 ? (
         <p className="text-muted-foreground text-xs">Nothing saved yet.</p>

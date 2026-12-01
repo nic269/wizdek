@@ -166,7 +166,7 @@ export const CommandPalette = ({
       <Command>
         <CommandInput
           endAdornment={
-            <kbd className="rounded border border-border px-[5px] py-[3px] font-medium text-[10.5px] text-muted-foreground tabular-nums leading-none">
+            <kbd className="rounded border border-border px-[5px] py-[3px] font-medium text-muted-foreground text-xs tabular-nums leading-none">
               esc
             </kbd>
           }

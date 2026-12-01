@@ -4,6 +4,7 @@ import {
   Button,
   EmptyState,
   ErrorAlert,
+  notifyAction,
   PageHeader,
   Plus,
   ReadOnlyBanner,
@@ -52,7 +53,7 @@ const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
           </span>
           <div className="min-w-0">
             <Link
-              className="block truncate font-semibold text-[13px] text-foreground leading-[1.3] hover:underline"
+              className="block truncate font-semibold text-foreground text-sm leading-[1.3] hover:underline"
               href={href}
               onClick={(event) => event.stopPropagation()}
             >
@@ -79,7 +80,7 @@ const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
           )}
         </div>
       </TableCell>
-      <TableCell className="text-[12.5px] text-muted-foreground">
+      <TableCell className="text-muted-foreground text-sm">
         {formatWhen(fn.updatedAt)}
       </TableCell>
     </TableRow>
@@ -218,7 +219,13 @@ export function FunctionsList() {
       ) : null}
       {functions.isError ? (
         <ErrorAlert
-          onRetry={() => functions.refetch()}
+          onRetry={() =>
+            notifyAction(functions.refetch({ throwOnError: true }), {
+              error: "Could not load functions",
+              loading: "Refreshing functions…",
+              success: "Functions refreshed",
+            })
+          }
           title="Couldn't load functions."
         />
       ) : null}

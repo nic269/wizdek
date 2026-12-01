@@ -5,8 +5,8 @@ import {
   Button,
   ErrorAlert,
   Input,
+  notifyAction,
   SegmentedControl,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -63,12 +63,18 @@ export function NewFunctionDialog({
     setError(null);
     setIsPending(true);
     try {
-      const { data } = await apiClient.functions.create({
-        name: name.trim(),
-        organizationId,
-        runtime,
-      });
-      toast.success("Function created", { description: data.name });
+      const { data } = await notifyAction(
+        apiClient.functions.create({
+          name: name.trim(),
+          organizationId,
+          runtime,
+        }),
+        {
+          error: "Could not create the function",
+          loading: "Creating function…",
+          success: "Function created",
+        }
+      );
       router.push(`/functions/${data.id}`);
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not create the function."));

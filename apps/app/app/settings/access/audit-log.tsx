@@ -36,6 +36,7 @@ import {
 } from "@repo/design-system";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { notifyLoad } from "../../lib/action-toast";
 import { formatDateTime } from "../../lib/format";
 import { ListFrame } from "../people";
 import { AUDIT_FILTERS, type AuditFilter } from "./access-model";
@@ -228,7 +229,7 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
         <Icon className="size-3" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[13px] leading-[1.4]">
+        <span className="text-sm leading-[1.4]">
           <strong className="font-[550]">
             {event.actor?.name ?? "System"}
           </strong>{" "}
@@ -239,7 +240,7 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
             </span>
           ) : null}
         </span>
-        <span className="flex flex-wrap gap-x-1.5 text-[11px] text-faint tabular-nums">
+        <span className="flex flex-wrap gap-x-1.5 text-faint text-xs tabular-nums">
           <span className="truncate">{event.action}</span>
           <span aria-hidden="true">·</span>
           <time
@@ -278,7 +279,7 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2.5">
-        <h2 className="flex-1 font-semibold text-[15px] leading-[1.3]">
+        <h2 className="flex-1 font-semibold text-sm leading-[1.3]">
           Audit log
         </h2>
         <SegmentedControl
@@ -294,7 +295,9 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
       {events.isError ? (
         <ErrorAlert
           message="Events are still being recorded."
-          onRetry={() => events.refetch()}
+          onRetry={() =>
+            notifyLoad(events.refetch({ throwOnError: true }), "audit events")
+          }
           title="Couldn't load the audit log."
         />
       ) : (
@@ -303,7 +306,7 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
             <SkeletonRows columns={COLUMNS} count={5} rowHeight={47} />
           ) : null}
           {events.isSuccess && list.length === 0 ? (
-            <p className="px-4 py-5 text-center text-[13px] text-muted-foreground">
+            <p className="px-4 py-5 text-center text-muted-foreground text-sm">
               No events match this filter.
             </p>
           ) : null}
@@ -312,9 +315,14 @@ export function AuditLog({ organizationId }: { organizationId: string }) {
           ))}
           {events.hasNextPage ? (
             <Button
-              className="h-10 w-full rounded-none font-medium text-[12.5px] text-muted-foreground"
+              className="h-10 w-full rounded-none font-medium text-muted-foreground text-sm"
               disabled={events.isFetchingNextPage}
-              onClick={() => events.fetchNextPage()}
+              onClick={() =>
+                notifyLoad(
+                  events.fetchNextPage({ throwOnError: true }),
+                  "audit events"
+                )
+              }
               variant="ghost"
             >
               {events.isFetchingNextPage ? "Loading…" : "Load more"}

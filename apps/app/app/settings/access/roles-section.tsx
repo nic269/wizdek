@@ -14,6 +14,7 @@ import {
   hueFromId,
   Input,
   type LucideIcon,
+  notifyAction,
   Placeholder,
   Plus,
   SectionLabel,
@@ -22,7 +23,6 @@ import {
   Shimmer,
   SquareCode,
   Store,
-  toast,
   User,
   UserCog,
   Users,
@@ -33,6 +33,7 @@ import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import { Label } from "@repo/design-system/components/ui/label";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { notifyLoad } from "../../lib/action-toast";
 import { plural } from "../../lib/format";
 import { peopleKeys, type Role, useRoles } from "../people";
 import {
@@ -121,7 +122,7 @@ const RoleCard = ({
         <Icon className="size-[13px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold text-[13px] leading-[1.25]">
+        <span className="block truncate font-semibold text-sm leading-[1.25]">
           {name}
         </span>
         <span className="block truncate text-muted-foreground text-xs leading-[1.3]">
@@ -153,10 +154,10 @@ const PermissionGrid = ({
           <legend className="contents">
             <span className="flex items-center gap-[7px]">
               <Icon className="size-3.5 text-muted-foreground" />
-              <span className="flex-1 font-semibold text-[13px] leading-none">
+              <span className="flex-1 font-semibold text-sm leading-none">
                 {group.group}
               </span>
-              <span className="font-medium text-[11px] text-muted-foreground tabular-nums leading-none">
+              <span className="font-medium text-muted-foreground text-xs tabular-nums leading-none">
                 {on}/{group.items.length}
               </span>
             </span>
@@ -164,7 +165,7 @@ const PermissionGrid = ({
           {group.items.map((item) => (
             <Label
               className={cn(
-                "gap-[9px] font-normal text-[13px] leading-[1.3]",
+                "gap-[9px] font-normal text-sm leading-[1.3]",
                 editable ? "cursor-pointer" : "cursor-default"
               )}
               key={item.key}
@@ -181,7 +182,7 @@ const PermissionGrid = ({
                 onCheckedChange={() => onToggle(item.key)}
               />
               <span className="flex-1">{item.label}</span>
-              <span className="text-[11px] text-faint tabular-nums leading-none">
+              <span className="text-faint text-xs tabular-nums leading-none">
                 {item.key}
               </span>
             </Label>
@@ -202,25 +203,23 @@ const RoleDetail = ({ role }: { role: Role }) => {
       <div className="flex flex-wrap items-center gap-3 border-border border-b px-4 py-3.5">
         <div className="min-w-[200px] flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="font-semibold text-[15px] leading-[1.3]">
-              {role.name}
-            </h3>
-            <span className="rounded-[4px] border border-border bg-sunken px-1.5 py-1 font-medium text-[11px] text-muted-foreground leading-none">
+            <h3 className="font-semibold text-sm leading-[1.3]">{role.name}</h3>
+            <span className="rounded-[4px] border border-border bg-sunken px-1.5 py-1 font-medium text-muted-foreground text-xs leading-none">
               {builtIn ? "Built-in" : "Custom"}
             </span>
           </div>
-          <p className="text-[12.5px] text-muted-foreground leading-[1.4]">
+          <p className="text-muted-foreground text-sm leading-[1.4]">
             {builtIn?.description ??
               role.description ??
               "A custom role for this organization."}
           </p>
         </div>
-        <span className="font-medium text-[12.5px] text-muted-foreground tabular-nums">
+        <span className="font-medium text-muted-foreground text-sm tabular-nums">
           {plural(role._count.memberships, "member")}
         </span>
       </div>
       {builtIn ? null : (
-        <p className="border-border border-b bg-sunken px-4 py-2 text-[12.5px] text-muted-foreground">
+        <p className="border-border border-b bg-sunken px-4 py-2 text-muted-foreground text-sm">
           A saved custom role can't be edited yet. Create a new role to change
           its permissions.
         </p>
@@ -250,22 +249,23 @@ const DraftDetail = ({
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () =>
-      apiClient.organizations.roles.create({
-        ...(draft.description.trim()
-          ? { description: draft.description.trim() }
-          : {}),
-        name: draft.name.trim(),
-        organizationId,
-        permissions: permissionsFromKeys(draft.keys),
-      }),
-    onError: (cause) =>
-      toast.error("Could not save the role", {
-        description: getApiErrorMessage(cause, "Try again."),
-      }),
+      notifyAction(
+        apiClient.organizations.roles.create({
+          ...(draft.description.trim()
+            ? { description: draft.description.trim() }
+            : {}),
+          name: draft.name.trim(),
+          organizationId,
+          permissions: permissionsFromKeys(draft.keys),
+        }),
+        {
+          error: (cause) =>
+            getApiErrorMessage(cause, "Could not save the role."),
+          loading: "Saving role…",
+          success: "Role saved",
+        }
+      ),
     onSuccess: ({ data }) => {
-      toast.success("Role saved", {
-        description: `${data.name} · ${plural(data.permissions.length, "permission")}`,
-      });
       queryClient.invalidateQueries({
         queryKey: peopleKeys.roles(organizationId),
       });
@@ -376,7 +376,9 @@ export function RolesSection({
     return (
       <ErrorAlert
         message="Roles and assignments are unchanged."
-        onRetry={() => roles.refetch()}
+        onRetry={() =>
+          notifyLoad(roles.refetch({ throwOnError: true }), "roles")
+        }
         title="Couldn't load roles."
       />
     );

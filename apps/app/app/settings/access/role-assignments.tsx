@@ -1,8 +1,14 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { ErrorAlert, Lock, SkeletonRows, toast } from "@repo/design-system";
+import {
+  ErrorAlert,
+  Lock,
+  notifyAction,
+  SkeletonRows,
+} from "@repo/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { notifyLoad } from "../../lib/action-toast";
 import { OptionSelect } from "../../lib/option-select";
 import {
   ListFrame,
@@ -17,7 +23,7 @@ import { sortRoles } from "./access-model";
 
 const LockedRole = ({ name, title }: { name: string; title: string }) => (
   <span
-    className="flex h-8 w-[150px] items-center justify-between gap-2 rounded-md border border-input bg-sunken px-2.5 font-medium text-[13px]"
+    className="flex h-8 w-[150px] items-center justify-between gap-2 rounded-md border border-input bg-sunken px-2.5 font-medium text-sm"
     title={title}
   >
     <span className="truncate">{name}</span>
@@ -46,7 +52,7 @@ const AssignmentRow = ({
     <div className="flex items-center gap-3 border-border border-b px-4 py-[11px] last:border-b-0">
       <PersonAvatar id={member.user.id} name={member.user.name} size={30} />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold text-[13px] leading-[1.3]">
+        <div className="truncate font-semibold text-sm leading-[1.3]">
           {member.user.name}
         </div>
         <div className="truncate text-muted-foreground text-xs leading-[1.3]">
@@ -56,7 +62,7 @@ const AssignmentRow = ({
       {canManage && !you ? (
         <OptionSelect
           aria-label={`Role for ${member.user.email}`}
-          className="h-8! w-[150px] font-medium text-[13px]"
+          className="h-8! w-[150px] font-medium text-sm"
           onValueChange={onChange}
           options={roles.map((role) => ({ label: role.name, value: role.id }))}
           placeholder="No role"
@@ -84,21 +90,21 @@ export function RoleAssignments({
   const queryClient = useQueryClient();
   const members = useMembers(organizationId, true);
   const update = useMutation({
-    mutationFn: (input: { member: Member; roleId: string }) =>
-      apiClient.organizations.members.updateRole({
-        membershipId: input.member.id,
-        organizationId,
-        roleId: input.roleId,
-      }),
-    onError: (cause) =>
-      toast.error("Could not change the role", {
-        description: getApiErrorMessage(cause, "Try again."),
-      }),
-    onSuccess: (_, { member, roleId }) => {
-      const role = roles.find((item) => item.id === roleId);
-      toast.success("Role updated", {
-        description: `${member.user.name} is now ${role?.name ?? "updated"}.`,
-      });
+    mutationFn: ({ member, roleId }: { member: Member; roleId: string }) =>
+      notifyAction(
+        apiClient.organizations.members.updateRole({
+          membershipId: member.id,
+          organizationId,
+          roleId,
+        }),
+        {
+          error: (cause) =>
+            getApiErrorMessage(cause, "Could not change the role."),
+          loading: "Updating role…",
+          success: "Role updated",
+        }
+      ),
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: peopleKeys.members(organizationId),
       });
@@ -115,7 +121,9 @@ export function RoleAssignments({
       {members.isError ? (
         <ErrorAlert
           message="Everyone keeps their current role."
-          onRetry={() => members.refetch()}
+          onRetry={() =>
+            notifyLoad(members.refetch({ throwOnError: true }), "members")
+          }
           title="Couldn't load members."
         />
       ) : (

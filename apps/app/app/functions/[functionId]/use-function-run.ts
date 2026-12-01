@@ -1,6 +1,7 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
+import { notifyAction } from "@repo/design-system";
 import { isActiveRunStatus } from "@repo/functions/definition";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
@@ -98,7 +99,7 @@ export const useFunctionRun = (functionId: string) => {
     };
   }, [refreshHistory, runId]);
 
-  /** Starts a run of the saved source; resolves false when it was refused. */
+  /** Starts a run of the saved source and keeps any error in the test panel. */
   const start = useCallback(
     async (params: Record<string, unknown>, actionKey?: string) => {
       setStartError(null);
@@ -112,10 +113,9 @@ export const useFunctionRun = (functionId: string) => {
         setRun(data);
         setRunId(data.id);
         refreshHistory();
-        return true;
       } catch (cause) {
         setStartError(getApiErrorMessage(cause, "Could not start the run."));
-        return false;
+        throw cause;
       } finally {
         setIsStarting(false);
       }
@@ -129,7 +129,14 @@ export const useFunctionRun = (functionId: string) => {
     }
     setIsCanceling(true);
     try {
-      const { data } = await apiClient.functionRuns.cancel({ runId });
+      const { data } = await notifyAction(
+        apiClient.functionRuns.cancel({ runId }),
+        {
+          error: "Could not stop the run",
+          loading: "Requesting cancellation…",
+          success: "Cancellation requested",
+        }
+      );
       setRun(data);
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not stop the run."));

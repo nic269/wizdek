@@ -6,7 +6,7 @@ import {
   ClockAlert,
   InlineAlert,
   Input,
-  toast,
+  notifyAction,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import Link from "next/link";
@@ -67,19 +67,18 @@ export const ResetPasswordForm = ({ token }: { token: string }) => {
     const newPassword = String(formData.get("password") ?? "");
 
     try {
-      const response = await authClient.resetPassword({
-        newPassword,
-        token,
-      });
-
-      if (response.error) {
-        setError(getErrorMessage(response.error));
-        return;
-      }
-
-      toast.success("Password updated", {
-        description: "Sign in with your new password.",
-      });
+      await notifyAction(
+        authClient.resetPassword({ newPassword, token }).then((response) => {
+          if (response.error) {
+            throw response.error;
+          }
+        }),
+        {
+          error: getErrorMessage,
+          loading: "Updating password…",
+          success: "Password updated. Sign in with your new password.",
+        }
+      );
       router.push("/sign-in");
     } catch (caughtError) {
       setError(getErrorMessage(caughtError));

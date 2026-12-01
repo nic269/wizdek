@@ -64,7 +64,7 @@ export function NodePalette({
         <Search className="pointer-events-none absolute top-[21px] left-[21px] size-3.5 text-muted-foreground" />
         <Input
           aria-label="Add a step"
-          className="h-8 pl-[30px] text-[13px]"
+          className="h-8 pl-[30px] text-sm"
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Add a node"
           type="search"
@@ -87,7 +87,7 @@ export function NodePalette({
               {entries.map((nodeType) => (
                 <Button
                   aria-label={`Add ${group.id === "function" ? `${nodeType.description} / ` : ""}${nodeType.label}`}
-                  className="min-h-8 w-full cursor-grab justify-start gap-2.5 rounded-md px-2 text-left font-normal text-[13px] text-foreground"
+                  className="min-h-8 w-full cursor-grab justify-start gap-2.5 rounded-md px-2 text-left font-normal text-foreground text-sm"
                   draggable
                   key={nodeType.id}
                   onClick={() => onAdd(nodeType.id)}

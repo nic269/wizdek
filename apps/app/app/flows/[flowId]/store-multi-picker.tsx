@@ -28,7 +28,7 @@ export function StoreMultiPicker({
         return (
           <label
             className={cn(
-              "flex cursor-pointer items-center gap-2.5 border-border border-b px-3 py-[9px] text-left text-[13px] last:border-b-0",
+              "flex cursor-pointer items-center gap-2.5 border-border border-b px-3 py-[9px] text-left text-sm last:border-b-0",
               selected ? "bg-sunken" : "hover:bg-sunken"
             )}
             htmlFor={`store-${store.id}`}

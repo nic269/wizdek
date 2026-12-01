@@ -5,6 +5,7 @@ import {
   Button,
   ErrorAlert,
   InlineAlert,
+  notifyAction,
   StatusBadge,
 } from "@repo/design-system";
 import {
@@ -77,15 +78,34 @@ export function ActivationPanel({
     }
   }, [load, open]);
 
-  const attempt = async (action: () => Promise<unknown>, fallback: string) => {
+  const attempt = async (
+    action: () => Promise<{ data: Activation | null }>,
+    messages: { loading: string; success: string; error: string }
+  ) => {
     setError(null);
     setIsBusy(true);
     try {
-      await action();
-      await load();
+      await notifyAction(
+        action().then(({ data }) => {
+          if (data?.error || data?.status === "FAILED") {
+            throw new Error(data.error || messages.error);
+          }
+        }),
+        {
+          ...messages,
+          error: (cause) => getApiErrorMessage(cause, messages.error),
+        }
+      );
     } catch (cause) {
-      setError(getApiErrorMessage(cause, fallback));
+      setError(getApiErrorMessage(cause, messages.error));
     } finally {
+      await load().catch((cause: unknown) =>
+        setError(
+          (previous) =>
+            previous ??
+            getApiErrorMessage(cause, "Could not refresh activations.")
+        )
+      );
       setIsBusy(false);
     }
   };
@@ -97,7 +117,11 @@ export function ActivationPanel({
           flowId,
           storeId: targetStoreId,
         }),
-      "Could not activate the flow."
+      {
+        error: "Could not activate the flow.",
+        loading: "Activating flow…",
+        success: "Flow activated",
+      }
     );
 
   const selected = stores.find(({ id }) => id === storeId);
@@ -120,7 +144,7 @@ export function ActivationPanel({
           ) : null}
           {error ? <ErrorAlert message={error} title="Not activated." /> : null}
           <div className="flex flex-col gap-2">
-            <span className="font-medium text-[13px]">Activations</span>
+            <span className="font-medium text-sm">Activations</span>
             {activations.length > 0 ? (
               <ul
                 aria-label="Activations"
@@ -132,7 +156,7 @@ export function ActivationPanel({
                     key={activation.id}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[13px]">
+                      <span className="font-medium text-sm">
                         {activation.storeName}
                       </span>
                       <div className="flex items-center gap-2">
@@ -149,7 +173,11 @@ export function ActivationPanel({
                                     flowId,
                                     storeId: activation.storeId,
                                   }),
-                                "Could not deactivate the flow."
+                                {
+                                  error: "Could not deactivate the flow.",
+                                  loading: "Deactivating flow…",
+                                  success: "Flow deactivated",
+                                }
                               )
                             }
                             size="xs"
@@ -186,7 +214,7 @@ export function ActivationPanel({
           </div>
           {canManage && stores.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <span className="font-medium text-[13px]">Activate on</span>
+              <span className="font-medium text-sm">Activate on</span>
               <StorePicker
                 label="Store to activate on"
                 onChange={setStoreId}

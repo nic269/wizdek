@@ -6,7 +6,7 @@ import {
   InlineAlert,
   Input,
   MailCheck,
-  toast,
+  notifyAction,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import type { FormEvent } from "react";
@@ -38,20 +38,19 @@ const requestReset = async (email: string) => {
   }
 };
 
+const sendResetLink = (email: string) =>
+  notifyAction(requestReset(email), {
+    error: getErrorMessage,
+    loading: "Sending reset link…",
+    success: "Reset link requested",
+  });
+
 const CheckYourEmail = ({ email }: { email: string }) => {
   const [isPending, setIsPending] = useState(false);
   const resend = async () => {
     setIsPending(true);
-    try {
-      await requestReset(email);
-      toast.success("Link sent", { description: `Check ${email}` });
-    } catch (cause) {
-      toast.error("Could not send the link", {
-        description: getErrorMessage(cause),
-      });
-    } finally {
-      setIsPending(false);
-    }
+    await sendResetLink(email).catch(() => undefined);
+    setIsPending(false);
   };
   return (
     <>
@@ -88,7 +87,7 @@ export const ForgotPasswordForm = () => {
     const email = String(formData.get("email") ?? "");
 
     try {
-      await requestReset(email);
+      await sendResetLink(email);
       setSentEmail(email);
     } catch (caughtError) {
       setError(getErrorMessage(caughtError));

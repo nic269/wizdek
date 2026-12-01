@@ -70,7 +70,7 @@
 .graphql-console .graphiql-container .graphiql-plugin {
   min-width: 248px;
   padding: 12px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   background: var(--card);
   border-right: 1px solid var(--border);
 }
@@ -98,7 +98,7 @@
   height: 32px;
   margin-bottom: -1px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   color: var(--muted-foreground);
   border: 1px solid transparent;
   border-bottom: 0;
@@ -180,7 +180,7 @@
 .graphql-console .graphiql-container .graphiql-editor-tools button {
   height: 26px;
   padding: 0 9px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--muted-foreground);
   border-radius: 5px;

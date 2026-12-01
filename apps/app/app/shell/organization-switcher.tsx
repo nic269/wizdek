@@ -7,7 +7,6 @@ import {
   IdentityChip,
   Input,
   Plus,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -152,10 +151,10 @@ export const OrganizationSwitcher = () => {
             </span>
           )}
           <span className="flex in-data-[collapsed=true]:hidden min-w-0 flex-1 flex-col">
-            <span className="truncate font-[550] text-[13px] leading-4">
+            <span className="truncate font-[550] text-sm leading-4">
               {organization?.name ?? "No organization"}
             </span>
-            <span className="truncate text-[11px] text-faint tabular-nums leading-4">
+            <span className="truncate text-faint text-xs tabular-nums leading-4">
               {organization
                 ? roleAndStores(organization)
                 : "Create one to start"}
@@ -170,7 +169,7 @@ export const OrganizationSwitcher = () => {
         >
           {organizations.length > 0 ? (
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="px-2 pt-2 pb-1.5 font-medium text-[11px] text-muted-foreground">
+              <DropdownMenuLabel className="px-2 pt-2 pb-1.5 font-medium text-muted-foreground text-xs">
                 Organizations
               </DropdownMenuLabel>
               {organizations.map((item) => (
@@ -180,9 +179,6 @@ export const OrganizationSwitcher = () => {
                   onClick={() => {
                     if (item.id !== organization?.id) {
                       setOrganizationId(item.id);
-                      toast.info("Switched organization", {
-                        description: `Now working in ${item.name}`,
-                      });
                     }
                   }}
                 >
@@ -193,10 +189,10 @@ export const OrganizationSwitcher = () => {
                     variant="organization"
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium text-[13px] leading-[1.2]">
+                    <span className="truncate font-medium text-sm leading-[1.2]">
                       {item.name}
                     </span>
-                    <span className="truncate text-[11.5px] text-muted-foreground leading-[1.2]">
+                    <span className="truncate text-muted-foreground text-xs leading-[1.2]">
                       {organizationMeta(item)}
                     </span>
                   </span>
@@ -209,7 +205,7 @@ export const OrganizationSwitcher = () => {
           ) : null}
           {organizations.length > 0 ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem
-            className="gap-[9px] px-2 py-[7px] font-medium text-[13px]"
+            className="gap-[9px] px-2 py-[7px] font-medium text-sm"
             onClick={() => setCreating(true)}
           >
             <Plus className="size-[15px]" />

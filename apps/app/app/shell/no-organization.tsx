@@ -29,7 +29,7 @@ export const NoOrganization = () => {
         <h1 className="font-semibold text-xl leading-7 tracking-[-0.018em]">
           Create your first organization
         </h1>
-        <p className="text-[13px] text-muted-foreground leading-5">
+        <p className="text-muted-foreground text-sm leading-5">
           Stores, flows and backups belong to an organization. You can invite
           your team after.
         </p>

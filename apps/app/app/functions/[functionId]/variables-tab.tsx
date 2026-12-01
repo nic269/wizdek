@@ -5,9 +5,9 @@ import {
   Button,
   ErrorAlert,
   Input,
+  notifyAction,
   SecretInput,
   Trash2,
-  toast,
 } from "@repo/design-system";
 import { ENV_VAR_LIMITS, envVarNameProblem } from "@repo/functions/definition";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,8 +50,14 @@ export function VariablesTab({
     setError(null);
     setIsSaving(true);
     try {
-      await apiClient.functions.setEnvVar({ functionId, name, value });
-      toast.success("Variable saved", { description: name });
+      await notifyAction(
+        apiClient.functions.setEnvVar({ functionId, name, value }),
+        {
+          error: "Could not save the variable",
+          loading: "Saving variable…",
+          success: "Variable saved",
+        }
+      );
       setName("");
       setValue("");
       await refresh();
@@ -65,13 +71,17 @@ export function VariablesTab({
   const remove = async (variable: string) => {
     setRemoving(variable);
     try {
-      await apiClient.functions.deleteEnvVar({ functionId, name: variable });
-      toast.success("Variable deleted", { description: variable });
+      await notifyAction(
+        apiClient.functions.deleteEnvVar({ functionId, name: variable }),
+        {
+          error: "Could not delete the variable",
+          loading: "Deleting variable…",
+          success: "Variable deleted",
+        }
+      );
       await refresh();
-    } catch (cause) {
-      toast.error("Could not delete the variable", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     } finally {
       setRemoving(null);
     }
@@ -79,7 +89,7 @@ export function VariablesTab({
 
   return (
     <div className="space-y-4 p-4">
-      <p className="text-[12.5px] text-muted-foreground">
+      <p className="text-muted-foreground text-sm">
         Runs read these from their environment, e.g.{" "}
         <code className="font-mono">process.env.API_KEY</code> or{" "}
         <code className="font-mono">os.environ["API_KEY"]</code>. Values are
@@ -104,10 +114,8 @@ export function VariablesTab({
               key={variable.name}
             >
               <div className="min-w-0">
-                <p className="truncate font-mono text-[12.5px]">
-                  {variable.name}
-                </p>
-                <p className="text-[11.5px] text-muted-foreground">
+                <p className="truncate font-mono text-sm">{variable.name}</p>
+                <p className="text-muted-foreground text-xs">
                   Set {formatRelative(variable.updatedAt)}
                 </p>
               </div>
@@ -138,7 +146,7 @@ export function VariablesTab({
         </ul>
       ) : null}
       {variables.data?.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">No variables yet.</p>
+        <p className="text-muted-foreground text-sm">No variables yet.</p>
       ) : null}
       {canManage ? (
         <form className="space-y-3" onSubmit={submit}>
@@ -172,7 +180,7 @@ export function VariablesTab({
           </Button>
         </form>
       ) : (
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           You need the <strong>Manage functions</strong> permission to change
           variables.
         </p>

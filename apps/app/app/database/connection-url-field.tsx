@@ -37,7 +37,7 @@ export function ConnectionUrlField({
           <Lock className="pointer-events-none absolute top-[10px] left-2.5 size-3.5 text-muted-foreground" />
           <Input
             autoComplete="off"
-            className="pl-[30px] font-mono text-[13px]"
+            className="pl-[30px] font-mono text-sm"
             id={id}
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}

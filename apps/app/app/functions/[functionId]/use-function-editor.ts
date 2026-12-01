@@ -5,6 +5,7 @@ import {
   getApiErrorCode,
   getApiErrorMessage,
 } from "@repo/api/client";
+import { notifyAction } from "@repo/design-system";
 import {
   entryFileOf,
   filesProblem,
@@ -73,6 +74,7 @@ export const useFunctionEditor = (functionId: string) => {
     setDrafts(files);
     setOpenPaths(entry ? [entry] : []);
     setActivePath(entry ?? null);
+    setLoadError(null);
     setRevision((current) => current + 1);
     setHasConflict(false);
     setError(null);
@@ -182,13 +184,13 @@ export const useFunctionEditor = (functionId: string) => {
 
   const save = useCallback(async () => {
     if (!fn) {
-      return false;
+      throw new Error("The function is not loaded.");
     }
     setError(null);
     const problem = filesProblem(drafts);
     if (problem) {
       setError(problem);
-      return false;
+      throw new Error(problem);
     }
     setIsSaving(true);
     try {
@@ -209,7 +211,7 @@ export const useFunctionEditor = (functionId: string) => {
       } else {
         setError(getApiErrorMessage(cause, "Could not save the files."));
       }
-      return false;
+      throw cause;
     } finally {
       setIsSaving(false);
     }
@@ -248,7 +250,14 @@ export const useFunctionEditor = (functionId: string) => {
   const reinstallPackages = useCallback(async () => {
     setIsReinstalling(true);
     try {
-      const { data } = await apiClient.functions.reinstallDeps({ functionId });
+      const { data } = await notifyAction(
+        apiClient.functions.reinstallDeps({ functionId }),
+        {
+          error: "Could not request package installation",
+          loading: "Requesting package installation…",
+          success: "Package installation requested",
+        }
+      );
       applyPackages(data);
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not install the packages."));
@@ -300,7 +309,12 @@ export const useFunctionEditor = (functionId: string) => {
     open,
     openPaths,
     reinstallPackages,
-    reload: load,
+    reload: () =>
+      notifyAction(load(), {
+        error: "Could not reload the function",
+        loading: "Reloading function…",
+        success: "Function reloaded",
+      }),
     renameFile,
     restoreFile,
     revision,

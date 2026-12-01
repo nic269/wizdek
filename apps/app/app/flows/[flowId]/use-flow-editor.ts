@@ -5,6 +5,7 @@ import {
   getApiErrorCode,
   getApiErrorMessage,
 } from "@repo/api/client";
+import { notifyAction } from "@repo/design-system";
 import {
   type FlowDefinition,
   type FlowIssue,
@@ -116,6 +117,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
       organizationId: data.flow.organizationId,
     });
     setNodeTypes(types.data);
+    setError(null);
   }, [flowId, setEdges, setNodes]);
   useEffect(() => {
     load()
@@ -254,11 +256,19 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     setError(null);
     setIsSaving(true);
     try {
-      const { data } = await apiClient.flows.saveVersion({
-        baseVersion: version,
-        definition,
-        flowId,
-      });
+      const { data } = await notifyAction(
+        apiClient.flows.saveVersion({
+          baseVersion: version,
+          definition,
+          flowId,
+        }),
+        {
+          error: "Could not save the flow",
+          loading: "Saving flow version…",
+          success: (result) =>
+            `Saved as version ${result.data.version.version}${issues.length ? ` with ${issues.length} validation issue${issues.length === 1 ? "" : "s"}` : ""}`,
+        }
+      );
       setFlow(data.flow);
       setVersion(data.version.version);
       setSavedAt(new Date(data.version.createdAt));
@@ -275,7 +285,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     } finally {
       setIsSaving(false);
     }
-  }, [definition, flowId, version]);
+  }, [definition, flowId, issues.length, version]);
 
   return {
     actionsError: catalog.error
@@ -299,7 +309,12 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     onConnect,
     onEdgesChange,
     onNodesChange,
-    reload: load,
+    reload: () =>
+      notifyAction(load(), {
+        error: "Could not reload the flow",
+        loading: "Reloading flow…",
+        success: "Flow reloaded",
+      }),
     removeNode,
     save,
     savedAt,

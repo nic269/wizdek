@@ -15,11 +15,11 @@ import {
   ErrorAlert,
   Layers,
   ListTree,
+  notifyAction,
   SegmentedControl,
   ShellHeader,
   Shimmer,
   StatusBadge,
-  toast,
   Workflow,
 } from "@repo/design-system";
 import { flowDefinitionSchema } from "@repo/flows/definition";
@@ -146,7 +146,7 @@ const SummaryTile = ({
   >
     {icon}
     <span className="flex-1">
-      <span className="block font-semibold text-[19px] leading-[1.1] tracking-[-0.01em]">
+      <span className="block font-semibold text-xl leading-[1.1] tracking-[-0.01em]">
         {count.toLocaleString()}
       </span>
       <span className="block font-medium text-xs leading-[1.3] opacity-85">
@@ -191,15 +191,14 @@ const TraceTitleBar = ({
   const resume = async () => {
     setIsResuming(true);
     try {
-      await apiClient.flows.runs.resume({ runId });
-      toast.success("Run queued to resume", {
-        description: "Saved customer batches will be reused.",
+      await notifyAction(apiClient.flows.runs.resume({ runId }), {
+        error: "Could not resume the run",
+        loading: "Resuming run…",
+        success: "Run queued to resume",
       });
       await queryClient.invalidateQueries({ queryKey: runQueryKey(runId) });
-    } catch (cause) {
-      toast.error("Could not resume the run", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     } finally {
       setIsResuming(false);
     }
@@ -208,15 +207,14 @@ const TraceTitleBar = ({
   const cancel = async () => {
     setIsCanceling(true);
     try {
-      await apiClient.flows.runs.cancel({ runId });
-      toast.info("Canceling the run", {
-        description: "The item in progress finishes; the rest stay pending.",
+      await notifyAction(apiClient.flows.runs.cancel({ runId }), {
+        error: "Could not cancel the run",
+        loading: "Requesting cancellation…",
+        success: "Cancellation requested",
       });
       await queryClient.invalidateQueries({ queryKey: runQueryKey(runId) });
-    } catch (cause) {
-      toast.error("Could not cancel the run", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     } finally {
       setIsCanceling(false);
     }
@@ -273,7 +271,7 @@ const TraceTitleBar = ({
         { href: `/flows/${flowId}/runs`, label: "Runs" },
         {
           label: (
-            <h1 className="truncate font-[550] text-[13px] text-foreground">
+            <h1 className="truncate font-[550] text-foreground text-sm">
               Run #{run.number}
             </h1>
           ),
@@ -299,10 +297,10 @@ const MetaItem = ({
   label: string;
 }) => (
   <div className="flex flex-col gap-0.5">
-    <dt className="font-medium text-[11px] text-faint uppercase leading-4 tracking-[0.06em]">
+    <dt className="font-medium text-faint text-xs uppercase leading-4 tracking-[0.06em]">
       {label}
     </dt>
-    <dd className="flex items-center gap-1.5 text-[13px] text-foreground tabular-nums leading-5">
+    <dd className="flex items-center gap-1.5 text-foreground text-sm tabular-nums leading-5">
       {children}
     </dd>
   </div>
@@ -463,7 +461,13 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
             query.error,
             "The run could not be read."
           )}
-          onRetry={() => query.refetch()}
+          onRetry={() =>
+            notifyAction(query.refetch({ throwOnError: true }), {
+              error: "Could not load run",
+              loading: "Refreshing run…",
+              success: "Run refreshed",
+            })
+          }
           title="Couldn't load the run."
         />
       </div>

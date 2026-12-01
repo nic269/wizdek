@@ -8,6 +8,7 @@ import {
   ErrorAlert,
   History,
   NavTabs,
+  notifyAction,
   ShellHeader,
   SkeletonRows,
   StatusBadge,
@@ -57,7 +58,7 @@ const RunTableRow = ({ flowId, run }: { flowId: string; run: RunRow }) => {
     <TableRow className="cursor-pointer" onClick={() => router.push(href)}>
       <TableCell className="h-[54px]">
         <Link
-          className="font-medium text-[12.5px] text-foreground-2 tabular-nums hover:underline"
+          className="font-medium text-foreground-2 text-sm tabular-nums hover:underline"
           href={href}
           onClick={(event) => event.stopPropagation()}
         >
@@ -68,18 +69,18 @@ const RunTableRow = ({ flowId, run }: { flowId: string; run: RunRow }) => {
         <StatusBadge status={run.status} />
       </TableCell>
       <TableCell>
-        <span className="flex items-center gap-[7px] text-[13px] text-foreground">
+        <span className="flex items-center gap-[7px] text-foreground text-sm">
           <span className="truncate">{run.storeName}</span>
           <EnvTag compact environment={run.storeEnvironment} />
         </span>
       </TableCell>
-      <TableCell className="text-[13px] text-muted-foreground">
+      <TableCell className="text-muted-foreground text-sm">
         {formatWhen(run.startedAt ?? run.createdAt)}
       </TableCell>
-      <TableCell className="text-[13px] text-foreground">
+      <TableCell className="text-foreground text-sm">
         {run.startedByName ?? "Automatic"}
       </TableCell>
-      <TableCell className="text-[12.5px] tabular-nums">
+      <TableCell className="text-sm tabular-nums">
         {run.startedAt ? formatDuration(run.startedAt, run.completedAt) : "—"}
       </TableCell>
       <TableCell>
@@ -163,7 +164,13 @@ export function RunsPanel({ flowId }: { flowId: string }) {
     return (
       <ErrorAlert
         message="Runs in progress are not affected."
-        onRetry={() => runs.refetch()}
+        onRetry={() =>
+          notifyAction(runs.refetch({ throwOnError: true }), {
+            error: "Could not load runs",
+            loading: "Refreshing runs…",
+            success: "Runs refreshed",
+          })
+        }
         title="Couldn't load runs."
       />
     );
@@ -223,7 +230,13 @@ export function RunsPanel({ flowId }: { flowId: string }) {
         <Button
           className="self-start"
           disabled={runs.isFetchingNextPage}
-          onClick={() => runs.fetchNextPage()}
+          onClick={() =>
+            notifyAction(runs.fetchNextPage({ throwOnError: true }), {
+              error: "Could not load runs",
+              loading: "Loading more runs…",
+              success: "Runs loaded",
+            })
+          }
           variant="outline"
         >
           {runs.isFetchingNextPage ? "Loading…" : "Load older runs"}

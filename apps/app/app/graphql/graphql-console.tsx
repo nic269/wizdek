@@ -6,6 +6,7 @@ import "@graphiql/plugin-explorer/style.css";
 import "./graphql-console.css";
 import { explorerPlugin } from "@graphiql/plugin-explorer";
 import {
+  KEY_MAP,
   ToolbarButton,
   useGraphiQL,
   useGraphiQLActions,
@@ -17,9 +18,11 @@ import {
   Braces,
   Button,
   buttonVariants,
+  CopyAction,
   EmptyState,
   ErrorAlert,
   IdentityChip,
+  notifyAction,
   Shimmer,
   TriangleAlert,
 } from "@repo/design-system";
@@ -99,6 +102,20 @@ function SaveQueryButton({ plugin }: { plugin: Plugin }) {
   );
 }
 
+function CopyQueryButton() {
+  const queryEditor = useGraphiQL((state) => state.queryEditor);
+  return (
+    <CopyAction
+      disabled={!queryEditor}
+      iconOnly
+      label={`Copy query (${KEY_MAP.copyQuery.key})`}
+      onCopy={() =>
+        navigator.clipboard.writeText(queryEditor?.getValue() ?? "")
+      }
+    />
+  );
+}
+
 interface PendingConfirmation {
   operationName: string | null;
   resolve: (confirmed: boolean) => void;
@@ -129,7 +146,7 @@ const MutationConfirm = ({
           </span>
           <AlertDialogTitle>Run mutation on production?</AlertDialogTitle>
         </div>
-        <AlertDialogDescription className="text-[13px]">
+        <AlertDialogDescription className="text-sm">
           <span className="text-foreground tabular-nums">
             {pending?.operationName ?? "This mutation"}
           </span>{" "}
@@ -141,14 +158,14 @@ const MutationConfirm = ({
           <div className="flex items-center gap-2.5 rounded-menu border border-(--alert-danger-border) bg-[#fdf6f5] px-3 py-2.5">
             <IdentityChip id={store.id} name={store.name} size={26} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-[13px] leading-[1.3]">
+              <span className="block truncate font-semibold text-sm leading-[1.3]">
                 {store.name}
               </span>
               <span className="block truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">
                 {store.shopDomain}
               </span>
             </span>
-            <span className="rounded-[3px] bg-(--status-danger-fg) px-[5px] py-[3px] font-semibold text-[9.5px] text-white tabular-nums leading-none tracking-[0.06em]">
+            <span className="rounded-[3px] bg-(--status-danger-fg) px-[5px] py-[3px] font-semibold text-white text-xs tabular-nums leading-none tracking-[0.06em]">
               PROD
             </span>
           </div>
@@ -306,10 +323,10 @@ function Console({
           storage={storage}
         >
           <GraphiQL.Toolbar>
-            {({ copy, merge, prettify }) => (
+            {({ merge, prettify }) => (
               <>
                 {prettify}
-                {copy}
+                <CopyQueryButton />
                 {merge}
                 <SaveQueryButton plugin={savedQueries} />
               </>
@@ -345,7 +362,13 @@ export function GraphqlConsole({ userId }: { userId: string }) {
       <div className="p-8">
         <ErrorAlert
           message={getApiErrorMessage(stores.error, "Could not load stores.")}
-          onRetry={() => stores.refetch()}
+          onRetry={() =>
+            notifyAction(stores.refetch({ throwOnError: true }), {
+              error: "Could not load stores",
+              loading: "Loading stores…",
+              success: "Stores loaded",
+            }).catch(() => undefined)
+          }
           title="Couldn't load stores."
         />
       </div>

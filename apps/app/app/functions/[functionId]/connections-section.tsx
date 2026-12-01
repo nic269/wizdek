@@ -1,7 +1,13 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { Button, ErrorAlert, Input, Trash2, toast } from "@repo/design-system";
+import {
+  Button,
+  ErrorAlert,
+  Input,
+  notifyAction,
+  Trash2,
+} from "@repo/design-system";
 import { aliasOf, type GrantKind } from "@repo/functions/definition";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -77,21 +83,23 @@ function GrantList({
   const remove = async (grant: Grant) => {
     setRemoving(grant.id);
     try {
-      await apiClient.functions.removeGrant({ grantId: grant.id });
-      toast.success("Connection removed", { description: grant.alias });
+      await notifyAction(
+        apiClient.functions.removeGrant({ grantId: grant.id }),
+        {
+          error: "Could not remove the connection",
+          loading: "Removing connection…",
+          success: "Connection removed",
+        }
+      );
       await onRemoved();
-    } catch (cause) {
-      toast.error("Could not remove the connection", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
+    } catch {
+      // The action toast reports the error.
     } finally {
       setRemoving(null);
     }
   };
   if (grants.length === 0) {
-    return (
-      <p className="text-[13px] text-muted-foreground">No connections yet.</p>
-    );
+    return <p className="text-muted-foreground text-sm">No connections yet.</p>;
   }
   return (
     <ul className="divide-y divide-border rounded-md border border-border">
@@ -102,8 +110,8 @@ function GrantList({
           key={grant.id}
         >
           <div className="min-w-0">
-            <p className="truncate font-mono text-[12.5px]">{grant.alias}</p>
-            <p className="truncate text-[11.5px] text-muted-foreground">
+            <p className="truncate font-mono text-sm">{grant.alias}</p>
+            <p className="truncate text-muted-foreground text-xs">
               {KIND_LABELS[grant.kind]} · {grant.resourceName ?? "Deleted"}
               {grant.detail ? ` · ${grant.detail}` : ""}
             </p>
@@ -149,7 +157,7 @@ function AddGrantForm({
   const kind = picked || kinds[0];
   if (!kind) {
     return (
-      <p className="text-[12.5px] text-muted-foreground">
+      <p className="text-muted-foreground text-sm">
         You need permission to view stores and run GraphQL mutations, or to view
         database connections, to add one.
       </p>
@@ -171,13 +179,19 @@ function AddGrantForm({
     setError(null);
     setIsSaving(true);
     try {
-      const { data } = await apiClient.functions.addGrant({
-        alias: alias.trim() || undefined,
-        functionId,
-        kind,
-        resourceId: chosen.id,
-      });
-      toast.success("Connection added", { description: data.alias });
+      await notifyAction(
+        apiClient.functions.addGrant({
+          alias: alias.trim() || undefined,
+          functionId,
+          kind,
+          resourceId: chosen.id,
+        }),
+        {
+          error: "Could not add the connection",
+          loading: "Adding connection…",
+          success: "Connection added",
+        }
+      );
       setResourceId("");
       setAlias("");
       await onAdded();
@@ -265,8 +279,8 @@ export function ConnectionsSection({
       className="space-y-3 border-border border-t pt-4"
       data-testid="function-connections"
     >
-      <h3 className="font-semibold text-[13px]">Connections</h3>
-      <p className="text-[12.5px] text-muted-foreground">
+      <h3 className="font-semibold text-sm">Connections</h3>
+      <p className="text-muted-foreground text-sm">
         Stores and databases this function may use, whatever starts it, e.g.{" "}
         <code className="font-mono">db("analytics")</code> or{" "}
         <code className="font-mono">shopify("main-store")</code> from{" "}

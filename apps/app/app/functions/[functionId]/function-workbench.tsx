@@ -5,11 +5,11 @@ import {
   cn,
   ErrorAlert,
   Lock,
+  notifyAction,
   Play,
   ShellHeader,
   Shimmer,
   Square,
-  toast,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -120,7 +120,7 @@ const HeaderActions = ({
         aria-keyshortcuts="Meta+S"
         aria-label={editor.isSaving ? "Saving" : "Save"}
         className={cn(
-          "h-8 text-[13px]",
+          "h-8 text-sm",
           !editor.isDirty && "text-muted-foreground"
         )}
         disabled={editor.isSaving || !editor.isDirty}
@@ -129,14 +129,14 @@ const HeaderActions = ({
         variant="outline"
       >
         {editor.isSaving ? "Saving…" : "Save"}
-        <kbd className="font-medium text-[10.5px] text-muted-foreground tabular-nums">
+        <kbd className="font-medium text-muted-foreground text-xs tabular-nums">
           ⌘S
         </kbd>
       </Button>
     ) : null}
     {canRun && run.isActive ? (
       <Button
-        className="h-8 text-[13px]"
+        className="h-8 text-sm"
         disabled={run.isCanceling || Boolean(run.run?.cancelRequestedAt)}
         onClick={run.cancel}
         type="button"
@@ -149,7 +149,7 @@ const HeaderActions = ({
     {canRun && !run.isActive ? (
       <Button
         aria-keyshortcuts="Meta+Enter"
-        className="h-8 text-[13px]"
+        className="h-8 text-sm"
         disabled={
           run.isStarting || editor.isSaving || !packagesAllowRun(editor.fn)
         }
@@ -158,7 +158,7 @@ const HeaderActions = ({
       >
         <Play className="size-[13px]" />
         Run
-        <kbd className="font-medium text-[10.5px] opacity-70">⌘↵</kbd>
+        <kbd className="font-medium text-xs opacity-70">⌘↵</kbd>
       </Button>
     ) : null}
   </>
@@ -195,16 +195,21 @@ export function FunctionWorkbench({
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
-  const saveFiles = useCallback(async () => {
-    if (await save()) {
-      toast.success("Saved");
-    }
-  }, [save]);
+  const saveFiles = useCallback(
+    () =>
+      notifyAction(save(), {
+        error: "Could not save the files",
+        loading: "Saving files…",
+        success: "Files saved",
+      }),
+    [save]
+  );
 
   // A run always uses the saved source, so unsaved edits are saved first.
-  const startRun = useCallback(async () => {
+  const startRun = useCallback(() => {
     if (
       !(fn && canRun) ||
+      (isDirty && !canManage) ||
       starting.current ||
       run.isStarting ||
       run.isActive ||
@@ -214,11 +219,8 @@ export function FunctionWorkbench({
       return;
     }
     starting.current = true;
-    try {
-      const saved = isDirty ? canManage && (await save()) : fn;
-      if (!saved) {
-        return;
-      }
+    const submit = async () => {
+      const saved = isDirty ? await save() : fn;
       const schema = actionSchema(saved, actionKey);
       if (
         selectedActionKey(saved, actionKey) !== actionKey ||
@@ -228,19 +230,32 @@ export function FunctionWorkbench({
             JSON.stringify(actionSchema(fn, actionKey)))
       ) {
         setTab("test");
-        toast.info(
+        throw new Error(
           "Review the saved action and its parameters before running."
         );
-        return;
       }
       const params = paramsToSend(
         schema ?? null,
         actionValues.get(actionKey) ?? {}
       );
-      setTab((await run.start(params, actionKey)) ? "output" : "test");
-    } finally {
-      starting.current = false;
-    }
+      try {
+        await run.start(params, actionKey);
+        setTab("output");
+      } catch (cause) {
+        setTab("test");
+        throw cause;
+      }
+    };
+    notifyAction(
+      submit().finally(() => {
+        starting.current = false;
+      }),
+      {
+        error: "Could not start the run",
+        loading: isDirty ? "Saving files and starting run…" : "Starting run…",
+        success: "Run submitted",
+      }
+    );
   }, [
     actionKey,
     actionValues,
@@ -313,7 +328,7 @@ export function FunctionWorkbench({
           { href: "/functions", label: "Functions" },
           {
             label: (
-              <h1 className="truncate font-[550] text-[13px] text-foreground">
+              <h1 className="truncate font-[550] text-foreground text-sm">
                 {fn.name}
               </h1>
             ),
@@ -360,7 +375,7 @@ export function FunctionWorkbench({
                 revision={editor.revision}
               />
             ) : (
-              <p className="p-6 text-[13px] text-muted-foreground">
+              <p className="p-6 text-muted-foreground text-sm">
                 Choose a file to open it.
               </p>
             )}
