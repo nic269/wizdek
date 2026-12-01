@@ -59,6 +59,7 @@ export default defineConfig({
       env: {
         FUNCTIONS_RUNNER_TOKEN: E2E_RUNNER_TOKEN,
         FUNCTIONS_RUNNER_URL: fakeRunnerUrl,
+        JOBS_PROVIDER: "pgboss",
         SHOPIFY_ADMIN_BASE_URL_OVERRIDE: fakeShopifyUrl,
       },
       reuseExistingServer,

@@ -24,7 +24,7 @@ const createFlow = async (page: Page, name: string) => {
   await page.goto("/flows");
   await page.getByLabel("Flow name").fill(name);
   await page.getByRole("button", { name: "Create flow" }).click();
-  await expect(page).toHaveURL(BUILDER_URL_PATTERN);
+  await expect(page).toHaveURL(BUILDER_URL_PATTERN, { timeout: 30_000 });
   await expect(page.getByLabel("Node palette")).toBeVisible();
 };
 

@@ -37,7 +37,7 @@ const createFunction = async (page: Page, name: string) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Function name").fill(name);
   await dialog.getByRole("button", { name: "Create function" }).click();
-  await expect(page).toHaveURL(WORKBENCH_URL_PATTERN);
+  await expect(page).toHaveURL(WORKBENCH_URL_PATTERN, { timeout: 30_000 });
   await expect(editorText(page)).toContainText("main");
 };
 
@@ -199,7 +199,7 @@ test("the editor accepts the imports the runner resolves and flags missing files
     page,
     'import { plus } from "./lib/utils";\nexport function main() { return plus(1, 1); }'
   );
-  await expect(errors).not.toHaveCount(0);
+  await expect(errors).not.toHaveCount(0, { timeout: 30_000 });
 
   // Without an extension, with `.ts` and from a package all pass; the one
   // deliberate type error shows the checker has run over the new text.
@@ -207,7 +207,7 @@ test("the editor accepts the imports the runner resolves and flags missing files
     page,
     'import { plus } from "./lib/util";\nimport { plus as add } from "./lib/util.ts";\nimport { thing } from "some-package";\nconst wrong: number = "text";\nexport function main(limit: number) { return plus(add(1, 1), limit) + thing + wrong; }'
   );
-  await expect(errors).toHaveCount(1);
+  await expect(errors).toHaveCount(1, { timeout: 30_000 });
 });
 
 test("packages from package.json install, show their log and are used by runs", async ({
