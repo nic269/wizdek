@@ -22,17 +22,17 @@ const VARIANTS = {
   /** Underline tabs inside the 52px shell header. */
   header: {
     list: "flex h-full items-stretch gap-[18px] self-stretch",
-    tab: "inline-flex h-full items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] outline-none hover:text-foreground focus-visible:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]",
+    tab: "inline-flex h-full items-center gap-1.5 whitespace-nowrap text-sm font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] outline-none hover:text-foreground focus-visible:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]",
   },
   /** Underline tabs at the top of a page section. */
   page: {
     list: "flex gap-5 overflow-x-auto border-border border-b",
-    tab: "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] outline-none hover:text-foreground focus-visible:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]",
+    tab: "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap text-sm font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] outline-none hover:text-foreground focus-visible:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]",
   },
   /** A segmented track for a sub-section switch. */
   segmented: {
     list: "inline-flex gap-0.5 self-start rounded-lg bg-hover p-0.5",
-    tab: "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12.5px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.06)]",
+    tab: "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.06)]",
   },
 } as const;
 
@@ -59,9 +59,7 @@ export const NavTabs = ({
         <>
           {tab.label}
           {tab.count === undefined ? null : (
-            <span className="text-[11px] text-faint tabular-nums">
-              {tab.count}
-            </span>
+            <span className="text-faint text-xs tabular-nums">{tab.count}</span>
           )}
         </>
       );

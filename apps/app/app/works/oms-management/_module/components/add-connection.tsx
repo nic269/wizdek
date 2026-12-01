@@ -1,5 +1,13 @@
 "use client";
-import { Button, Eye, Input, LoaderCircle, Lock, X } from "@repo/design-system";
+import {
+  Button,
+  Eye,
+  Input,
+  LoaderCircle,
+  Lock,
+  notifyAction,
+  X,
+} from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import {
   Sheet,
@@ -23,6 +31,8 @@ export function AddConnection({
   onSaved: (profileId?: string) => void;
   onDirty: () => void;
 }) {
+  const [open, setOpen] = useState(true);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [enteredOrigin, setEnteredOrigin] = useState<string | null>(null);
@@ -56,23 +66,31 @@ export function AddConnection({
     }
     setBusy(true);
     try {
-      const result = await request<{ profile: PublicProfile }>("profiles", {
-        body: JSON.stringify({
-          action: "save-url",
-          data: {
-            environment,
-            name,
-            url,
-            ...(apiOrigin.trim()
-              ? { api: { origin: apiOrigin.trim(), token: apiToken.trim() } }
-              : {}),
-          },
+      const result = await notifyAction(
+        request<{ profile: PublicProfile }>("profiles", {
+          body: JSON.stringify({
+            action: "save-url",
+            data: {
+              environment,
+              name,
+              url,
+              ...(apiOrigin.trim()
+                ? { api: { origin: apiOrigin.trim(), token: apiToken.trim() } }
+                : {}),
+            },
+          }),
+          method: "POST",
         }),
-        method: "POST",
-      });
+        {
+          error: () => "Could not save the connection",
+          loading: "Testing connection…",
+          success: "Connection saved",
+        }
+      );
       setUrl("");
       setApiToken("");
-      onSaved(result.profile.id);
+      setSavedId(result.profile.id);
+      setOpen(false);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -85,12 +103,21 @@ export function AddConnection({
   }
   return (
     <Sheet
-      onOpenChange={(open) => {
-        if (!(open || busy)) {
-          onClose();
+      onOpenChange={(next) => {
+        if (!(next || busy)) {
+          setOpen(false);
         }
       }}
-      open
+      onOpenChangeComplete={(shown) => {
+        if (!shown) {
+          if (savedId) {
+            onSaved(savedId);
+          } else {
+            onClose();
+          }
+        }
+      }}
+      open={open}
     >
       <SheetContent
         className="w-[min(440px,calc(100vw-16px))] gap-0 p-0 sm:max-w-none"
@@ -114,7 +141,7 @@ export function AddConnection({
             <Button
               aria-label="Close"
               disabled={busy}
-              onClick={onClose}
+              onClick={() => setOpen(false)}
               size="icon-sm"
               type="button"
               variant="ghost"
@@ -142,7 +169,7 @@ export function AddConnection({
                   <Lock className="pointer-events-none absolute top-[10px] left-2.5 size-3.5 text-muted-foreground" />
                   <Input
                     autoComplete="off"
-                    className="pl-[30px] font-mono text-[13px]"
+                    className="pl-[30px] font-mono text-sm"
                     id="oms-database-url"
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder="postgresql://user:password@host:5432/database"
@@ -235,7 +262,7 @@ export function AddConnection({
           <div className="flex justify-end gap-2 border-border border-t px-5 py-3.5">
             <Button
               disabled={busy}
-              onClick={onClose}
+              onClick={() => setOpen(false)}
               type="button"
               variant="outline"
             >

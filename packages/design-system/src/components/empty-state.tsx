@@ -33,19 +33,17 @@ export const EmptyState = ({
         {icon}
       </div>
     ) : null}
-    <h2 className="font-semibold text-[15px] leading-[22px] tracking-[-0.01em]">
+    <h2 className="font-semibold text-sm leading-[22px] tracking-[-0.01em]">
       {title}
     </h2>
     {description ? (
-      <p className="max-w-[420px] text-pretty text-[13px] text-muted-foreground leading-normal">
+      <p className="max-w-[420px] text-pretty text-muted-foreground text-sm leading-normal">
         {description}
       </p>
     ) : null}
     {action ? <div className="mt-2">{action}</div> : null}
     {note ? (
-      <p className="text-[12.5px] text-muted-foreground leading-[1.4]">
-        {note}
-      </p>
+      <p className="text-muted-foreground text-sm leading-[1.4]">{note}</p>
     ) : null}
   </div>
 );

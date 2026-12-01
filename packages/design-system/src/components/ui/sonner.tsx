@@ -20,7 +20,7 @@ const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
 
   return (
     <Sonner
-      className="toaster group"
+      className="toaster group pointer-events-none!"
       icons={{
         error: <OctagonXIcon className="size-4 text-(--toast-error)" />,
         info: <InfoIcon className="size-4 text-(--toast-info)" />,
@@ -32,7 +32,7 @@ const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
           <TriangleAlertIcon className="size-4 text-(--toast-warning)" />
         ),
       }}
-      position="bottom-right"
+      position="top-center"
       style={
         {
           "--border-radius": "10px",
@@ -47,7 +47,7 @@ const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
           description: "!text-(--toast-muted)",
           title: "!font-semibold",
           toast:
-            "cn-toast !min-w-[280px] !max-w-[380px] !px-3.5 !py-3 !font-sans !text-[13px] !leading-[1.45] !shadow-toast",
+            "cn-toast pointer-events-none! [&_button]:pointer-events-auto! [&_a]:pointer-events-auto! !px-3.5 !py-3 !font-sans !text-sm !leading-[1.45] !shadow-toast",
         },
       }}
       {...props}

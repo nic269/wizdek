@@ -331,6 +331,10 @@ export const startFakeShopifyServer = async (
         userErrors: [],
       };
     },
+    webhookSubscription: ({ id }: { id: string }) =>
+      webhookSubscriptions.has(id)
+        ? { id, ...webhookSubscriptions.get(id) }
+        : null,
     webhookSubscriptionCreate: ({
       topic,
       webhookSubscription,
@@ -349,10 +353,15 @@ export const startFakeShopifyServer = async (
       webhookSubscriptions.set(id, { topic, uri });
       return { userErrors: [], webhookSubscription: { id, topic, uri } };
     },
-    webhookSubscriptionDelete: ({ id }: { id: string }) => ({
-      deletedWebhookSubscriptionId: webhookSubscriptions.delete(id) ? id : null,
-      userErrors: [],
-    }),
+    webhookSubscriptionDelete: ({ id }: { id: string }) => {
+      const removed = webhookSubscriptions.delete(id);
+      return {
+        deletedWebhookSubscriptionId: removed ? id : null,
+        userErrors: removed
+          ? []
+          : [{ field: ["id"], message: "Subscription does not exist." }],
+      };
+    },
   };
 
   const issueToken = (grant: FakeTokenRequest["grant"], expiring: boolean) => {

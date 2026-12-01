@@ -108,12 +108,23 @@ export const deleteStore = async (
   }
 };
 
+/** A late health response or rejected token must never undo a disconnect. */
+export const updateStoreIfEnabled = (
+  { organizationId, storeId }: StoreScope,
+  data: Prisma.ShopifyStoreUncheckedUpdateManyInput,
+  db: DbClient = prisma
+) =>
+  db.shopifyStore.updateMany({
+    data,
+    where: { id: storeId, organizationId, status: { not: "DISCONNECTED" } },
+  });
+
 export const markStoreReconnectRequired = (
   scope: StoreScope,
   reason: string,
   db: DbClient = prisma
-): Promise<void> =>
-  updateStore(
+) =>
+  updateStoreIfEnabled(
     scope,
     {
       lastHealthCheckError: reason.slice(0, MAX_ERROR_LENGTH),

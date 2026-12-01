@@ -8,7 +8,7 @@ import {
   type AppShellNavGroup,
 } from "@repo/design-system";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   type ReactNode,
   useCallback,
@@ -32,6 +32,7 @@ const ShellLink = ({
   className,
   href,
   onClick,
+  onNavigate,
   title,
   "aria-current": ariaCurrent,
   "aria-label": ariaLabel,
@@ -42,6 +43,7 @@ const ShellLink = ({
     className={className}
     href={href}
     title={title}
+    {...(onNavigate ? { onNavigate } : {})}
     {...(onClick ? { onClick } : {})}
   >
     {children}
@@ -95,6 +97,7 @@ export function WizdekShell({
   user: { email: string; name: string };
 }) {
   const { isLoading, organizations } = useActiveOrganization();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const { attention, running } = useIndicators();
@@ -140,6 +143,7 @@ export function WizdekShell({
         currentPath={usePathname()}
         linkComponent={ShellLink}
         navGroups={navGroups}
+        navigateTo={(href) => router.push(href)}
         onCollapsedChange={handleCollapsedChange}
         onSearch={() => setSearchOpen(true)}
         organization={<OrganizationSwitcher />}

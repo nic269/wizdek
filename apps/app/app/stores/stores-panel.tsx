@@ -1,20 +1,14 @@
 "use client";
 
 import {
-  Activity,
   Button,
   buttonVariants,
-  ChevronRight,
-  CircleCheck,
-  CircleDashed,
-  cn,
   EmptyState,
   EnvTag,
   ErrorAlert,
-  IdentityChip,
   Input,
-  LoaderCircle,
   PageHeader,
+  PencilLine,
   Plus,
   ReadOnlyBanner,
   Search,
@@ -22,7 +16,10 @@ import {
   SkeletonRows,
   StatusBadge,
   Store as StoreIcon,
+  Trash2,
+  toast,
 } from "@repo/design-system";
+import { Switch } from "@repo/design-system/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -36,151 +33,91 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
-import { formatRelative } from "../lib/format";
 import { usePermissions } from "../lib/permissions";
 import { queryKeys, useShopifyApps, useStores } from "../lib/queries";
+import { type StoreAction, StoreActionDialog } from "./store-action-dialog";
 import { StoreDrawer, useHealthCheck } from "./store-drawer";
-import {
-  needsAttention,
-  STRATEGY_ICONS,
-  STRATEGY_LABELS,
-  type Store,
-  usesOwnWebhookSecret,
-} from "./store-labels";
+import { needsAttention, reconnectHref, type Store } from "./store-labels";
 import { StoresTabs } from "./stores-tabs";
 
 type Filter = "all" | "attention" | "prod";
 
 const COLUMNS = "minmax(240px,2.2fr) 130px 190px 90px 110px 110px";
 
-const lastChecked = (store: Store) => {
-  if (store.status === "PENDING") {
-    return "Awaiting install";
-  }
-  return store.lastHealthCheckAt
-    ? `Checked ${formatRelative(store.lastHealthCheckAt)}`
-    : "Not checked yet";
-};
+interface TableActions {
+  canManage: boolean;
+  onAction: (action: StoreAction, store: Store) => void;
+  onOpen: (storeId: string) => void;
+  onReconnect: (store: Store) => void;
+}
 
-const WebhookCell = ({ store }: { store: Store }) => {
-  if (!usesOwnWebhookSecret(store)) {
-    return <span className="text-[12.5px] text-muted-foreground">Via app</span>;
-  }
-  return store.hasWebhookSecret ? (
-    <span className="inline-flex items-center gap-1.5 text-(--status-success-fg) text-[12.5px]">
-      <CircleCheck className="size-3.5" />
-      Secret set
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-      <CircleDashed className="size-3.5" />
-      Missing
-    </span>
-  );
-};
-
-const StoreRow = ({
-  checking,
-  onCheck,
-  onOpen,
+function StoreRow({
   store,
-}: {
-  checking: boolean;
-  onCheck: () => void;
-  onOpen: () => void;
-  store: Store;
-}) => (
-  <TableRow
-    className="cursor-pointer"
-    data-testid={`store-${store.shopDomain}`}
-    onClick={onOpen}
-  >
-    <TableCell className="h-[62px]">
-      <div className="flex min-w-0 items-center gap-[11px]">
-        <IdentityChip
-          className="rounded-[7px]!"
-          id={store.id}
-          name={store.name}
-        />
-        <div className="min-w-0">
-          <div className="flex items-center gap-[7px]">
-            <span className="truncate font-semibold text-[13px] text-foreground leading-[1.3]">
-              {store.name}
-            </span>
-            <EnvTag compact environment={store.environment} />
-          </div>
-          <div className="truncate text-muted-foreground text-xs tabular-nums leading-[1.4]">
-            {store.shopDomain}
-          </div>
-        </div>
-      </div>
-    </TableCell>
-    <TableCell>
-      <span className="flex items-center gap-[7px] text-[13px] [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
-        {STRATEGY_ICONS[store.strategy]}
-        {STRATEGY_LABELS[store.strategy]}
-      </span>
-    </TableCell>
-    <TableCell>
-      <div className="flex flex-col items-start gap-1">
-        <StatusBadge status={store.status} />
-        <span className="text-[11.5px] text-muted-foreground leading-none">
-          {checking ? "Checking…" : lastChecked(store)}
-        </span>
-      </div>
-    </TableCell>
-    <TableCell className="font-medium text-[13px] tabular-nums">
-      {store.scopes.length > 0 ? store.scopes.length : "—"}
-    </TableCell>
-    <TableCell>
-      <WebhookCell store={store} />
-    </TableCell>
-    <TableCell>
-      <div className="flex justify-end gap-1">
-        <Button
-          aria-label={`Check health of ${store.name}`}
-          disabled={checking}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCheck();
-          }}
-          size="icon-sm"
-          title="Check health"
-          variant="outline"
+  canManage,
+  onAction,
+  onOpen,
+  onReconnect,
+}: TableActions & { store: Store }) {
+  const enabled = store.status !== "DISCONNECTED";
+  return (
+    <TableRow data-testid={`store-${store.shopDomain}`}>
+      <TableCell className="font-semibold">
+        <button
+          className="text-left hover:underline"
+          onClick={() => onOpen(store.id)}
+          type="button"
         >
-          {checking ? (
-            <LoaderCircle className="size-3.5 animate-spin" />
-          ) : (
-            <Activity className="size-3.5" />
-          )}
-        </Button>
-        {store.status === "RECONNECT_REQUIRED" ? (
-          <Button
-            className="border-(--alert-warning-border) bg-(--status-warning-bg) text-(--status-warning-fg) text-[12.5px] hover:bg-(--status-warning-bg)/80"
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpen();
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Reconnect
-          </Button>
-        ) : (
-          <Button
-            aria-label={`Open ${store.name}`}
-            className="text-muted-foreground"
-            size="icon-sm"
-            title="Open"
-            variant="ghost"
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-        )}
-      </div>
-    </TableCell>
-  </TableRow>
-);
+          {store.name}
+        </button>
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        {store.shopDomain}
+      </TableCell>
+      <TableCell>
+        <EnvTag compact environment={store.environment} />
+      </TableCell>
+      <TableCell>
+        <StatusBadge className="h-6 px-2.5 text-sm" status={store.status} />
+      </TableCell>
+      <TableCell>
+        <Switch
+          aria-label={`Integration for ${store.name}`}
+          checked={enabled}
+          className="data-checked:bg-emerald-500 [&_[data-slot=switch-thumb]]:bg-white"
+          disabled={!canManage}
+          onCheckedChange={(checked) =>
+            checked ? onReconnect(store) : onAction("disconnect", store)
+          }
+        />
+      </TableCell>
+      <TableCell>
+        {canManage ? (
+          <div className="flex justify-end gap-2">
+            <Button
+              aria-label={`Edit ${store.name}`}
+              onClick={() => onOpen(store.id)}
+              size="icon-sm"
+              title="Edit store"
+              variant="outline"
+            >
+              <PencilLine />
+            </Button>
+            <Button
+              aria-label={`Delete ${store.name}`}
+              className="text-destructive"
+              onClick={() => onAction("delete", store)}
+              size="icon-sm"
+              title="Delete store"
+              variant="outline"
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        ) : null}
+      </TableCell>
+    </TableRow>
+  );
+}
 
 const StoresHeader = ({
   appCount,
@@ -211,27 +148,22 @@ const StoresHeader = ({
 );
 
 const StoresTable = ({
-  checking,
-  isLoading,
-  onCheck,
-  onOpen,
   rows,
-}: {
-  checking: string | null;
+  isLoading,
+  ...actions
+}: TableActions & {
   isLoading: boolean;
-  onCheck: (store: Store) => void;
-  onOpen: (storeId: string) => void;
   rows: Store[];
 }) => (
-  <Table className="min-w-[900px] table-fixed">
-    <TableHeader>
+  <Table className="min-w-[760px] text-sm">
+    <TableHeader className="[&_th]:font-semibold [&_th]:uppercase">
       <TableRow>
         <TableHead>Store</TableHead>
-        <TableHead className="w-[146px]">Connection</TableHead>
-        <TableHead className="w-[206px]">Status</TableHead>
-        <TableHead className="w-[90px]">Scopes</TableHead>
-        <TableHead className="w-[126px]">Webhooks</TableHead>
-        <TableHead className="w-[126px] text-right">Actions</TableHead>
+        <TableHead>Shopify domain</TableHead>
+        <TableHead>Environment</TableHead>
+        <TableHead>Status</TableHead>
+        <TableHead>Integration</TableHead>
+        <TableHead className="text-right">Actions</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -243,21 +175,13 @@ const StoresTable = ({
         </TableRow>
       ) : (
         rows.map((store) => (
-          <StoreRow
-            checking={checking === store.id}
-            key={store.id}
-            onCheck={() => onCheck(store)}
-            onOpen={() => onOpen(store.id)}
-            store={store}
-          />
+          <StoreRow key={store.id} store={store} {...actions} />
         ))
       )}
       {!isLoading && rows.length === 0 ? (
         <TableRow className="hover:bg-transparent">
           <TableCell
-            className={cn(
-              "h-auto py-8 text-center text-[13px] text-muted-foreground"
-            )}
+            className="h-auto py-8 text-center text-muted-foreground text-sm"
             colSpan={6}
           >
             No stores match this filter.
@@ -268,22 +192,45 @@ const StoresTable = ({
   </Table>
 );
 
+const EmptyStores = ({ canManage }: { canManage: boolean }) => (
+  <EmptyState
+    action={
+      canManage ? (
+        <Link className={buttonVariants()} href="/stores/new">
+          <Plus />
+          Connect your first store
+        </Link>
+      ) : undefined
+    }
+    description="Connect a store to run GraphQL against it, build flows and receive webhooks. It takes about a minute with an access token."
+    icon={<StoreIcon />}
+    note={canManage ? undefined : "Only Owners can connect stores."}
+    title="No stores connected yet"
+  />
+);
+
 export function StoresPanel() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { organization } = useActiveOrganization();
+  const { organization, refresh: refreshOrganizations } =
+    useActiveOrganization();
   const { can, isLoading: permissionsLoading } = usePermissions();
   const organizationId = organization?.id ?? null;
   const stores = useStores(organizationId);
   const apps = useShopifyApps(organizationId);
   const { check, checking } = useHealthCheck(organizationId);
+  const [selection, setSelection] = useState<{
+    action: StoreAction;
+    storeId: string;
+  } | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const canManage = can("stores:manage");
 
   const all = stores.data ?? [];
+  const selectedStore = all.find((store) => store.id === selection?.storeId);
   const attention = all.filter(needsAttention);
   const production = all.filter(({ environment }) => environment === "PROD");
   const needle = query.trim().toLowerCase();
@@ -295,6 +242,7 @@ export function StoresPanel() {
   );
   const isLoading = stores.isLoading || permissionsLoading;
   const isEmpty = !(isLoading || stores.isError) && all.length === 0;
+  const showTable = !(isEmpty || stores.isError);
   const openId = searchParams.get("store");
   const open = all.find(({ id }) => id === openId) ?? null;
 
@@ -306,14 +254,47 @@ export function StoresPanel() {
       params.delete("store");
     }
     const search = params.toString();
-    router.replace(search ? `${pathname}?${search}` : pathname, {
-      scroll: false,
-    });
+    window.history.replaceState(
+      null,
+      "",
+      search ? `${pathname}?${search}` : pathname
+    );
   };
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: queryKeys.stores(organizationId),
     });
+
+  const confirmationInDrawer =
+    selection?.action === "delete" && open?.id === selection.storeId;
+  const refreshAfterAction = async () => {
+    setSelection(null);
+    if (confirmationInDrawer) {
+      setOpen(null);
+    }
+    await Promise.all([
+      refresh(),
+      ...(selection?.action === "delete"
+        ? [refreshOrganizations(), apps.refetch()]
+        : []),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.runs(organizationId),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.flows(organizationId),
+      }),
+    ]);
+  };
+  const confirmation =
+    selection && selectedStore && canManage ? (
+      <StoreActionDialog
+        action={selection.action}
+        onClose={() => setSelection(null)}
+        onSaved={refreshAfterAction}
+        store={selectedStore}
+      />
+    ) : null;
+  const tableConfirmation = confirmationInDrawer ? null : confirmation;
 
   return (
     <>
@@ -334,12 +315,18 @@ export function StoresPanel() {
       {stores.isError ? (
         <ErrorAlert
           message="Your connections are unaffected."
-          onRetry={() => stores.refetch()}
+          onRetry={() => {
+            toast.promise(stores.refetch({ throwOnError: true }), {
+              error: "Could not load stores.",
+              loading: "Loading stores…",
+              success: "Stores loaded",
+            });
+          }}
           title="Couldn't load stores."
         />
       ) : null}
 
-      {isEmpty || stores.isError ? null : (
+      {showTable ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[200px] flex-[0_1_300px]">
             <Search className="pointer-events-none absolute top-[9.5px] left-2.5 size-[15px] text-muted-foreground" />
@@ -367,40 +354,33 @@ export function StoresPanel() {
             value={filter}
           />
         </div>
-      )}
+      ) : null}
 
-      {isEmpty ? (
-        <EmptyState
-          action={
-            canManage ? (
-              <Link className={buttonVariants()} href="/stores/new">
-                <Plus />
-                Connect your first store
-              </Link>
-            ) : undefined
+      {isEmpty ? <EmptyStores canManage={canManage} /> : null}
+
+      {showTable ? (
+        <StoresTable
+          canManage={canManage}
+          isLoading={isLoading}
+          onAction={(action, store) =>
+            setSelection({ action, storeId: store.id })
           }
-          description="Connect a store to run GraphQL against it, build flows and receive webhooks. It takes about a minute with an access token."
-          icon={<StoreIcon />}
-          note={canManage ? undefined : "Only Owners can connect stores."}
-          title="No stores connected yet"
+          onOpen={setOpen}
+          onReconnect={(store) => router.push(reconnectHref(store))}
+          rows={rows}
         />
       ) : null}
 
-      {isEmpty || stores.isError ? null : (
-        <StoresTable
-          checking={checking}
-          isLoading={isLoading}
-          onCheck={check}
-          onOpen={setOpen}
-          rows={rows}
-        />
-      )}
-
+      {tableConfirmation}
       <StoreDrawer
         canManage={canManage}
         checking={checking === open?.id}
+        confirmation={confirmationInDrawer ? confirmation : null}
         onCheck={() => open && check(open)}
         onClose={() => setOpen(null)}
+        onDelete={(store) =>
+          setSelection({ action: "delete", storeId: store.id })
+        }
         onRefresh={refresh}
         store={open}
       />

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiContract, dataEnvelope } from "./base";
+import { apiVersionSchema, apiVersionsResponse } from "./shopify-graphql";
 import {
   organizationIdInput,
   shopDomainSchema,
@@ -188,6 +189,15 @@ export const shopifyStoresContract = {
     })
     .input(organizationIdInput)
     .output(dataEnvelope(z.array(shopifyStoreSchema))),
+  remove: apiContract
+    .route({
+      method: "DELETE",
+      operationId: "shopifyStores.remove",
+      path: "/api/shopify/stores/{storeId}/permanent",
+      summary: "Permanently delete a store and its run history",
+    })
+    .input(storeIdInput)
+    .output(dataEnvelope(z.object({ id: z.string() }))),
   revealSecret: apiContract
     .route({
       method: "POST",
@@ -198,6 +208,25 @@ export const shopifyStoresContract = {
     })
     .input(storeIdInput.extend({ secret: shopifyStoreSecretSchema }))
     .output(dataEnvelope(z.object({ value: z.string() }))),
+
+  saveSettings: apiContract
+    .route({
+      method: "PATCH",
+      operationId: "shopifyStores.saveSettings",
+      path: "/api/shopify/stores/{storeId}/settings",
+      summary: "Save store settings and credentials together",
+    })
+    .input(
+      storeIdInput.extend({
+        accessToken: z.string().trim().min(8).max(512).optional(),
+        apiVersion: apiVersionSchema.optional(),
+        environment: targetEnvironmentSchema.optional(),
+        name: z.string().trim().min(1).max(120).nullable().optional(),
+        shopDomain: shopDomainSchema.optional(),
+        webhookSecret: z.string().trim().min(8).max(512).optional(),
+      })
+    )
+    .output(dataEnvelope(shopifyStoreSchema)),
 
   setWebhookSecret: apiContract
     .route({
@@ -214,10 +243,11 @@ export const shopifyStoresContract = {
       method: "PATCH",
       operationId: "shopifyStores.update",
       path: "/api/shopify/stores/{storeId}",
-      summary: "Rename a store or change its environment",
+      summary: "Update a store name, environment or default Admin API version",
     })
     .input(
       storeIdInput.extend({
+        apiVersion: apiVersionSchema.optional(),
         environment: targetEnvironmentSchema.optional(),
         /** `null` goes back to the name Shopify reports. */
         name: z.string().trim().min(1).max(120).nullable().optional(),
@@ -256,4 +286,13 @@ export const shopifyStoresContract = {
         })
       )
     ),
+  versions: apiContract
+    .route({
+      method: "GET",
+      operationId: "shopifyStores.versions",
+      path: "/api/shopify/stores/{storeId}/settings/api-versions",
+      summary: "List Admin API versions for store settings",
+    })
+    .input(storeIdInput)
+    .output(apiVersionsResponse),
 };

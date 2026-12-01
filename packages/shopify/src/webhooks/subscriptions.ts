@@ -57,9 +57,33 @@ export const deleteWebhookSubscription = async (
   client: SubscriptionClient,
   subscriptionId: string
 ): Promise<void> => {
-  await client.requestOrThrow({
+  const data = await client.requestOrThrow<{
+    webhookSubscriptionDelete: { userErrors: UserError[] } | null;
+  }>({
     operationName: "WebhookSubscriptionDelete",
     query: DELETE_MUTATION,
     variables: { id: subscriptionId },
+  });
+  const errors = data.webhookSubscriptionDelete?.userErrors;
+  if (!errors?.length) {
+    return;
+  }
+  // An earlier attempt may have removed the subscription before its local
+  // transaction committed. Confirm absence instead of parsing error text.
+  const remaining = await client.requestOrThrow<{
+    webhookSubscription: { id: string } | null;
+  }>({
+    operationName: "WebhookSubscriptionExists",
+    query:
+      "query WebhookSubscriptionExists($id: ID!) { webhookSubscription(id: $id) { id } }",
+    variables: { id: subscriptionId },
+  });
+  if (remaining.webhookSubscription === null) {
+    return;
+  }
+  throwShopifyUserErrors({
+    operationName: "webhookSubscriptionDelete",
+    shopDomain: client.store.shopDomain,
+    userErrors: errors,
   });
 };

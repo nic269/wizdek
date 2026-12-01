@@ -22,6 +22,7 @@ export interface AppShellLinkProps {
   className?: string | undefined;
   href: string;
   onClick?: (() => void) | undefined;
+  onNavigate?: ((event: { preventDefault: () => void }) => void) | undefined;
   title?: string | undefined;
 }
 
@@ -59,6 +60,7 @@ export interface AppShellProps {
   currentPath: string;
   linkComponent: ComponentType<AppShellLinkProps>;
   navGroups: readonly AppShellNavGroup[];
+  navigateTo: (href: string) => void;
   onCollapsedChange: (collapsed: boolean) => void;
   onSearch: () => void;
   /** The organization switcher at the foot of the sidebar. */
@@ -108,11 +110,11 @@ export const BrandMark = ({ size = 28 }: { size?: number }) => (
 
 const Indicator = ({ indicator }: { indicator: AppShellIndicator }) =>
   indicator.tone === "warning" ? (
-    <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-(--status-warning-bg) px-[5px] font-semibold text-(--status-warning-fg) text-[10.5px] tabular-nums leading-none">
+    <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-(--status-warning-bg) px-[5px] font-semibold text-(--status-warning-fg) text-xs tabular-nums leading-none">
       {indicator.label}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-sidebar-muted tabular-nums leading-none">
+    <span className="inline-flex items-center gap-1.5 text-sidebar-muted text-xs tabular-nums leading-none">
       <span
         aria-hidden="true"
         className={cn(
@@ -126,7 +128,7 @@ const Indicator = ({ indicator }: { indicator: AppShellIndicator }) =>
   );
 
 const KEY_CLASS =
-  "inline-grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-white/15 px-1 font-medium text-[11px] text-white/85";
+  "inline-grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-white/15 px-1 font-medium text-xs text-white/85";
 
 const Keys = ({ keys }: { keys: readonly string[] }) => (
   <span className="ml-2 inline-flex gap-[3px]">
@@ -150,20 +152,27 @@ const NavLink = ({
   item: AppShellNavItem;
   linkComponent: ComponentType<AppShellLinkProps>;
   mobile: boolean;
-  onNavigate?: (() => void) | undefined;
+  onNavigate?: ((href: string) => void) | undefined;
 }) => (
   <Link
     aria-current={active ? "page" : undefined}
     className={cn(
-      "flex items-center gap-2.5 rounded-[7px] px-2 font-[450] text-foreground-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-      mobile ? "h-11 rounded-lg px-2.5 text-sm" : "h-8 text-[13.5px]",
+      "flex items-center gap-2.5 rounded-[7px] px-2 font-[450] text-foreground-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+      mobile ? "h-11 rounded-lg px-2.5" : "h-8",
       item.nested && "ml-5 border-sidebar-border border-l pl-3",
       active
         ? "bg-sidebar-active font-[550] text-foreground shadow-(--sidebar-active-shadow)"
         : "hover:bg-sidebar-hover hover:text-foreground"
     )}
     href={item.href}
-    onClick={onNavigate}
+    onNavigate={
+      onNavigate
+        ? (event) => {
+            event.preventDefault();
+            onNavigate(item.href);
+          }
+        : undefined
+    }
   >
     <span
       aria-hidden="true"
@@ -192,7 +201,7 @@ const NavList = ({
   groups: readonly AppShellNavGroup[];
   linkComponent: ComponentType<AppShellLinkProps>;
   mobile?: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (href: string) => void;
 }) => {
   const [closed, setClosed] = useState<readonly string[]>([]);
   const toggle = (label: string) =>
@@ -213,7 +222,7 @@ const NavList = ({
             {group.label ? (
               <button
                 aria-expanded={open}
-                className="flex h-7 w-full items-center gap-1.5 rounded-[7px] px-2 text-left font-semibold text-[11px] text-faint uppercase leading-none tracking-[0.06em] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="flex h-7 w-full items-center gap-1.5 rounded-[7px] px-2 text-left font-semibold text-faint text-xs uppercase leading-none tracking-[0.06em] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 onClick={() => toggle(group.label)}
                 type="button"
               >
@@ -251,7 +260,7 @@ const RAIL_BUTTON =
 const RAIL_ACTIVE =
   "bg-sidebar-active text-foreground shadow-(--sidebar-active-shadow) hover:bg-sidebar-active";
 const TIP_CLASS =
-  "rounded-lg bg-flyout px-2.5 py-1.5 font-medium text-[12.5px] text-white shadow-popover [&>svg]:hidden [&_[data-slot=tooltip-arrow]]:hidden";
+  "rounded-lg bg-flyout px-2.5 py-1.5 font-medium text-sm text-white shadow-popover [&>svg]:hidden [&_[data-slot=tooltip-arrow]]:hidden";
 
 const RailDot = ({ tone }: { tone: AppShellIndicator["tone"] }) => (
   <span
@@ -331,7 +340,7 @@ const RailGroup = ({
         side="right"
         sideOffset={10}
       >
-        <div className="px-2 pt-1.5 pb-1 font-semibold text-[11px] text-flyout-muted uppercase tracking-[0.06em]">
+        <div className="px-2 pt-1.5 pb-1 font-semibold text-flyout-muted text-xs uppercase tracking-[0.06em]">
           {group.label}
         </div>
         {items.map((item) => {
@@ -340,7 +349,7 @@ const RailGroup = ({
             <Link
               aria-current={current ? "page" : undefined}
               className={cn(
-                "flex h-8 items-center gap-2.5 rounded-lg px-2 font-[450] text-[13px] outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-[#8fa4f0] [&_svg]:size-4",
+                "flex h-8 items-center gap-2.5 rounded-lg px-2 font-[450] text-sm outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-[#8fa4f0] [&_svg]:size-4",
                 current
                   ? "bg-white/12 font-[550] text-white [&_svg]:text-white"
                   : "[&_svg]:text-flyout-muted"
@@ -352,7 +361,7 @@ const RailGroup = ({
               {item.icon}
               <span className="flex-1 truncate">{item.label}</span>
               {item.indicator ? (
-                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#4a3810] px-[5px] font-semibold text-[#f2cf7a] text-[10.5px] tabular-nums">
+                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#4a3810] px-[5px] font-semibold text-[#f2cf7a] text-xs tabular-nums">
                   {item.indicator.label}
                 </span>
               ) : null}
@@ -410,7 +419,7 @@ const Rail = ({
       </Tooltip>
     </div>
     {brand.version ? (
-      <span className="mb-2 font-medium text-[10.5px] text-faint tabular-nums leading-[14px]">
+      <span className="mb-2 font-medium text-faint text-xs tabular-nums leading-[14px]">
         {brand.version}
       </span>
     ) : null}
@@ -479,10 +488,12 @@ export const AppShell = ({
   currentPath,
   linkComponent,
   navGroups,
+  navigateTo,
   onCollapsedChange,
   onSearch,
   organization,
 }: AppShellProps) => {
+  const [destination, setDestination] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const header = useShellHeaderState();
   const activeHref = activeHrefOf(navGroups, currentPath);
@@ -557,7 +568,7 @@ export const AppShell = ({
                 href={home?.href ?? "/"}
               >
                 <BrandLogo height={17} />
-                <span className="font-medium text-[10.5px] text-faint tabular-nums leading-[14px]">
+                <span className="font-medium text-faint text-xs tabular-nums leading-[14px]">
                   {brand.meta}
                 </span>
               </HomeLink>
@@ -590,14 +601,14 @@ export const AppShell = ({
             <Button
               aria-keyshortcuts="Meta+K"
               aria-label="Search and commands"
-              className="mx-0.5 mb-1.5 flex h-8 items-center gap-2 rounded-[7px] bg-sidebar-field px-2.5 text-[13px] text-faint shadow-[0_0_0_1px_var(--border)] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="mx-0.5 mb-1.5 flex h-8 items-center gap-2 rounded-[7px] bg-sidebar-field px-2.5 text-faint text-sm shadow-[0_0_0_1px_var(--border)] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               onClick={onSearch}
               type="button"
               variant="ghost"
             >
               <Search className="size-[14px] shrink-0" />
               <span className="flex-1 text-left">Search</span>
-              <kbd className="rounded bg-sunken px-[5px] py-px font-medium text-[10.5px] text-muted-foreground leading-[14px] shadow-[0_0_0_1px_var(--border)]">
+              <kbd className="rounded bg-sunken px-[5px] py-px font-medium text-muted-foreground text-xs leading-[14px] shadow-[0_0_0_1px_var(--border)]">
                 ⌘K
               </kbd>
             </Button>
@@ -646,7 +657,16 @@ export const AppShell = ({
         </Button>
       </header>
 
-      <Sheet onOpenChange={setSheetOpen} open={sheetOpen}>
+      <Sheet
+        onOpenChange={setSheetOpen}
+        onOpenChangeComplete={(open) => {
+          if (!open && destination) {
+            setDestination(null);
+            navigateTo(destination);
+          }
+        }}
+        open={sheetOpen}
+      >
         <SheetContent
           className="w-[300px] gap-3 rounded-r-[20px] bg-sidebar px-3 py-4 text-sidebar-foreground"
           showCloseButton={false}
@@ -671,7 +691,10 @@ export const AppShell = ({
             groups={navGroups}
             linkComponent={linkComponent}
             mobile
-            onNavigate={() => setSheetOpen(false)}
+            onNavigate={(href) => {
+              setDestination(href);
+              setSheetOpen(false);
+            }}
           />
           <div className="flex flex-col gap-1">
             {organization}

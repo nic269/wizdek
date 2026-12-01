@@ -2,18 +2,15 @@ import { prisma } from "@repo/database";
 import { ShopifyTransportError } from "../admin/errors";
 import { decryptSecret } from "../crypto";
 import { ShopifyOAuthError } from "../oauth/token-endpoint";
-import { normalizeShopDomain } from "../shop-domain";
 import { resolveAccessToken } from "./access-token-resolver";
 import { recordShopifyAudit } from "./audit";
 import { toConnectionError } from "./connect-store";
 import { StoreConnectionError, StoreReconnectRequiredError } from "./errors";
-import { probeShop, type ShopDetails } from "./health-check";
+import { saveStoreSettings } from "./save-store-settings";
 import {
-  findActiveToken,
   getStore,
   type ShopifyStoreRecord,
   type StoreScope,
-  saveToken,
   updateStore,
 } from "./store-repository";
 
@@ -23,18 +20,6 @@ export interface StoreCredentialsChange {
   accessToken?: string | undefined;
   shopDomain?: string | undefined;
 }
-
-const isUniqueViolation = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "code" in error &&
-  error.code === "P2002";
-
-const domainTaken = (shopDomain: string) =>
-  new StoreConnectionError(
-    "DOMAIN_TAKEN",
-    `Another store in this organization already uses ${shopDomain}.`
-  );
 
 /**
  * Gives the store a name of the person's choosing, which health checks and
@@ -76,109 +61,19 @@ export const updateStoreCredentials = async (
   actorId: string,
   options: { fetchImpl?: typeof fetch | undefined } = {}
 ): Promise<ShopifyStoreRecord> => {
-  const store = await getStore(scope);
-  if (store.strategy !== "STATIC_TOKEN") {
-    throw new StoreConnectionError(
-      "STRATEGY_CONFLICT",
-      "Only stores connected by an access token can change their domain or token. Reconnect this store instead."
-    );
-  }
-  const shopDomain = change.shopDomain
-    ? normalizeShopDomain(change.shopDomain)
-    : store.shopDomain;
-  const domainChanged = shopDomain !== store.shopDomain;
-  const tokenReplaced = change.accessToken !== undefined;
-  if (!(domainChanged || tokenReplaced)) {
-    return store;
-  }
-
-  let { accessToken } = change;
-  if (accessToken === undefined) {
-    const current = await findActiveToken(store.id);
-    if (!current) {
+  // A credentials endpoint still requires a token-based connection even
+  // when a legacy caller submits an empty patch.
+  if (change.accessToken === undefined && change.shopDomain === undefined) {
+    const store = await getStore(scope);
+    if (store.strategy !== "STATIC_TOKEN") {
       throw new StoreConnectionError(
-        "CREDENTIALS_REJECTED",
-        "No access token is stored for this store. Paste one with the new domain."
+        "STRATEGY_CONFLICT",
+        "Reconnect this store to change its credentials."
       );
     }
-    accessToken = decryptSecret(current.accessTokenEncrypted);
+    return store;
   }
-
-  let details: ShopDetails;
-  try {
-    details = await probeShop({
-      accessToken,
-      apiVersion: store.apiVersion,
-      fetchImpl: options.fetchImpl,
-      shopDomain,
-    });
-  } catch (error) {
-    throw toConnectionError(error);
-  }
-
-  const now = new Date();
-  try {
-    return await prisma.$transaction(async (transaction) => {
-      if (domainChanged) {
-        const other = await transaction.shopifyStore.findUnique({
-          where: {
-            organizationId_shopDomain: {
-              organizationId: store.organizationId,
-              shopDomain,
-            },
-          },
-        });
-        if (other) {
-          throw domainTaken(shopDomain);
-        }
-      }
-      const updated = await transaction.shopifyStore.update({
-        data: {
-          connectedAt: store.connectedAt ?? now,
-          currencyCode: details.currencyCode,
-          lastHealthCheckAt: now,
-          lastHealthCheckError: null,
-          ...(store.nameCustomized ? {} : { name: details.shopName }),
-          scopes: details.scopes,
-          shopDomain,
-          status: "CONNECTED",
-        },
-        where: { id: store.id },
-      });
-      if (tokenReplaced) {
-        await saveToken(
-          store.id,
-          {
-            accessToken,
-            accessTokenExpiresAt: undefined,
-            refreshToken: undefined,
-            refreshTokenExpiresAt: undefined,
-            scopes: details.scopes,
-          },
-          "revoke",
-          transaction
-        );
-      }
-      await recordShopifyAudit(transaction, {
-        action: "shopify.store.credentials_updated",
-        actorId,
-        metadata: {
-          shopDomain,
-          tokenReplaced,
-          ...(domainChanged ? { previousShopDomain: store.shopDomain } : {}),
-        },
-        organizationId: store.organizationId,
-        targetId: store.id,
-        targetType: "ShopifyStore",
-      });
-      return updated;
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw domainTaken(shopDomain);
-    }
-    throw error;
-  }
+  return saveStoreSettings(scope, change, actorId, options);
 };
 
 const readAccessToken = async (scope: StoreScope): Promise<string> => {

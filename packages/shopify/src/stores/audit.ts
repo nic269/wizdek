@@ -8,9 +8,12 @@ export type ShopifyAuditAction =
   | "shopify.store.connected"
   | "shopify.store.oauth_started"
   | "shopify.store.disconnected"
+  | "shopify.store.deleted"
+  | "shopify.store.api_version_changed"
   | "shopify.store.environment_changed"
   | "shopify.store.renamed"
   | "shopify.store.credentials_updated"
+  | "shopify.store.webhook_secret_updated"
   | "shopify.store.secret_revealed"
   | "shopify.graphql.query"
   | "shopify.graphql.mutation";

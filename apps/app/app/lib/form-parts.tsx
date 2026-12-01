@@ -26,7 +26,7 @@ export function Field({
 }) {
   return (
     <ShadcnField className="gap-1.5">
-      <FieldTitle className="font-medium text-[12.5px]">{label}</FieldTitle>
+      <FieldTitle className="font-medium text-sm">{label}</FieldTitle>
       {children}
       {hint ? (
         <FieldDescription className="text-xs">{hint}</FieldDescription>

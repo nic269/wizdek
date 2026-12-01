@@ -1,22 +1,17 @@
 "use client";
 
-import { apiClient, getApiErrorMessage } from "@repo/api/client";
+import { apiClient } from "@repo/api/client";
 import {
   Button,
-  Copy,
+  CopyAction,
   Input,
-  LoaderCircle,
   RotateCcw,
   SecretInput,
-  toast,
+  SegmentedControl,
 } from "@repo/design-system";
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@repo/design-system/components/ui/field";
-import { type FormEvent, useEffect, useState } from "react";
-import type { Store } from "./store-labels";
+import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
+import type { StoreEditDraft } from "./store-edit-draft";
+import { ENVIRONMENT_OPTIONS, type Store } from "./store-labels";
 
 type StoreSecret = "accessToken" | "webhookSecret";
 
@@ -48,244 +43,168 @@ const writeSecretToClipboard = async (store: Store, secret: StoreSecret) => {
 };
 
 /** Copies a store's access token or webhook secret; each copy is audited. */
-export const CopySecretButton = ({
+const CopySecretButton = ({
+  disabled = false,
   secret,
   store,
 }: {
   secret: StoreSecret;
   store: Store;
-}) => {
-  const [copying, setCopying] = useState(false);
-  const label = SECRET_LABELS[secret];
-  const copy = async () => {
-    setCopying(true);
-    try {
-      await writeSecretToClipboard(store, secret);
-      toast.success(`${label} copied`, {
-        description: "The copy was recorded in the audit log.",
-      });
-    } catch (cause) {
-      toast.error(`Could not copy the ${label.toLowerCase()}`, {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
-    } finally {
-      setCopying(false);
-    }
-  };
-  return (
-    <Button
-      aria-label={`Copy ${label.toLowerCase()}`}
-      disabled={copying}
-      onClick={copy}
-      size="sm"
-      type="button"
-      variant="outline"
-    >
-      {copying ? <LoaderCircle className="animate-spin" /> : <Copy />}
-      Copy
-    </Button>
-  );
-};
+  disabled?: boolean;
+}) => (
+  <CopyAction
+    disabled={disabled}
+    iconOnly
+    label={`Copy ${SECRET_LABELS[secret].toLowerCase()}`}
+    onCopy={() => writeSecretToClipboard(store, secret)}
+  />
+);
 
-const NameField = ({
-  onSaved,
-  store,
-}: {
-  onSaved: () => void;
+interface EditFieldProps {
+  draft: StoreEditDraft;
   store: Store;
-}) => {
-  const [name, setName] = useState(store.name);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => setName(store.name), [store.name]);
+}
 
-  const save = async (next: string | null) => {
-    setSaving(true);
-    try {
-      await apiClient.shopifyStores.update({ name: next, storeId: store.id });
-      toast.success(next === null ? "Using the Shopify name" : "Store renamed");
-      onSaved();
-    } catch (cause) {
-      toast.error("Could not rename the store", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    save(name.trim());
-  };
-  const unchanged = name.trim() === store.name || name.trim() === "";
+const DISABLED_ENVIRONMENT_OPTIONS = ENVIRONMENT_OPTIONS.map((option) => ({
+  ...option,
+  disabled: true,
+}));
 
-  return (
-    <form onSubmit={submit}>
-      <Field className="gap-1.5">
-        <FieldLabel htmlFor="store-name">Store name</FieldLabel>
-        <div className="flex items-start gap-2">
-          <Input
-            autoComplete="off"
-            className="flex-1"
-            id="store-name"
-            maxLength={120}
-            onChange={(event) => setName(event.target.value)}
-            value={name}
-          />
-          <Button
-            aria-label="Save store name"
-            disabled={saving || unchanged}
-            type="submit"
-          >
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </div>
-        <FieldDescription className="flex items-center gap-1.5 text-xs">
-          {store.nameCustomized
-            ? "Your name is kept when the store is checked."
-            : "Taken from Shopify on each health check until you rename it."}
-          {store.nameCustomized ? (
-            <Button
-              className="h-auto p-0 text-xs"
-              disabled={saving}
-              onClick={() => save(null)}
-              type="button"
-              variant="link"
-            >
-              <RotateCcw className="size-3" />
-              Use the Shopify name
-            </Button>
-          ) : null}
-        </FieldDescription>
-      </Field>
-    </form>
-  );
-};
-
-/** Domain and token of a store connected by a pasted token, checked on save. */
-const TokenCredentials = ({
-  onSaved,
+const SecretField = ({
+  draft,
   store,
-}: {
-  onSaved: () => void;
-  store: Store;
-}) => {
-  const [shopDomain, setShopDomain] = useState(store.shopDomain);
-  const [accessToken, setAccessToken] = useState("");
-  const [saving, setSaving] = useState(false);
-  useEffect(() => setShopDomain(store.shopDomain), [store.shopDomain]);
-
-  const domain = shopDomain.trim().toLowerCase();
-  const domainChanged = domain !== "" && domain !== store.shopDomain;
-  const tokenEntered = accessToken.trim().length >= 8;
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await apiClient.shopifyStores.updateCredentials({
-        ...(tokenEntered ? { accessToken: accessToken.trim() } : {}),
-        ...(domainChanged ? { shopDomain: domain } : {}),
-        storeId: store.id,
-      });
-      setAccessToken("");
-      toast.success("Credentials saved", {
-        description: `Shopify accepted them for ${domain}.`,
-      });
-      onSaved();
-    } catch (cause) {
-      toast.error("Could not save the credentials", {
-        description: getApiErrorMessage(cause, "Nothing was changed."),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form className="flex flex-col gap-3" onSubmit={submit}>
-      <Field className="gap-1.5">
-        <FieldLabel htmlFor="store-domain">Store domain</FieldLabel>
-        <Input
-          autoComplete="off"
-          className="text-[13px] tabular-nums"
-          id="store-domain"
-          onChange={(event) => setShopDomain(event.target.value)}
-          placeholder="your-store.myshopify.com"
-          spellCheck={false}
-          value={shopDomain}
-        />
-      </Field>
-      <Field className="gap-1.5">
-        <div className="flex items-center gap-2">
-          <FieldLabel className="flex-1" htmlFor="store-token">
-            Access token
-          </FieldLabel>
-          {store.status === "DISCONNECTED" ? null : (
-            <CopySecretButton secret="accessToken" store={store} />
-          )}
-        </div>
+  secret,
+  hasSavedValue,
+  placeholder,
+}: EditFieldProps & {
+  secret: StoreSecret;
+  hasSavedValue: boolean;
+  placeholder: string;
+}) => (
+  <Field className="gap-1.5">
+    <FieldLabel htmlFor={secret}>{SECRET_LABELS[secret]}</FieldLabel>
+    <div className="flex items-center gap-2 [&_[data-slot=button]]:h-8">
+      <div className="min-w-0 flex-1">
         <SecretInput
-          helper="Leave empty to keep the current token. Shopify checks the domain and token before anything is saved."
-          helperId="store-token-helper"
-          id="store-token"
-          onChange={(event) => setAccessToken(event.target.value)}
-          placeholder="•••••••• (saved — paste to replace)"
-          value={accessToken}
+          className="text-sm"
+          disabled={draft.saving}
+          helper={null}
+          id={secret}
+          maxLength={512}
+          minLength={8}
+          onChange={(event) => draft.change(secret, event.target.value)}
+          placeholder={hasSavedValue ? "••••••••" : placeholder}
+          value={draft.values[secret]}
         />
-      </Field>
-      <Button
-        className="self-start"
-        disabled={saving || !(domainChanged || tokenEntered)}
-        type="submit"
-      >
-        {saving ? "Checking with Shopify…" : "Save and verify"}
-      </Button>
-    </form>
-  );
-};
+      </div>
+      <CopySecretButton
+        disabled={!hasSavedValue || draft.saving || draft.values[secret] !== ""}
+        secret={secret}
+        store={store}
+      />
+    </div>
+  </Field>
+);
 
-/** Read-only domain for stores whose token the toolkit obtains itself. */
-const ManagedCredentials = ({ store }: { store: Store }) => (
-  <div className="flex flex-col gap-3">
+export const WebhookSecretField = ({
+  canManage,
+  draft,
+  store,
+}: EditFieldProps & { canManage: boolean }) =>
+  canManage ? (
+    <SecretField
+      draft={draft}
+      hasSavedValue={store.hasWebhookSecret}
+      placeholder="Paste webhook signing secret"
+      secret="webhookSecret"
+      store={store}
+    />
+  ) : (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="font-semibold text-base">Webhook secret</h3>
+      <span className="text-sm">
+        {store.hasWebhookSecret ? "Secret set" : "Missing"}
+      </span>
+    </div>
+  );
+
+export const StoreDetailsForm = ({ draft, store }: EditFieldProps) => (
+  <div className="flex flex-col gap-3.5">
+    <Field className="gap-1.5">
+      <FieldLabel htmlFor="store-name">Store name</FieldLabel>
+      <Input
+        autoComplete="off"
+        disabled={draft.saving}
+        id="store-name"
+        maxLength={120}
+        onChange={(event) => draft.change("name", event.target.value)}
+        placeholder={draft.resetName ? "Use the Shopify name" : undefined}
+        value={draft.resetName ? "" : draft.values.name}
+      />
+      {store.nameCustomized ? (
+        <Button
+          className="h-auto w-fit! p-0 text-xs"
+          disabled={draft.saving}
+          onClick={() => draft.setResetName(!draft.resetName)}
+          type="button"
+          variant="link"
+        >
+          <RotateCcw className="size-3" />
+          {draft.resetName ? "Undo name reset" : "Use the Shopify name"}
+        </Button>
+      ) : null}
+    </Field>
     <Field className="gap-1.5">
       <FieldLabel htmlFor="store-domain">Store domain</FieldLabel>
       <Input
-        className="text-[13px] tabular-nums"
+        autoComplete="off"
+        className="text-sm tabular-nums"
+        disabled={draft.saving}
         id="store-domain"
-        readOnly
-        value={store.shopDomain}
+        onChange={(event) => draft.change("shopDomain", event.target.value)}
+        placeholder="your-store.myshopify.com"
+        readOnly={store.strategy !== "STATIC_TOKEN"}
+        spellCheck={false}
+        value={draft.values.shopDomain}
       />
     </Field>
-    <Field className="gap-1.5">
-      <div className="flex items-center gap-2">
-        <FieldLabel className="flex-1">Access token</FieldLabel>
-        {store.status === "DISCONNECTED" ? null : (
-          <CopySecretButton secret="accessToken" store={store} />
-        )}
-      </div>
-      <FieldDescription className="text-xs">
-        Issued and renewed by the toolkit through the app. To change the domain
-        or token, reconnect the store.
-      </FieldDescription>
+    <Field className="items-start gap-1.5">
+      <span className="font-medium text-sm">Environment</span>
+      <SegmentedControl
+        aria-label="Environment"
+        className="w-fit max-w-full flex-wrap"
+        onValueChange={(value) => draft.change("environment", value)}
+        options={
+          draft.saving ? DISABLED_ENVIRONMENT_OPTIONS : ENVIRONMENT_OPTIONS
+        }
+        value={draft.values.environment}
+      />
     </Field>
-  </div>
-);
-
-/** The editable name, domain and access token of a store. */
-export const StoreDetailsForm = ({
-  onSaved,
-  store,
-}: {
-  onSaved: () => void;
-  store: Store;
-}) => (
-  <section className="flex flex-col gap-3.5">
-    <h3 className="font-semibold text-sm leading-[1.2]">Details</h3>
-    <NameField onSaved={onSaved} store={store} />
     {store.strategy === "STATIC_TOKEN" ? (
-      <TokenCredentials onSaved={onSaved} store={store} />
+      <SecretField
+        draft={draft}
+        hasSavedValue={store.status !== "DISCONNECTED"}
+        placeholder="Paste Admin API access token"
+        secret="accessToken"
+        store={store}
+      />
     ) : (
-      <ManagedCredentials store={store} />
+      <Field className="gap-1.5">
+        <FieldLabel htmlFor="managed-access-token">Access token</FieldLabel>
+        <div className="flex items-center gap-2 [&_[data-slot=button]]:size-8">
+          <Input
+            className="min-w-0 flex-1"
+            id="managed-access-token"
+            readOnly
+            value={store.status === "DISCONNECTED" ? "" : "••••••••"}
+          />
+          <CopySecretButton
+            disabled={draft.saving || store.status === "DISCONNECTED"}
+            secret="accessToken"
+            store={store}
+          />
+        </div>
+      </Field>
     )}
-  </section>
+  </div>
 );

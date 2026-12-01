@@ -43,7 +43,6 @@ import {
   useState,
 } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
-import { firstQueryKey, writeFlag } from "../lib/onboarding";
 import { useStores } from "../lib/queries";
 import { useAppTheme } from "../lib/use-app-theme";
 import type { Store } from "../stores/store-labels";
@@ -246,21 +245,11 @@ function Console({
     pending?.resolve(confirmed);
     setPending(null);
   };
-  const recordOutcome = useCallback(
-    (next: ExecutionOutcome) => {
-      setOutcome(next);
-      if (next.kind === "response") {
-        writeFlag(firstQueryKey(organizationId), true);
-      }
-    },
-    [organizationId]
-  );
-
   const fetcher = useConsoleFetcher({
     apiVersion,
     confirmMutation,
     costDebug,
-    onOutcome: recordOutcome,
+    onOutcome: setOutcome,
     storeId,
   });
   const savedQueries = useMemo(

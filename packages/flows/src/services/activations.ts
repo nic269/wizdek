@@ -8,7 +8,7 @@ import {
   matchesWebhookTopic,
   verifyShopifyWebhookHmac,
 } from "@repo/shopify/webhooks";
-import type { FlowNode } from "../definition/schema";
+import { type FlowNode, flowDefinitionSchema } from "../definition/schema";
 import { FLOW_SCHEDULE_JOB } from "../engine/schedule-job";
 import { builtInRegistry } from "../nodes";
 import type { NodeRegistry } from "../registry/registry";
@@ -81,7 +81,8 @@ export const listActivations = (scope: FlowScope) =>
 const tearDown = async (
   activation: FlowActivationRecord,
   organizationId: string,
-  dependencies: ActivationDependencies
+  dependencies: ActivationDependencies,
+  requireScheduleCleanup = false
 ): Promise<void> => {
   if (activation.webhookSubscriptionId) {
     const client = await (dependencies.createStoreClient ?? createStoreClient)({
@@ -89,6 +90,10 @@ const tearDown = async (
       storeId: activation.storeId,
     });
     await deleteWebhookSubscription(client, activation.webhookSubscriptionId);
+  }
+  if (requireScheduleCleanup) {
+    await dependencies.jobs.unschedule(FLOW_SCHEDULE_JOB, activation.id);
+    return;
   }
   // Removing a schedule that does not exist is harmless.
   await dependencies.jobs
@@ -152,31 +157,44 @@ export const activateFlow = async (
   }
 
   const key = { flowId_storeId: { flowId: scope.flowId, storeId: store.id } };
-  const existing = await prisma.flowActivation.findUnique({ where: key });
-  if (existing) {
-    await tearDown(existing, scope.organizationId, dependencies).catch(
-      () => undefined
-    );
-  }
-  const activation = await prisma.flowActivation.upsert({
-    create: {
+  // Reserve this store/flow pair while its external setup is in flight. The
+  // lease expires so an interrupted worker can be recovered by activating again.
+  const reservedUntil = new Date(Date.now() + 5 * 60_000);
+  const { activation, existing } = await prisma.$transaction(async (db) => {
+    const connected = await db.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM shopify_store WHERE id = ${store.id} AND "organizationId" = ${scope.organizationId} AND status = 'CONNECTED' FOR UPDATE`;
+    if (!connected.length) {
+      throw new FlowServiceError(
+        "STORE_NOT_AVAILABLE",
+        "The store is not connected."
+      );
+    }
+    const previous = await db.flowActivation.findUnique({ where: key });
+    if (previous?.reservedUntil && previous.reservedUntil > new Date()) {
+      throw new FlowServiceError(
+        "ACTIVATION_BUSY",
+        "This activation is already being prepared."
+      );
+    }
+    const data = {
       activatedById: input.actorId,
-      flowId: scope.flowId,
       flowVersionId: version.id,
-      status: "INACTIVE",
-      storeId: store.id,
-    },
-    update: {
-      activatedById: input.actorId,
-      error: null,
-      flowVersionId: version.id,
-      status: "INACTIVE",
-      webhookSubscriptionId: null,
-    },
-    where: key,
+      reservedUntil,
+      status: "INACTIVE" as const,
+    };
+    const reserved = await db.flowActivation.upsert({
+      create: { ...data, flowId: scope.flowId, storeId: store.id },
+      update: { ...data, error: null },
+      where: key,
+    });
+    return { activation: reserved, existing: previous };
   });
 
   try {
+    if (existing) {
+      await tearDown(existing, scope.organizationId, dependencies);
+    }
     let webhookSubscriptionId: string | null = null;
     if (trigger.type === WEBHOOK_TRIGGER) {
       const client = await (
@@ -195,12 +213,12 @@ export const activateFlow = async (
         timezone: String(trigger.config.timezone ?? "UTC"),
       });
     }
-    return await finishActivation(activation.id, {
+    return await finishActivation(activation.id, reservedUntil, {
       data: { status: "ACTIVE", webhookSubscriptionId },
       event: { actorId: input.actorId, flowName: flow.name, scope, store },
     });
   } catch (error) {
-    return finishActivation(activation.id, {
+    return finishActivation(activation.id, reservedUntil, {
       data: { error: describe(error), status: "FAILED" },
       event: { actorId: input.actorId, flowName: flow.name, scope, store },
     });
@@ -213,6 +231,7 @@ export const activateFlow = async (
  */
 const finishActivation = (
   activationId: string,
+  reservedUntil: Date,
   outcome: {
     data: Prisma.FlowActivationUpdateInput;
     event: {
@@ -225,8 +244,8 @@ const finishActivation = (
 ) =>
   prisma.$transaction(async (transaction) => {
     const activation = await transaction.flowActivation.update({
-      data: outcome.data,
-      where: { id: activationId },
+      data: { ...outcome.data, reservedUntil: null },
+      where: { id: activationId, reservedUntil },
     });
     await recordFlowAudit(transaction, {
       action: "flow.activated",
@@ -246,12 +265,13 @@ const finishActivation = (
 /** Turns a flow off for a store. Doing it twice is harmless. */
 export const deactivateFlow = async (
   scope: FlowScope,
-  input: { actorId: string; storeId: string },
+  input: { actorId: string; storeId: string; permanent?: boolean },
   dependencies: ActivationDependencies
 ): Promise<FlowActivationRecord | null> => {
   const activation = await prisma.flowActivation.findFirst({
     include: {
       flow: { select: { name: true } },
+      flowVersion: { select: { definition: true } },
       store: { select: { shopDomain: true } },
     },
     where: {
@@ -262,11 +282,31 @@ export const deactivateFlow = async (
   if (!activation) {
     return null;
   }
+  if (activation.reservedUntil && activation.reservedUntil > new Date()) {
+    throw new FlowServiceError(
+      "ACTIVATION_BUSY",
+      "Wait for this activation to finish before turning it off."
+    );
+  }
   let error: string | null = null;
-  if (activation.status !== "INACTIVE") {
+  if (
+    activation.status !== "INACTIVE" ||
+    activation.reservedUntil ||
+    activation.webhookSubscriptionId
+  ) {
     try {
-      await tearDown(activation, scope.organizationId, dependencies);
+      const schedule =
+        input.permanent &&
+        (activation.status === "ACTIVE" || !!activation.reservedUntil) &&
+        !activation.webhookSubscriptionId &&
+        flowDefinitionSchema
+          .safeParse(activation.flowVersion.definition)
+          .data?.nodes.some((node) => node.type === SCHEDULE_TRIGGER);
+      await tearDown(activation, scope.organizationId, dependencies, schedule);
     } catch (cause) {
+      if (input.permanent) {
+        throw cause;
+      }
       // The flow is still turned off here, which stops deliveries from
       // starting runs; the leftover subscription is reported.
       error = `Deactivated, but the subscription could not be removed in Shopify: ${describe(cause)}`;
@@ -275,8 +315,17 @@ export const deactivateFlow = async (
   const wasOn = activation.status !== "INACTIVE";
   return prisma.$transaction(async (transaction) => {
     const updated = await transaction.flowActivation.update({
-      data: { error, status: "INACTIVE", webhookSubscriptionId: null },
-      where: { id: activation.id },
+      data: {
+        error,
+        reservedUntil: null,
+        status: "INACTIVE",
+        webhookSubscriptionId: error ? activation.webhookSubscriptionId : null,
+      },
+      where: {
+        id: activation.id,
+        reservedUntil: activation.reservedUntil,
+        updatedAt: activation.updatedAt,
+      },
     });
     // Turning off what is already off changes nothing worth recording.
     if (wasOn) {
@@ -300,15 +349,23 @@ export const deactivateFlow = async (
 export const deactivateStoreActivations = async (
   store: { id: string; organizationId: string },
   dependencies: ActivationDependencies,
-  actorId: string
+  actorId: string,
+  permanent = false
 ): Promise<void> => {
   const activations = await prisma.flowActivation.findMany({
-    where: { status: { not: "INACTIVE" }, storeId: store.id },
+    where: {
+      OR: [
+        { status: { not: "INACTIVE" } },
+        { reservedUntil: { not: null } },
+        { webhookSubscriptionId: { not: null } },
+      ],
+      storeId: store.id,
+    },
   });
   for (const activation of activations) {
     await deactivateFlow(
       { flowId: activation.flowId, organizationId: store.organizationId },
-      { actorId, storeId: store.id },
+      { actorId, permanent, storeId: store.id },
       dependencies
     );
   }

@@ -57,7 +57,7 @@ export const PageHeader = ({
   className,
 }: {
   title: ReactNode;
-  /** `display` is the 28px greeting size used on the dashboard. */
+  /** `display` gives a greeting extra space above its description. */
   size?: "display" | "title" | undefined;
   description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
@@ -80,14 +80,7 @@ export const PageHeader = ({
         </SectionLabel>
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        <h1
-          className={cn(
-            "m-0 font-semibold text-foreground",
-            size === "display"
-              ? "text-[28px] leading-[34px] tracking-[-0.025em]"
-              : "text-[20px] leading-7 tracking-[-0.018em]"
-          )}
-        >
+        <h1 className="m-0 font-semibold text-foreground text-xl leading-7 tracking-tight">
           {title}
         </h1>
         {titleAdornment}
@@ -95,7 +88,7 @@ export const PageHeader = ({
       {description ? (
         <p
           className={cn(
-            "max-w-[640px] text-pretty text-[13px] text-muted-foreground leading-normal",
+            "max-w-[640px] text-pretty text-muted-foreground text-sm leading-normal",
             size === "display" ? "mt-1.5" : "mt-1"
           )}
         >
@@ -108,7 +101,7 @@ export const PageHeader = ({
   </header>
 );
 
-/** A section heading inside a page: 16/600 title with optional actions. */
+/** A section heading with optional actions. */
 export const SectionHeader = ({
   title,
   description,
@@ -122,11 +115,11 @@ export const SectionHeader = ({
 }) => (
   <div className={cn("flex flex-wrap items-end gap-3", className)}>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <h2 className="m-0 font-semibold text-[15px] leading-[22px] tracking-[-0.01em]">
+      <h2 className="m-0 font-semibold text-sm leading-[22px] tracking-[-0.01em]">
         {title}
       </h2>
       {description ? (
-        <p className="text-[13px] text-muted-foreground leading-normal">
+        <p className="text-muted-foreground text-sm leading-normal">
           {description}
         </p>
       ) : null}

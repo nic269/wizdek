@@ -6,6 +6,7 @@ export * from "./environment";
 export * from "./errors";
 export * from "./health-check";
 export * from "./oauth-connection";
+export * from "./save-store-settings";
 export * from "./store-client";
 export * from "./store-repository";
 export * from "./store-settings";

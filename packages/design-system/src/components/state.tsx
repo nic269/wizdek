@@ -68,7 +68,7 @@ export const InlineAlert = ({
     <span className="mt-px shrink-0 [&_svg]:size-[17px]">
       {icon ?? ALERT_ICONS[tone]}
     </span>
-    <div className="min-w-0 flex-1 text-[13px] leading-normal">
+    <div className="min-w-0 flex-1 text-sm leading-normal">
       {title ? <strong className="font-semibold">{title}</strong> : null}
       {title && children ? " " : null}
       {children}
@@ -93,7 +93,7 @@ export const ErrorAlert = ({
     action={
       onRetry ? (
         <Button
-          className="text-(--alert-danger-fg) text-[12.5px]"
+          className="text-(--alert-danger-fg) text-sm"
           onClick={onRetry}
           size="xs"
           type="button"
@@ -133,7 +133,7 @@ export const ReadOnlyBanner = ({
 }) => (
   <div
     className={cn(
-      "flex items-center gap-2.5 rounded-menu border border-border bg-sunken px-3.5 py-2.5 text-[13px] text-foreground-2 leading-[1.45] [&_strong]:font-semibold",
+      "flex items-center gap-2.5 rounded-menu border border-border bg-sunken px-3.5 py-2.5 text-foreground-2 text-sm leading-[1.45] [&_strong]:font-semibold",
       className
     )}
     role="note"

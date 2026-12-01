@@ -409,6 +409,26 @@ describe("webhook-triggered flows", () => {
     await expect(listActivations(scope)).resolves.toHaveLength(1);
   });
 
+  it("recovers a stale activation reservation and removes an already-absent subscription", async () => {
+    const workspace = await createWorkspace();
+    const scope = await saveFlow(workspace, webhookFlow());
+    const input = { actorId: workspace.userId, storeId: workspace.storeId };
+    const deps = { jobs: createJobs() };
+    const activation = await activateFlow(scope, input, deps);
+    const sub = activation.webhookSubscriptionId ?? "";
+    expect(server.webhookSubscriptions.delete(sub)).toBe(true);
+    await prisma.flowActivation.update({
+      data: { reservedUntil: new Date(Date.now() - 1000), status: "INACTIVE" },
+      where: { id: activation.id },
+    });
+    const recovered = await activateFlow(scope, input, deps);
+    expect(recovered).toMatchObject({ reservedUntil: null, status: "ACTIVE" });
+    expect(recovered.webhookSubscriptionId).not.toBe(sub);
+    expect(
+      server.webhookSubscriptions.has(recovered.webhookSubscriptionId ?? "")
+    ).toBe(true);
+  });
+
   it("refuses activation without a signing secret, a public address or a suitable trigger", async () => {
     const jobs = createJobs();
     const withoutSecret = await createWorkspace("static");

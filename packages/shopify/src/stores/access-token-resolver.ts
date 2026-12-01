@@ -26,7 +26,18 @@ export const TOKEN_RENEWAL_MARGIN_MS = 5 * 60 * 1000;
 /** Room for one token request (30 s) plus the queries around it. */
 const RENEWAL_TRANSACTION_TIMEOUT_MS = 45_000;
 
-export type ResolveAccessTokenOptions = ShopifyTokenRequestOptions;
+export type ResolveAccessTokenOptions = ShopifyTokenRequestOptions & {
+  recordRejection?: boolean;
+};
+
+const requireEnabled = (store: ShopifyStoreWithApp) => {
+  if (store.status === "DISCONNECTED") {
+    throw new StoreReconnectRequiredError(
+      store.id,
+      "This store is disconnected."
+    );
+  }
+};
 
 const isUsable = (
   token: ShopifyTokenRecord | null
@@ -90,6 +101,12 @@ const renewUnderLock = (
     async (transaction: DbClient) => {
       await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${store.id}, 0))::text AS locked`;
 
+      requireEnabled(
+        await getStore(
+          { organizationId: store.organizationId, storeId: store.id },
+          transaction
+        )
+      );
       const current = await findActiveToken(store.id, transaction);
       if (isUsable(current)) {
         return decryptSecret(current.accessTokenEncrypted);
@@ -124,6 +141,7 @@ export const resolveAccessToken = async (
   options: ResolveAccessTokenOptions = {}
 ): Promise<string> => {
   const store = await getStore(scope);
+  requireEnabled(store);
   const current = await findActiveToken(store.id);
 
   if (isUsable(current)) {
@@ -147,7 +165,9 @@ export const resolveAccessToken = async (
       throw error;
     }
     // Recorded outside the renewal transaction, which has rolled back.
-    await markStoreReconnectRequired(scope, error.message);
+    if (options.recordRejection !== false) {
+      await markStoreReconnectRequired(scope, error.message);
+    }
     throw error instanceof StoreReconnectRequiredError
       ? error
       : new StoreReconnectRequiredError(store.id, error.message);

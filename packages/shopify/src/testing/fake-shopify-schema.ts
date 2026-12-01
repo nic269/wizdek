@@ -69,6 +69,7 @@ export const fakeShopifySchema = buildSchema(`
   type Query {
     bulkOperation(id: ID!): BulkOperation
     publicApiVersions: [ApiVersion!]!
+    webhookSubscription(id: ID!): WebhookSubscription
     shop: Shop!
     currentAppInstallation: AppInstallation!
     order(id: ID!): Order

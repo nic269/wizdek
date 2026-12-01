@@ -3,7 +3,11 @@ import { ShopifyGraphqlError, ShopifyTransportError } from "../admin/errors";
 import { ShopifyOAuthError } from "../oauth/token-endpoint";
 import { StoreReconnectRequiredError } from "./errors";
 import { createStoreClient, type StoreClientOptions } from "./store-client";
-import { getStore, type StoreScope, updateStore } from "./store-repository";
+import {
+  getStore,
+  type StoreScope,
+  updateStoreIfEnabled,
+} from "./store-repository";
 
 export const HEALTH_CHECK_TIMEOUT_MS = 15_000;
 
@@ -81,7 +85,7 @@ export const runStoreHealthCheck = async (
         timeoutMs: HEALTH_CHECK_TIMEOUT_MS,
       })
     );
-    await updateStore(scope, {
+    const updated = await updateStoreIfEnabled(scope, {
       connectedAt: client.store.connectedAt ?? checkedAt,
       currencyCode: details.currencyCode,
       lastHealthCheckAt: checkedAt,
@@ -90,6 +94,9 @@ export const runStoreHealthCheck = async (
       scopes: details.scopes,
       status: "CONNECTED",
     });
+    if (!updated.count) {
+      return { error: "This store is disconnected.", ok: false };
+    }
     return { ...details, ok: true };
   } catch (error) {
     if (!isExpectedFailure(error)) {
@@ -97,7 +104,7 @@ export const runStoreHealthCheck = async (
     }
     // Confirms the store still exists before recording against it.
     await getStore(scope);
-    await updateStore(scope, {
+    await updateStoreIfEnabled(scope, {
       lastHealthCheckAt: checkedAt,
       lastHealthCheckError: error.message,
     });

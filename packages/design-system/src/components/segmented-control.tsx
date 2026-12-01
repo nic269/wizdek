@@ -47,7 +47,7 @@ export const SegmentedControl = <Value extends string>({
     {options.map((option) => (
       <ToggleGroupItem
         className={cn(
-          "h-[26px] min-w-0 gap-1.5 rounded-md! px-2.5! font-medium text-[12.5px] text-muted-foreground hover:bg-transparent hover:text-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,.06)] [&_svg:not([class*='size-'])]:size-3.5",
+          "h-[26px] min-w-0 gap-1.5 rounded-md! px-2.5! font-medium text-muted-foreground text-sm hover:bg-transparent hover:text-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,.06)] [&_svg:not([class*='size-'])]:size-3.5",
           size === "sm" && "h-[22px] px-2! text-xs"
         )}
         disabled={option.disabled}
@@ -57,7 +57,7 @@ export const SegmentedControl = <Value extends string>({
         {option.icon}
         {option.label}
         {option.count === undefined ? null : (
-          <span className="text-[11px] text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {option.count}
           </span>
         )}

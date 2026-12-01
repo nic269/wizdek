@@ -9,6 +9,19 @@ export const apiVersionSchema = z
   .string()
   .regex(/^(\d{4}-\d{2}|unstable)$/, "Use a version like 2026-07.");
 
+export const apiVersionsResponse = dataEnvelope(
+  z.object({
+    current: z.string(),
+    versions: z.array(
+      z.object({
+        displayName: z.string(),
+        handle: z.string(),
+        supported: z.boolean(),
+      })
+    ),
+  })
+);
+
 const variablesSchema = z
   .record(z.string(), z.unknown())
   .refine(
@@ -68,18 +81,5 @@ export const shopifyGraphqlContract = {
       summary: "List the Admin API versions a store offers",
     })
     .input(storeIdInput)
-    .output(
-      dataEnvelope(
-        z.object({
-          current: z.string(),
-          versions: z.array(
-            z.object({
-              displayName: z.string(),
-              handle: z.string(),
-              supported: z.boolean(),
-            })
-          ),
-        })
-      )
-    ),
+    .output(apiVersionsResponse),
 };

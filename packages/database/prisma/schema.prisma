@@ -566,6 +566,7 @@ model FlowRun {
   items        FlowRunItem[]
 
   @@unique([flowId, number])
+  @@index([storeId, status])
   @@index([flowId, createdAt])
   @@index([organizationId, createdAt])
   @@map("flow_run")
@@ -624,6 +625,8 @@ model FlowActivation {
   storeId               String
   flowVersionId         String
   status                FlowActivationStatus
+  /// Held during external webhook or schedule setup, released on completion.
+  reservedUntil         DateTime?
   webhookSubscriptionId String?
   error                 String?              @db.Text
   activatedById         String?

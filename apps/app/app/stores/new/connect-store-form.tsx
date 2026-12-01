@@ -8,7 +8,7 @@ import {
   CircleCheck,
   CircleX,
   Clock,
-  Copy,
+  CopyAction,
   cn,
   type Environment,
   ErrorAlert,
@@ -43,8 +43,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useActiveOrganization } from "../../lib/active-organization";
 import { OptionSelect } from "../../lib/option-select";
 import { useShopifyApps } from "../../lib/queries";
-import { ENVIRONMENT_OPTIONS } from "../store-drawer";
-import type { ShopifyApp } from "../store-labels";
+import { ENVIRONMENT_OPTIONS, type ShopifyApp } from "../store-labels";
 
 type Method = "token" | "creds" | "oauth";
 
@@ -62,6 +61,7 @@ interface ConnectResult {
 /** The API accepts ten domains per request; longer lists go in chunks. */
 const DOMAINS_PER_REQUEST = 10;
 const DOMAIN_SEPARATOR = /[\s,]+/;
+const SHOPIFY_SUFFIX_PATTERN = /\.myshopify\.com$/i;
 const SHOPIFY_SUFFIX = ".myshopify.com";
 
 /** "your-store" or "your-store.myshopify.com" both mean the same store. */
@@ -141,7 +141,7 @@ const DomainInput = ({
       <InputGroupInput
         aria-label={label}
         autoComplete="off"
-        className="text-[13px] tabular-nums"
+        className="text-sm tabular-nums"
         id={id}
         onChange={(event) => onChange(event.target.value)}
         placeholder="your-store"
@@ -151,7 +151,7 @@ const DomainInput = ({
       />
       <InputGroupAddon
         align="inline-end"
-        className="h-full self-stretch rounded-none border-input border-l bg-sunken px-2.5 text-[13px] text-muted-foreground tabular-nums"
+        className="h-full self-stretch rounded-none border-input border-l bg-sunken px-2.5 text-muted-foreground text-sm tabular-nums"
       >
         {SHOPIFY_SUFFIX}
       </InputGroupAddon>
@@ -167,7 +167,7 @@ const EnvironmentField = ({
   value: Environment;
 }) => (
   <div className="flex flex-col gap-1.5">
-    <span className="font-medium text-[13px]">Environment</span>
+    <span className="font-medium text-sm">Environment</span>
     <SegmentedControl
       aria-label="Environment"
       className="self-start"
@@ -261,10 +261,10 @@ const MethodCards = ({
               value={option.value}
             />
           </span>
-          <span className="text-[12.5px] text-muted-foreground leading-[1.45]">
+          <span className="text-muted-foreground text-sm leading-[1.45]">
             {option.best}
           </span>
-          <span className="flex items-center gap-[5px] font-medium text-[11.5px] text-foreground-2 leading-[1.3]">
+          <span className="flex items-center gap-[5px] font-medium text-foreground-2 text-xs leading-[1.3]">
             <Clock className="size-3 text-muted-foreground" />
             {option.time}
           </span>
@@ -286,7 +286,7 @@ const MethodGuide = ({
       <Info className="size-4 text-muted-foreground" />
       Which method?
     </h2>
-    <p className="text-[12.5px] text-muted-foreground leading-[1.45]">
+    <p className="text-muted-foreground text-sm leading-[1.45]">
       Pick the sentence that matches your situation.
     </p>
     {GUIDE.map((entry) => (
@@ -302,7 +302,7 @@ const MethodGuide = ({
         onClick={() => onPick(entry.method)}
         variant="outline"
       >
-        <span className="text-[13px] leading-[1.45]">{entry.situation}</span>
+        <span className="text-sm leading-[1.45]">{entry.situation}</span>
         <span className="font-semibold text-accent-ink text-xs leading-none">
           → {entry.answer}
         </span>
@@ -323,10 +323,8 @@ const ResultList = ({ results }: { results: ConnectResult[] }) => (
         ) : (
           <CircleX className="size-[15px] text-(--status-danger-dot)" />
         )}
-        <span className="flex-1 text-[13px] tabular-nums">
-          {result.shopDomain}
-        </span>
-        <span className="text-[12.5px] text-muted-foreground leading-[1.3]">
+        <span className="flex-1 text-sm tabular-nums">{result.shopDomain}</span>
+        <span className="text-muted-foreground text-sm leading-[1.3]">
           {result.ok
             ? `Connected · ${result.store?.scopes.length ?? 0} scopes`
             : result.error}
@@ -338,19 +336,28 @@ const ResultList = ({ results }: { results: ConnectResult[] }) => (
 
 /** Shared submit state of the three forms: busy flag and the last error. */
 const useConnect = (organizationId: string) => {
+  const { refresh } = useActiveOrganization();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const run =
-    (action: (organizationId: string) => Promise<void>) =>
+    (loading: string, action: (organizationId: string) => Promise<string>) =>
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       setError(null);
       setIsSubmitting(true);
       try {
-        await action(organizationId);
+        const request = action(organizationId);
+        toast.promise(request, {
+          error: (cause) =>
+            getApiErrorMessage(cause, "Could not complete the connection."),
+          loading,
+          success: (message) => message,
+        });
+        await request;
       } catch (cause) {
         setError(getApiErrorMessage(cause, "Could not connect the store."));
       } finally {
+        await refresh();
         setIsSubmitting(false);
       }
     };
@@ -365,8 +372,8 @@ const FormIntro = ({
   title: string;
 }) => (
   <div>
-    <h2 className="font-semibold text-[15px] leading-[1.3]">{title}</h2>
-    <p className="mt-0.5 text-[13px] text-muted-foreground leading-normal">
+    <h2 className="font-semibold text-sm leading-[1.3]">{title}</h2>
+    <p className="mt-0.5 text-muted-foreground text-sm leading-normal">
       {children}
     </p>
   </div>
@@ -389,20 +396,20 @@ const TokenForm = ({
   organizationId,
 }: MethodFormProps) => {
   const router = useRouter();
-  const [shopDomain, setShopDomain] = useState(initialShop);
+  const [shopDomain, setShopDomain] = useState(() =>
+    initialShop.replace(SHOPIFY_SUFFIX_PATTERN, "")
+  );
   const [accessToken, setAccessToken] = useState("");
   const { error, isSubmitting, run } = useConnect(organizationId);
-  const submit = run(async (id) => {
-    const { data } = await apiClient.shopifyStores.connectStaticToken({
+  const submit = run("Connecting store…", async (id) => {
+    await apiClient.shopifyStores.connectStaticToken({
       accessToken,
       environment,
       organizationId: id,
       shopDomain: toShopDomain(shopDomain),
     });
-    toast.success("Store connected", {
-      description: `Token verified · ${data.scopes.length} scopes granted`,
-    });
     router.push("/stores");
+    return "Store connected";
   });
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
@@ -466,7 +473,8 @@ const CredentialsForm = ({
       domainList.split(DOMAIN_SEPARATOR).map(toShopDomain).filter(Boolean)
     ),
   ];
-  const submit = run(async (id) => {
+  const submit = run("Connecting stores…", async (id) => {
+    let connected = 0;
     setResults([]);
     for (let start = 0; start < domains.length; start += DOMAINS_PER_REQUEST) {
       const { data } = await apiClient.shopifyStores.connectClientCredentials({
@@ -475,8 +483,14 @@ const CredentialsForm = ({
         organizationId: id,
         shopDomains: domains.slice(start, start + DOMAINS_PER_REQUEST),
       });
+      connected += data.filter((result) => result.ok).length;
       setResults((current) => [...current, ...data]);
     }
+    const summary = `${connected} of ${domains.length} stores connected`;
+    if (connected !== domains.length) {
+      throw new Error(summary);
+    }
+    return summary;
   });
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
@@ -497,7 +511,7 @@ const CredentialsForm = ({
         </FieldLabel>
         <Textarea
           aria-label="Shop domains"
-          className="text-[13px] tabular-nums leading-[1.6]"
+          className="text-sm tabular-nums leading-[1.6]"
           id="shop-domains"
           onChange={(event) => setDomainList(event.target.value)}
           placeholder={"store-one.myshopify.com\nstore-two.myshopify.com"}
@@ -531,14 +545,16 @@ const OAuthForm = ({
   onEnvironmentChange,
   organizationId,
 }: MethodFormProps) => {
-  const [shopDomain, setShopDomain] = useState(initialShop);
+  const [shopDomain, setShopDomain] = useState(() =>
+    initialShop.replace(SHOPIFY_SUFFIX_PATTERN, "")
+  );
   const [oauthStart, setOauthStart] = useState<OAuthStart | null>(null);
   const [redirectUrl, setRedirectUrl] = useState("");
   const { error, isSubmitting, run } = useConnect(organizationId);
   useEffect(() => {
     setRedirectUrl(`${window.location.origin}/api/shopify/oauth/callback`);
   }, []);
-  const submit = run(async (id) => {
+  const submit = run("Preparing Shopify install…", async (id) => {
     const { data } = await apiClient.shopifyStores.beginOAuth({
       appId,
       environment,
@@ -546,17 +562,8 @@ const OAuthForm = ({
       shopDomain: toShopDomain(shopDomain),
     });
     setOauthStart(data);
+    return "Install link ready";
   });
-  const copyRedirect = async () => {
-    try {
-      await navigator.clipboard.writeText(redirectUrl);
-      toast.success("Redirect URL copied", {
-        description: "Paste it into the app's allowed redirection URLs.",
-      });
-    } catch {
-      toast.error("Could not copy", { description: redirectUrl });
-    }
-  };
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
       <FormIntro title="Install through OAuth">
@@ -569,7 +576,7 @@ const OAuthForm = ({
       <div className="flex gap-2.5 rounded-menu border border-border bg-sunken px-3.5 py-3">
         <Info className="mt-0.5 size-[15px] shrink-0 text-accent-ink" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="text-[13px] leading-normal">
+          <p className="text-sm leading-normal">
             Add this redirect URL to the app's{" "}
             <strong className="font-semibold">
               Allowed redirection URL(s)
@@ -577,13 +584,13 @@ const OAuthForm = ({
             in the Shopify Dev Dashboard first.
           </p>
           <div className="flex gap-1.5">
-            <code className="min-w-0 flex-1 truncate rounded-lg border border-input bg-card px-2.5 font-mono text-[12.5px] leading-8">
+            <code className="min-w-0 flex-1 truncate rounded-lg border border-input bg-card px-2.5 font-mono text-sm leading-8">
               {redirectUrl}
             </code>
-            <Button onClick={copyRedirect} type="button" variant="outline">
-              <Copy className="size-[13px]" />
-              Copy
-            </Button>
+            <CopyAction
+              label="Copy redirect URL"
+              onCopy={() => navigator.clipboard.writeText(redirectUrl)}
+            />
           </div>
         </div>
       </div>
@@ -648,9 +655,19 @@ export function ConnectStoreForm() {
   const { organization } = useActiveOrganization();
   const organizationId = organization?.id ?? null;
   const apps = useShopifyApps(organizationId);
-  const [method, setMethod] = useState<Method>("token");
-  const [appId, setAppId] = useState("");
-  const [environment, setEnvironment] = useState<Environment>("DEV");
+  const selectedMethod = searchParams.get("method");
+  const [method, setMethod] = useState<Method>(
+    selectedMethod === "oauth" || selectedMethod === "creds"
+      ? selectedMethod
+      : "token"
+  );
+  const [appId, setAppId] = useState(searchParams.get("app") ?? "");
+  const selectedEnvironment = searchParams.get("environment");
+  const [environment, setEnvironment] = useState<Environment>(
+    selectedEnvironment === "PROD" || selectedEnvironment === "STAGING"
+      ? selectedEnvironment
+      : "DEV"
+  );
   const appList = apps.data ?? [];
   const firstAppId = appList[0]?.id;
 

@@ -28,7 +28,7 @@
 
   /* Section labels: Albert Sans 11px/600 caps, slightly tracked. */
   --label-font: var(--font-sans);
-  --label-size: 11px;
+  --label-size: var(--text-xs);
   --label-transform: uppercase;
   --label-tracking: 0.06em;
 
@@ -167,7 +167,6 @@
   --sidebar-field: #1d1e22;
   --brand-mark: oklch(0.53 0.2 292);
   --label-font: var(--font-mono);
-  --label-size: 10.5px;
   --label-transform: uppercase;
   --label-tracking: 0.07em;
   --radius: 5px;

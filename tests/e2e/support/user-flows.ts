@@ -151,7 +151,7 @@ export const createOrganization = async ({
   const firstName = page.getByLabel("Organization name", { exact: true });
   const switcher = page.getByRole("button", { name: SWITCHER_NAME });
   const openNavigation = page.getByRole("button", { name: "Open navigation" });
-  await expect(firstName.or(switcher).or(openNavigation)).toBeVisible();
+  await expect(firstName.or(switcher).or(openNavigation).first()).toBeVisible();
   // On narrow screens the switcher is in the navigation sheet, and the menu
   // button shows before the page knows whether an organization exists.
   const opened = await openShellNavigation(page);

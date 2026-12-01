@@ -83,7 +83,7 @@ export const Crumbs = ({
 }) => (
   <nav
     aria-label="Breadcrumb"
-    className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground"
+    className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-sm"
   >
     {items.map((item, index) => {
       const last = index === items.length - 1;
@@ -238,7 +238,7 @@ export const ProductionStrip = ({
 }) => (
   <div
     className={cn(
-      "flex items-center gap-2.5 border-prod-line border-b bg-prod-soft px-5 py-2 text-[12.5px] text-prod-ink",
+      "flex items-center gap-2.5 border-prod-line border-b bg-prod-soft px-5 py-2 text-prod-ink text-sm",
       className
     )}
     role="status"
@@ -265,7 +265,7 @@ export const ContextChip = ({
 }) => (
   <span
     className={cn(
-      "inline-flex h-[30px] items-center gap-2 whitespace-nowrap rounded-lg bg-card px-2.5 font-medium text-[12.5px] shadow-[0_0_0_1px_var(--input)]",
+      "inline-flex h-[30px] items-center gap-2 whitespace-nowrap rounded-lg bg-card px-2.5 font-medium text-sm shadow-[0_0_0_1px_var(--input)]",
       risk === "production" &&
         "shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)]",
       risk === "staging" && "shadow-[0_0_0_1px_var(--stg-line)]",
@@ -273,7 +273,7 @@ export const ContextChip = ({
     )}
   >
     {label ? (
-      <span className="text-[10.5px] text-faint uppercase tracking-[0.05em]">
+      <span className="text-faint text-xs uppercase tracking-[0.05em]">
         {label}
       </span>
     ) : null}

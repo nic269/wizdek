@@ -1,6 +1,6 @@
 # Connecting Shopify stores
 
-Stores belong to an organization. Anyone with the `stores:read` permission sees them; connecting, reconnecting and disconnecting need `stores:manage`, which Owners and Admins have by default. Use the organization switcher at the top of the sidebar to choose which organization you are working in.
+Stores belong to an organization. Anyone with the `stores:read` permission sees them; connecting, editing, disconnecting and deleting need `stores:manage`, which Owners and Admins have by default. Use the organization switcher at the top of the sidebar to choose which organization you are working in.
 
 ## Choosing a connection method
 
@@ -54,17 +54,20 @@ Until a secret is saved, a webhook flow cannot be activated on such a store.
 | Reconnect required | Shopify rejected the credentials (for example the app was uninstalled or the token revoked) |
 | Disconnected | Credentials were removed in the toolkit |
 
-Selecting a store opens its panel. **Check health** calls the store and refreshes its currency, granted scopes and, unless you renamed it, its name. The environment can be changed there. **Disconnect**, under the danger zone, deletes the stored tokens after a confirmation that counts the runs and activations using the store; it does not uninstall the app from the store.
+Select the store name or edit icon to open its settings. **Check health** refreshes the currency, granted scopes and Shopify name. To disconnect, turn off the **Integration** switch and confirm. This removes its access tokens, revokes store grants for functions and turns off flow activations. The store and its run history stay in the toolkit. Turn the switch on to reconnect using the store's domain, environment and connection method.
+
+The trash icon and the **Delete store** button at the bottom of the edit panel open the same confirmation. Confirming permanently deletes the toolkit's store record, credentials, store-specific function grants, flow activations and flow run history. The confirmation shows the store name and domain. Flow definitions remain available for other stores. A flow numbers its next run from the highest remaining run number, so deleted trailing numbers can be reused. If a flow run is queued or running, wait for it to finish or cancel it before deleting the store.
 
 A store marked Production carries a red PROD tag. The GraphQL console shows a red band for it and asks before sending a mutation, and the Run dialog uses a red button for it.
 
 ## Editing a store
 
-People who can manage stores (Owner and Admin) can change a store from its panel, under **Details**:
+People who can manage stores (Owner and Admin) can change a store from its settings panel. Edit one or more fields and choose **Save Changes** in the footer. The button becomes available when the form has valid changes. **Cancel** discards the draft.
 
 - **Store name.** By default the name comes from Shopify and is refreshed on every health check. Once you rename a store, health checks and reconnects keep your name. **Use the Shopify name** goes back to the name Shopify reports.
-- **Store domain and access token**, for stores connected by an access token. Leave the token empty to keep the current one. The toolkit checks the new domain and token with Shopify before saving, and saves nothing if Shopify refuses them. The domain cannot be changed while a flow is activated on the store, because its webhook subscriptions live on the old shop, and it cannot be one another store in the organization already uses. Stores connected through an app get their tokens from the toolkit, so their domain and token are read-only; reconnect them instead.
-- **Copy** next to the access token and the webhook secret puts the value on the clipboard without showing it. Each copy is recorded in the audit log as `shopify.store.secret_revealed`, with which secret was copied but never its value. For a store connected through an app, the copied token is the current one, renewed first if it was about to expire.
+- **Store domain and access token**, for stores connected by an access token. Edit either field or replace both together. Leave secret inputs empty to keep the stored values. The toolkit checks the new domain and token with Shopify before saving, and saves nothing if Shopify refuses them. The domain cannot be changed while a flow is activated on the store, because its webhook subscriptions live on the old shop, and it cannot be one another store in the organization already uses. Stores connected through an app get their tokens from the toolkit, so their domain and token are read-only; reconnect them instead.
+- **API version.** Enter a supported version in the store settings and click **Save Changes**. The saved version becomes the default for requests to that store. The toolkit verifies support with Shopify when you save.
+- **Copy** next to the access token and the webhook secret puts the value on the clipboard without showing it. The button shows **Copied** after the clipboard write succeeds. Each copy is recorded in the audit log as `shopify.store.secret_revealed`, with which secret was copied but never its value. For a store connected through an app, the copied token is the current one, renewed first if it was about to expire.
 
 ## Operating notes
 

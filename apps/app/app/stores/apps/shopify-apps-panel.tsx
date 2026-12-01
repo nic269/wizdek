@@ -116,14 +116,14 @@ const AppCard = ({
           <Box className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold text-[14.5px] leading-[1.3]">
+          <h2 className="truncate font-semibold text-sm leading-[1.3]">
             {app.name}
           </h2>
           <p className="truncate text-muted-foreground text-xs tabular-nums leading-[1.3]">
             client_id {shortId(app.clientId)}
           </p>
         </div>
-        <span className="inline-flex h-[22px] items-center rounded-full border border-border bg-sunken px-2 font-medium text-[11.5px] text-foreground-2">
+        <span className="inline-flex h-[22px] items-center rounded-full border border-border bg-sunken px-2 font-medium text-foreground-2 text-xs">
           {app.tokenMode === "EXPIRING"
             ? "Expiring offline"
             : "Non-expiring offline"}
@@ -131,7 +131,7 @@ const AppCard = ({
       </div>
       <dl className="grid grid-cols-3 gap-2.5 border-border border-y py-2.5">
         <div>
-          <dt className="mb-1.5 text-[11.5px] text-muted-foreground leading-none">
+          <dt className="mb-1.5 text-muted-foreground text-xs leading-none">
             Stores
           </dt>
           <dd className="font-semibold text-sm leading-none">
@@ -139,7 +139,7 @@ const AppCard = ({
           </dd>
         </div>
         <div>
-          <dt className="mb-1.5 text-[11.5px] text-muted-foreground leading-none">
+          <dt className="mb-1.5 text-muted-foreground text-xs leading-none">
             Scopes
           </dt>
           <dd className="font-semibold text-sm leading-none">
@@ -147,10 +147,10 @@ const AppCard = ({
           </dd>
         </div>
         <div>
-          <dt className="mb-1.5 text-[11.5px] text-muted-foreground leading-none">
+          <dt className="mb-1.5 text-muted-foreground text-xs leading-none">
             Client secret
           </dt>
-          <dd className="flex items-center gap-[5px] font-medium text-[12.5px] text-foreground-2 leading-none">
+          <dd className="flex items-center gap-[5px] font-medium text-foreground-2 text-sm leading-none">
             <Lock className="size-3" />
             Encrypted
           </dd>
@@ -189,15 +189,14 @@ const AppSheet = ({
   editing,
   onClose,
   onSaved,
-  open,
   organizationId,
 }: {
   editing: ShopifyApp | null;
   onClose: () => void;
   onSaved: () => void;
-  open: boolean;
   organizationId: string;
 }) => {
+  const [open, setOpen] = useState(true);
   const [form, setForm] = useState<AppForm>(
     editing ? toForm(editing) : EMPTY_FORM
   );
@@ -219,28 +218,27 @@ const AppSheet = ({
       tokenMode: form.tokenMode,
     };
     try {
-      if (editing) {
-        await apiClient.shopifyApps.update({
-          ...shared,
-          appId: editing.id,
-          installLink: form.installLink || null,
-          ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
-        });
-      } else {
-        await apiClient.shopifyApps.create({
-          ...shared,
-          clientId: form.clientId,
-          clientSecret: form.clientSecret,
-          ...(form.installLink ? { installLink: form.installLink } : {}),
-        });
-      }
-      toast.success("App saved", {
-        description: form.clientSecret
-          ? "Client secret stored encrypted."
-          : form.name,
+      const request = editing
+        ? apiClient.shopifyApps.update({
+            ...shared,
+            appId: editing.id,
+            installLink: form.installLink || null,
+            ...(form.clientSecret ? { clientSecret: form.clientSecret } : {}),
+          })
+        : apiClient.shopifyApps.create({
+            ...shared,
+            clientId: form.clientId,
+            clientSecret: form.clientSecret,
+            ...(form.installLink ? { installLink: form.installLink } : {}),
+          });
+      toast.promise(request, {
+        error: (cause) => getApiErrorMessage(cause, "Could not save the app."),
+        loading: "Saving app…",
+        success: "App saved",
       });
+      await request;
       onSaved();
-      onClose();
+      setOpen(false);
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not save the app."));
     } finally {
@@ -249,7 +247,15 @@ const AppSheet = ({
   };
 
   return (
-    <Sheet onOpenChange={(next) => (next ? null : onClose())} open={open}>
+    <Sheet
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(shown) => {
+        if (!shown) {
+          onClose();
+        }
+      }}
+      open={open}
+    >
       <SheetContent
         className="w-[min(460px,calc(100vw-16px))] gap-0 p-0 sm:max-w-none"
         showCloseButton={false}
@@ -261,14 +267,14 @@ const AppSheet = ({
               <SheetTitle className="font-semibold text-base leading-[1.3]">
                 {editing ? `Edit ${editing.name}` : "Register an app"}
               </SheetTitle>
-              <SheetDescription className="text-[12.5px] text-muted-foreground leading-[1.4]">
+              <SheetDescription className="text-muted-foreground text-sm leading-[1.4]">
                 Copy these from the app's settings in the Shopify Dev Dashboard.
               </SheetDescription>
             </div>
             <Button
               aria-label="Close"
               className="text-muted-foreground"
-              onClick={onClose}
+              onClick={() => setOpen(false)}
               size="icon-sm"
               type="button"
               variant="ghost"
@@ -293,7 +299,7 @@ const AppSheet = ({
             <Field className="gap-1.5">
               <FieldLabel htmlFor="app-client-id">Client ID</FieldLabel>
               <Input
-                className="text-[13px] tabular-nums"
+                className="text-sm tabular-nums"
                 disabled={Boolean(editing)}
                 id="app-client-id"
                 onChange={(event) => setField("clientId", event.target.value)}
@@ -324,7 +330,7 @@ const AppSheet = ({
             <Field className="gap-1.5">
               <FieldLabel htmlFor="app-scopes">Scopes</FieldLabel>
               <Input
-                className="text-[13px] tabular-nums"
+                className="text-sm tabular-nums"
                 id="app-scopes"
                 onChange={(event) => setField("scopes", event.target.value)}
                 placeholder="read_orders, write_orders"
@@ -343,7 +349,7 @@ const AppSheet = ({
                 </span>
               </FieldLabel>
               <Input
-                className="text-[13px] tabular-nums"
+                className="text-sm tabular-nums"
                 id="app-install-link"
                 onChange={(event) =>
                   setField("installLink", event.target.value)
@@ -354,7 +360,7 @@ const AppSheet = ({
               />
             </Field>
             <div className="flex flex-col gap-2">
-              <span className="font-medium text-[13px]">Token mode</span>
+              <span className="font-medium text-sm">Token mode</span>
               <RadioGroup
                 aria-label="Token mode"
                 className="flex flex-col gap-2"
@@ -380,7 +386,7 @@ const AppSheet = ({
                       value={mode.value}
                     />
                     <span>
-                      <span className="block font-medium text-[13px] leading-[1.3]">
+                      <span className="block font-medium text-sm leading-[1.3]">
                         {mode.label}
                       </span>
                       <span className="block text-muted-foreground text-xs leading-[1.4]">
@@ -393,7 +399,11 @@ const AppSheet = ({
             </div>
           </div>
           <div className="flex justify-end gap-2 border-border border-t px-5 py-3.5">
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button
+              onClick={() => setOpen(false)}
+              type="button"
+              variant="outline"
+            >
               Cancel
             </Button>
             <Button disabled={isSubmitting} type="submit">
@@ -419,19 +429,18 @@ export function ShopifyAppsPanel() {
       queryKey: ["shopify-apps", organizationId],
     });
 
-  const deleteApp = async (app: ShopifyApp) => {
+  const deleteApp = (app: ShopifyApp) => {
     if (!organizationId) {
       return;
     }
-    try {
-      await apiClient.shopifyApps.delete({ appId: app.id, organizationId });
-      toast.success("App deleted", { description: app.name });
-      await refresh();
-    } catch (cause) {
-      toast.error("Could not delete the app", {
-        description: getApiErrorMessage(cause, "Try again."),
-      });
-    }
+    const request = apiClient.shopifyApps
+      .delete({ appId: app.id, organizationId })
+      .then(refresh);
+    toast.promise(request, {
+      error: (cause) => getApiErrorMessage(cause, "Could not delete the app."),
+      loading: "Deleting app…",
+      success: "App deleted",
+    });
   };
 
   const list = apps.data ?? [];
@@ -461,7 +470,13 @@ export function ShopifyAppsPanel() {
       {apps.isError ? (
         <ErrorAlert
           message="Connected stores are unaffected."
-          onRetry={() => apps.refetch()}
+          onRetry={() => {
+            toast.promise(apps.refetch({ throwOnError: true }), {
+              error: "Could not load Shopify apps.",
+              loading: "Loading Shopify apps…",
+              success: "Shopify apps loaded",
+            });
+          }}
           title="Couldn't load Shopify apps."
         />
       ) : null}
@@ -509,7 +524,6 @@ export function ShopifyAppsPanel() {
           key={sheet.app?.id ?? "new"}
           onClose={() => setSheet(null)}
           onSaved={refresh}
-          open
           organizationId={organizationId}
         />
       ) : null}

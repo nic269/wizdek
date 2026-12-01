@@ -12,6 +12,7 @@ import {
   Input,
   LoaderCircle,
   Lock,
+  notifyAction,
   PageHeader,
   Plus,
   ReadOnlyBanner,
@@ -19,7 +20,6 @@ import {
   SegmentedControl,
   SkeletonRows,
   StatusBadge,
-  toast,
   X,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
@@ -39,7 +39,7 @@ import {
 } from "@repo/design-system/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
 import { formatBytes, formatRelative, formatWhen } from "../lib/format";
 import { usePermissions } from "../lib/permissions";
@@ -86,6 +86,8 @@ const AddConnectionSheet = ({
   open: boolean;
   organizationId: string;
 }) => {
+  const panel = useRef<HTMLDivElement>(null);
+  const createdConnection = useRef<string | null>(null);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -99,21 +101,29 @@ const AddConnectionSheet = ({
     setError(null);
     setIsSubmitting(true);
     try {
-      const { data } = await apiClient.databaseConnections.create({
-        environment,
-        name,
-        organizationId,
-        url,
-      });
+      const { data } = await notifyAction(
+        apiClient.databaseConnections.create({
+          environment,
+          name,
+          organizationId,
+          url,
+        }),
+        {
+          error: "Could not add the connection",
+          loading: "Testing and adding connection…",
+          success: "Connection added",
+        }
+      );
       setUrl("");
-      toast.success("Connection added", {
-        description:
-          `Reachable · PostgreSQL ${data.serverVersion ?? ""}`.trim(),
-      });
       await queryClient.invalidateQueries({
         queryKey: queryKeys.connections(organizationId),
       });
-      router.push(`/database/${data.id}`);
+      if (panel.current) {
+        createdConnection.current = data.id;
+        onClose();
+      } else {
+        router.push(`/database/${data.id}`);
+      }
     } catch (cause) {
       setError(getApiErrorMessage(cause, "Could not save the connection."));
       setIsSubmitting(false);
@@ -121,9 +131,19 @@ const AddConnectionSheet = ({
   };
 
   return (
-    <Sheet onOpenChange={(next) => (next ? null : onClose())} open={open}>
+    <Sheet
+      onOpenChange={(next) => (next ? null : onClose())}
+      onOpenChangeComplete={(shown) => {
+        if (!shown && createdConnection.current) {
+          router.push(`/database/${createdConnection.current}`);
+          createdConnection.current = null;
+        }
+      }}
+      open={open}
+    >
       <SheetContent
         className="w-[min(440px,calc(100vw-16px))] gap-0 p-0 sm:max-w-none"
+        ref={panel}
         showCloseButton={false}
         side="right"
       >
@@ -133,7 +153,7 @@ const AddConnectionSheet = ({
               <SheetTitle className="font-semibold text-base leading-[1.3]">
                 Add a connection
               </SheetTitle>
-              <SheetDescription className="text-[12.5px] text-muted-foreground leading-[1.4]">
+              <SheetDescription className="text-muted-foreground text-sm leading-[1.4]">
                 We test the connection before saving.
               </SheetDescription>
             </div>
@@ -163,7 +183,7 @@ const AddConnectionSheet = ({
             </Field>
             <ConnectionUrlField onChange={setUrl} value={url} />
             <div className="flex flex-col gap-1.5">
-              <span className="font-medium text-[13px]">Environment</span>
+              <span className="font-medium text-sm">Environment</span>
               <SegmentedControl
                 aria-label="Environment"
                 className="self-start"

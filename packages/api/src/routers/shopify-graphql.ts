@@ -1,46 +1,8 @@
 import { hasPermission } from "@repo/auth/permissions";
-import {
-  executeGraphqlForUser,
-  GraphqlDocumentError,
-  GraphqlMutationForbiddenError,
-  listStoreApiVersions,
-  ShopifyGraphqlError,
-  ShopifyTransportError,
-} from "@repo/shopify";
-import { StoreReconnectRequiredError } from "@repo/shopify/stores";
-import { ApiError } from "../errors";
+import { executeGraphqlForUser, listStoreApiVersions } from "@repo/shopify";
 import { requireStorePermission } from "./authz";
 import { os } from "./implementer";
-
-/** Maps failures of a forwarded console request to API errors. */
-const withGraphqlErrors = async <T>(run: () => Promise<T>): Promise<T> => {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof GraphqlDocumentError) {
-      throw new ApiError("VALIDATION_ERROR", error.message, 422, {
-        reason: error.problem,
-      });
-    }
-    if (error instanceof GraphqlMutationForbiddenError) {
-      throw new ApiError("FORBIDDEN", error.message, 403);
-    }
-    if (error instanceof StoreReconnectRequiredError) {
-      throw new ApiError(
-        "CONFLICT",
-        "This store needs to be reconnected before it can be queried.",
-        409
-      );
-    }
-    if (
-      error instanceof ShopifyTransportError ||
-      error instanceof ShopifyGraphqlError
-    ) {
-      throw new ApiError("SERVICE_UNAVAILABLE", error.message, 503);
-    }
-    throw error;
-  }
-};
+import { withGraphqlErrors } from "./shopify-errors";
 
 export const shopifyGraphqlRouter = {
   execute: os.shopifyGraphql.execute.handler(async ({ context, input }) => {

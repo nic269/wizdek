@@ -70,6 +70,14 @@ export const resumeCustomerExport = async (
         "Only stopped customer export runs can be resumed."
       );
     }
+    // A resume updates the existing run, so it needs the same parent lock
+    // that a newly inserted run gets from its foreign key.
+    const store = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM shopify_store WHERE id = ${current.storeId} AND "organizationId" = ${scope.organizationId} FOR KEY SHARE`;
+    if (!store.length) {
+      throw new FlowServiceError("RUN_NOT_FOUND", "Run not found.");
+    }
     const failedItems = await tx.flowRunItem.findMany({
       select: { nodeId: true },
       where: { runId: current.id, status: "FAILED" },

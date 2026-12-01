@@ -14,7 +14,8 @@ function Switch({
   return (
     <SwitchPrimitive.Root
       className={cn(
-        "peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent outline-none transition-all after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-[18.4px] data-[size=sm]:h-[14px] data-[size=default]:w-[32px] data-[size=sm]:w-[24px] data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-input data-disabled:opacity-50 dark:data-unchecked:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        "peer relative inline-flex shrink-0 items-center rounded-full border-2 border-transparent outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:rounded-full focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-input data-disabled:opacity-50 dark:data-unchecked:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        size === "sm" ? "h-[18px] w-[30px]" : "h-[20px] w-[34px]",
         className
       )}
       data-size={size}
@@ -22,7 +23,12 @@ function Switch({
       {...props}
     >
       <SwitchPrimitive.Thumb
-        className="pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-unchecked:translate-x-0 dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
+        className={cn(
+          "pointer-events-none block shrink-0 rounded-full bg-background shadow-xs transition-transform motion-reduce:transition-none dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground",
+          size === "sm"
+            ? "size-[14px] data-checked:translate-x-[12px] rtl:data-checked:-translate-x-[12px]"
+            : "size-[16px] data-checked:translate-x-[14px] rtl:data-checked:-translate-x-[14px]"
+        )}
         data-slot="switch-thumb"
       />
     </SwitchPrimitive.Root>

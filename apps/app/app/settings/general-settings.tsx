@@ -6,15 +6,13 @@ import {
   Button,
   Input,
   initialsOf,
-  ListChecks,
   Lock,
   toast,
 } from "@repo/design-system";
 import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
-import { onboardingHiddenKey, readFlag, writeFlag } from "../lib/onboarding";
 import { usePermissions } from "../lib/permissions";
 
 /** A settings section: a 240px label column beside its fields. */
@@ -51,41 +49,6 @@ const FieldNote = ({
   </p>
 );
 
-/**
- * The dashboard hides its setup checklist per browser; this brings it back,
- * as the toast shown on hiding promises.
- */
-const ChecklistToggle = ({ organizationId }: { organizationId: string }) => {
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    setHidden(readFlag(onboardingHiddenKey(organizationId)));
-  }, [organizationId]);
-  if (!hidden) {
-    return null;
-  }
-  return (
-    <div className="flex max-w-[420px] flex-wrap items-center gap-3 rounded-menu border border-border bg-sunken px-3 py-2.5">
-      <ListChecks className="size-4 text-muted-foreground" />
-      <span className="flex-1 text-[13px] text-foreground-2">
-        The setup checklist is hidden on the dashboard.
-      </span>
-      <Button
-        onClick={() => {
-          writeFlag(onboardingHiddenKey(organizationId), false);
-          setHidden(false);
-          toast.success("Setup checklist restored", {
-            description: "It's back on the dashboard.",
-          });
-        }}
-        size="sm"
-        variant="outline"
-      >
-        Show it again
-      </Button>
-    </div>
-  );
-};
-
 const OrganizationSection = () => {
   const { organization } = useActiveOrganization();
   const { can } = usePermissions();
@@ -111,7 +74,6 @@ const OrganizationSection = () => {
             : "Only Owners can rename the organization."}
         </FieldNote>
       </Field>
-      <ChecklistToggle organizationId={organization.id} />
     </SettingsSection>
   );
 };

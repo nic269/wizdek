@@ -135,6 +135,19 @@ export const addGrant = async (
     );
   }
   const grant = await prisma.$transaction(async (db) => {
+    // Store grants have a polymorphic resource id, so the database cannot
+    // provide the foreign-key lock that makes a concurrent deletion safe.
+    if (input.kind === "STORE") {
+      const rows = await db.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM shopify_store WHERE id = ${input.resourceId} AND "organizationId" = ${fn.organizationId} FOR KEY SHARE`;
+      if (!rows.length) {
+        throw new FunctionsError(
+          "INVALID_GRANT",
+          "That store no longer exists in this organization."
+        );
+      }
+    }
     const created = await db.codeFunctionGrant.create({
       data: {
         alias,
@@ -193,9 +206,10 @@ export const removeGrant = async (input: {
 /** Removes every grant of a store or connection that is being deleted. */
 export const removeGrantsOf = async (
   kind: GrantKind,
-  resourceId: string
+  resourceId: string,
+  db: Prisma.TransactionClient = prisma
 ): Promise<void> => {
-  await prisma.codeFunctionGrant.deleteMany({ where: { kind, resourceId } });
+  await db.codeFunctionGrant.deleteMany({ where: { kind, resourceId } });
 };
 
 /**

@@ -27,7 +27,13 @@ const REPLACEMENT_TOKEN = "shpat_replacement_token_value";
 const WEBHOOK_SECRET = "webhook-signing-secret-value";
 const ISSUED_TOKEN_PATTERN = /^shpat_fake_/;
 
-const { call, cleanup, createActor, createOrganization } = createApiHarness();
+const {
+  call,
+  cleanup,
+  createActor,
+  createActorWithPermissions,
+  createOrganization,
+} = createApiHarness();
 let server: FakeShopifyServer;
 
 const shop = () => `store-${randomUUID()}.myshopify.com`;
@@ -255,6 +261,16 @@ describe("changing a store's credentials", () => {
     );
     const storeId = connected.json.data[0].store.id as string;
 
+    const appSecret = await call(
+      owner,
+      "PATCH",
+      `${storePath(storeId)}/settings`,
+      { name: "Rejected", webhookSecret: WEBHOOK_SECRET }
+    );
+    expect(appSecret.status).toBe(409);
+    expect((await call(owner, "GET", storePath(storeId))).json.data.name).toBe(
+      "Fake Store"
+    );
     const response = await call(
       owner,
       "PUT",
@@ -268,6 +284,23 @@ describe("changing a store's credentials", () => {
     expect(copied.json.data.value).toMatch(ISSUED_TOKEN_PATTERN);
     const webhook = await reveal(owner, storeId, "webhookSecret");
     expect(webhook.status).toBe(404);
+
+    // Disconnecting an app-based store must also stop implicit token renewal.
+    await call(owner, "DELETE", storePath(storeId));
+    const grantsIssued = server.tokenRequests.length;
+    const checked = await call(
+      owner,
+      "POST",
+      `${storePath(storeId)}/health-check`
+    );
+    expect(checked.json.data).toMatchObject({
+      ok: false,
+      store: { status: "DISCONNECTED" },
+    });
+    expect(server.tokenRequests.length).toBe(grantsIssued);
+    await expect(
+      prisma.shopifyToken.count({ where: { storeId } })
+    ).resolves.toBe(0);
   });
 });
 
@@ -326,5 +359,318 @@ describe("copying a store's secrets", () => {
     await expect(
       auditCount("shopify.store.secret_revealed", store.id)
     ).resolves.toBe(0);
+  });
+});
+
+describe("a store's default API version", () => {
+  it("discovers supported versions with store manager access, persists a selection and uses it on the next request", async () => {
+    const owner = await createActor("Owner");
+    const manager = await createActorWithPermissions(owner.organizationId, [
+      { action: "manage", module: "stores" },
+    ]);
+    const store = await connectStatic(owner);
+    const path = storePath(store.id);
+    const options = await call(manager, "GET", `${path}/settings/api-versions`);
+    expect(options.json.data.versions).toContainEqual({
+      displayName: "2026-04",
+      handle: "2026-04",
+      supported: true,
+    });
+    const unsupported = await call(manager, "PATCH", path, {
+      apiVersion: "2026-10",
+    });
+    expect(unsupported.status).toBe(422);
+    const saved = await call(manager, "PATCH", path, { apiVersion: "2026-04" });
+    expect(saved.json.data.apiVersion).toBe("2026-04");
+    expect((await call(owner, "GET", path)).json.data.apiVersion).toBe(
+      "2026-04"
+    );
+    const query = await call(owner, "POST", `${path}/graphql`, {
+      query: "query { shop { name } }",
+    });
+    expect(query.json.data.body.data.shop.name).toBe("Fake Store");
+    expect(server.graphqlRequests.at(-1)?.apiVersion).toBe("2026-04");
+  });
+});
+
+describe("permanently deleting a store", () => {
+  it("removes its subscription, grants and run history while keeping the flow and audit trail", async () => {
+    const owner = await createActor("Owner");
+    const { organizationId } = owner;
+    const store = await connectStatic(owner);
+    const flow = await prisma.flow.create({
+      data: { name: "Orders", organizationId },
+    });
+    const version = await prisma.flowVersion.create({
+      data: { definition: {}, flowId: flow.id, version: 1 },
+    });
+    const subscription = "gid://shopify/WebhookSubscription/123";
+    server.webhookSubscriptions.set(subscription, {
+      topic: "ORDERS_CREATE",
+      uri: "https://example.org/receive",
+    });
+    const reference = {
+      flowId: flow.id,
+      flowVersionId: version.id,
+      storeId: store.id,
+    };
+    await prisma.flowActivation.create({
+      data: {
+        ...reference,
+        status: "ACTIVE",
+        webhookSubscriptionId: subscription,
+      },
+    });
+    await prisma.flowRun.create({
+      data: {
+        ...reference,
+        number: 1,
+        organizationId,
+        status: "SUCCEEDED",
+        triggerType: "manual",
+      },
+    });
+    const fn = await prisma.codeFunction.create({
+      data: {
+        name: "Read orders",
+        organizationId,
+        runtime: "NODE",
+        sourceHash: "test",
+      },
+    });
+    await prisma.codeFunctionGrant.create({
+      data: {
+        alias: "orders",
+        functionId: fn.id,
+        kind: "STORE",
+        resourceId: store.id,
+      },
+    });
+    const remove = () =>
+      call(owner, "DELETE", `${storePath(store.id)}/permanent`);
+    await prisma.flowRun.updateMany({
+      data: { status: "RUNNING" },
+      where: { storeId: store.id },
+    });
+    expect((await remove()).status).toBe(409);
+    await prisma.flowRun.updateMany({
+      data: { status: "SUCCEEDED" },
+      where: { storeId: store.id },
+    });
+    await prisma.flowActivation.updateMany({
+      data: { reservedUntil: new Date(Date.now() + 60_000) },
+      where: { storeId: store.id },
+    });
+    expect((await remove()).status).toBe(409);
+    expect((await call(owner, "DELETE", storePath(store.id))).status).toBe(409);
+    await prisma.flowActivation.updateMany({
+      data: { reservedUntil: null },
+      where: { storeId: store.id },
+    });
+    server.failNextWithUnauthorized();
+    expect((await remove()).status).toBe(503);
+    expect(server.webhookSubscriptions.has(subscription)).toBe(true);
+    await expect(
+      prisma.flowActivation.findFirstOrThrow({ where: { storeId: store.id } })
+    ).resolves.toMatchObject({
+      status: "ACTIVE",
+      webhookSubscriptionId: subscription,
+    });
+    const result = await call(
+      owner,
+      "DELETE",
+      `${storePath(store.id)}/permanent`
+    );
+    expect(result.status).toBe(200);
+    expect(result.json.data).toEqual({ id: store.id });
+    expect(server.webhookSubscriptions.has(subscription)).toBe(false);
+    await expect(
+      prisma.shopifyStore.count({ where: { id: store.id } })
+    ).resolves.toBe(0);
+    await expect(
+      prisma.flowRun.count({ where: { storeId: store.id } })
+    ).resolves.toBe(0);
+    await expect(
+      prisma.codeFunctionGrant.count({ where: { resourceId: store.id } })
+    ).resolves.toBe(0);
+    await expect(prisma.flow.count({ where: { id: flow.id } })).resolves.toBe(
+      1
+    );
+    await expect(auditCount("shopify.store.deleted", store.id)).resolves.toBe(
+      1
+    );
+  });
+
+  it("keeps a disconnected store until a manager in its own organization deletes it", async () => {
+    const organization = await createOrganization();
+    const owner = await createActor("Owner", organization);
+    const viewer = await createActor("Viewer", organization);
+    const outsider = await createActor("Owner");
+    const store = await connectStatic(owner);
+    const path = storePath(store.id);
+    expect((await call(owner, "DELETE", path)).json.data.status).toBe(
+      "DISCONNECTED"
+    );
+    expect((await call(viewer, "DELETE", `${path}/permanent`)).status).toBe(
+      403
+    );
+    expect((await call(outsider, "DELETE", `${path}/permanent`)).status).toBe(
+      404
+    );
+    expect((await call(owner, "GET", path)).status).toBe(200);
+    expect((await call(owner, "DELETE", `${path}/permanent`)).status).toBe(200);
+    expect((await call(owner, "GET", path)).status).toBe(404);
+  });
+});
+
+describe("saving the edit form as one change", () => {
+  it("validates the proposed token and version, saves all fields, and restores an automatic name", async () => {
+    const owner = await createActor("Owner");
+    const store = await connectStatic(owner);
+    const path = `${storePath(store.id)}/settings`;
+    const shopDomain = shop();
+    // Inspect the fake server to verify which token both preflight calls used.
+    const before = server.graphqlRequests.length;
+    const result = await call(owner, "PATCH", path, {
+      accessToken: REPLACEMENT_TOKEN,
+      apiVersion: "2026-04",
+      environment: "STAGING",
+      name: "Orders",
+      shopDomain,
+      webhookSecret: WEBHOOK_SECRET,
+    });
+    expect(result.status).toBe(200);
+    expect(result.json.data).toMatchObject({
+      apiVersion: "2026-04",
+      environment: "STAGING",
+      hasWebhookSecret: true,
+      name: "Orders",
+      nameCustomized: true,
+      shopDomain,
+    });
+    const preflight = server.graphqlRequests.slice(before);
+    expect(preflight.map((req) => req.operationName)).toEqual([
+      "ApiVersions",
+      "StoreHealthCheck",
+    ]);
+    expect(
+      preflight.every((req) => req.accessToken === REPLACEMENT_TOKEN)
+    ).toBe(true);
+    expect(preflight[1]?.apiVersion).toBe("2026-04");
+    const audits = await prisma.auditLog.findMany({
+      where: { targetId: store.id },
+    });
+    expect(audits.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        "shopify.store.api_version_changed",
+        "shopify.store.credentials_updated",
+        "shopify.store.renamed",
+        "shopify.store.environment_changed",
+        "shopify.store.webhook_secret_updated",
+      ])
+    );
+    for (const secret of [REPLACEMENT_TOKEN, WEBHOOK_SECRET]) {
+      expect(JSON.stringify(audits)).not.toContain(secret);
+      expect(JSON.stringify(result.json)).not.toContain(secret);
+    }
+    expect((await reveal(owner, store.id, "accessToken")).json.data.value).toBe(
+      REPLACEMENT_TOKEN
+    );
+    expect(
+      (await reveal(owner, store.id, "webhookSecret")).json.data.value
+    ).toBe(WEBHOOK_SECRET);
+    const reset = await call(owner, "PATCH", path, { name: null });
+    expect(reset.json.data).toMatchObject({
+      name: "Fake Store",
+      nameCustomized: false,
+    });
+  });
+
+  it("keeps credentials, settings and audit unchanged on validation, role or database conflict", async () => {
+    const org = await createOrganization();
+    const owner = await createActor("Owner", org);
+    const member = await createActor("Member", org);
+    const outsider = await createActor("Owner");
+    const store = await connectStatic(owner);
+    const otherStore = await connectStatic(owner);
+    const path = `${storePath(store.id)}/settings`;
+    const settings = {
+      accessToken: REPLACEMENT_TOKEN,
+      environment: "PROD",
+      name: "Changed",
+      webhookSecret: WEBHOOK_SECRET,
+    };
+    const oldStore = await prisma.shopifyStore.findUnique({
+      where: { id: store.id },
+    });
+    expect((await call(member, "PATCH", path, settings)).status).toBe(403);
+    expect((await call(outsider, "PATCH", path, settings)).status).toBe(404);
+    expect(
+      (await call(owner, "PATCH", path, { ...settings, apiVersion: "2026-10" }))
+        .status
+    ).toBe(422);
+    expect(
+      (
+        await call(owner, "PATCH", path, {
+          ...settings,
+          accessToken: "bad-token-value",
+        })
+      ).status
+    ).toBe(422);
+    expect(
+      (
+        await call(owner, "PATCH", path, {
+          ...settings,
+          shopDomain: otherStore.shopDomain,
+        })
+      ).status
+    ).toBe(409);
+    expect(
+      await prisma.shopifyStore.findUnique({ where: { id: store.id } })
+    ).toEqual(oldStore);
+    expect(
+      (await prisma.auditLog.findMany({ where: { targetId: store.id } })).map(
+        (row) => row.action
+      )
+    ).toEqual(["shopify.store.connected"]);
+    expect(
+      await prisma.shopifyToken.count({ where: { storeId: store.id } })
+    ).toBe(1);
+    expect((await reveal(owner, store.id, "accessToken")).json.data.value).toBe(
+      STATIC_TOKEN
+    );
+  });
+
+  it("keeps a simultaneous disconnect when a credential probe returns later", async () => {
+    const owner = await createActor("Owner");
+    const store = await connectStatic(owner);
+    const before = server.graphqlRequests.length;
+    server.setLatency(250);
+    try {
+      const saving = call(owner, "PATCH", `${storePath(store.id)}/settings`, {
+        accessToken: REPLACEMENT_TOKEN,
+        name: "Orders",
+      });
+      await vi.waitFor(() =>
+        expect(server.graphqlRequests.length).toBeGreaterThan(before)
+      );
+      expect((await call(owner, "DELETE", storePath(store.id))).status).toBe(
+        200
+      );
+      const result = await saving;
+      expect(result.status).toBe(409);
+      expect(result.json.error.details.reason).toBe("STORE_SETTINGS_CHANGED");
+      expect(
+        (await call(owner, "GET", storePath(store.id))).json.data
+      ).toMatchObject({
+        name: "Fake Store",
+        status: "DISCONNECTED",
+      });
+      expect(
+        await prisma.shopifyToken.count({ where: { storeId: store.id } })
+      ).toBe(0);
+    } finally {
+      server.setLatency(0);
+    }
   });
 });

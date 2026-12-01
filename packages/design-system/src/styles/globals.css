@@ -1,6 +1,24 @@
 @import "./fonts/fonts.css";
 @import "./theme-contract.css";
 @import "./wizdek-tokens.css";
+@import "./copy-action.css";
+
+/* Match the OMS scale across Tailwind text utilities. */
+@theme {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: var(--text-sm);
+  --text-lg: var(--text-sm);
+  --text-xl: 1.25rem;
+  --text-2xl: var(--text-xl);
+  --text-3xl: var(--text-xl);
+  --text-4xl: var(--text-xl);
+  --text-5xl: var(--text-xl);
+  --text-6xl: var(--text-xl);
+  --text-7xl: var(--text-xl);
+  --text-8xl: var(--text-xl);
+  --text-9xl: var(--text-xl);
+}
 
 @layer base {
   *,
@@ -23,6 +41,7 @@
   body {
     min-height: 100dvh;
     font-family: var(--font-sans);
+    font-size: var(--text-sm);
     color: var(--foreground);
     letter-spacing: var(--tracking-normal);
     background-color: var(--background);

@@ -6,6 +6,7 @@ import {
   buttonVariants,
   ErrorState,
   LoadingState,
+  notifyAction,
 } from "@repo/design-system";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -51,10 +52,18 @@ export function OAuthCallback() {
       setError(null);
       setIsCompleting(true);
       try {
-        await apiClient.shopifyStores.completeOAuth({
+        const request = apiClient.shopifyStores.completeOAuth({
           query: window.location.search.slice(1),
           ...(storeId ? { storeId } : {}),
         });
+        if (storeId) {
+          notifyAction(request, {
+            error: "Could not connect the store.",
+            loading: "Connecting store…",
+            success: "Store connected",
+          });
+        }
+        await request;
         router.replace("/stores");
       } catch (cause) {
         const options = candidatesFrom(cause);

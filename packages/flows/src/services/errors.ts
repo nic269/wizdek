@@ -10,6 +10,7 @@ export type FlowServiceFailure =
   | "INPUT_INVALID"
   | "RUN_NOT_CANCELABLE"
   | "RUN_NOT_RESUMABLE"
+  | "ACTIVATION_BUSY"
   | "ACTIVATION_INVALID"
   | "UPLOAD_REJECTED";
 

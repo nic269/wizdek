@@ -110,7 +110,7 @@ Runs for the same store go one at a time, in the order they were started. Runs f
 
 The run page shows the flow as it was when the run started. Each step shows its status and how many items it received, how many succeeded and how many failed. Each connection shows how many items travelled along it. Select a step to list its items; filter by status, page through them, and open an item's input and output. The page refreshes by itself while the run is active.
 
-Each run is numbered per flow ("Run #128"). **Runs** in the builder lists every run of the flow with its status, store, who started it, duration and item counts, and the dashboard shows recent runs across all flows.
+Each run is numbered per flow ("Run #128"). **Runs** in the builder lists every run of the flow with its status, store, who started it, duration and item counts.
 
 ### Run statuses
 

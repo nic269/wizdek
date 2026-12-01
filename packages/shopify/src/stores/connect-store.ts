@@ -291,11 +291,30 @@ export const disconnectStore = (
   actorId: string
 ): Promise<ShopifyStoreRecord> =>
   prisma.$transaction(async (transaction) => {
+    // Wait for an in-flight token rotation before deleting its result.
+    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.storeId}, 0))::text AS locked`;
+    await transaction.$queryRaw`SELECT id FROM shopify_store WHERE id = ${scope.storeId} AND "organizationId" = ${scope.organizationId} FOR UPDATE`;
     const store = await transaction.shopifyStore.findFirst({
       where: { id: scope.storeId, organizationId: scope.organizationId },
     });
     if (!store) {
       throw new StoreNotFoundError(scope.storeId);
+    }
+    if (
+      await transaction.flowActivation.count({
+        where: {
+          OR: [
+            { status: { not: "INACTIVE" } },
+            { reservedUntil: { not: null } },
+          ],
+          storeId: scope.storeId,
+        },
+      })
+    ) {
+      throw new StoreConnectionError(
+        "STORE_IN_USE",
+        "Wait for this store's activation changes to finish, then retry disconnecting."
+      );
     }
     await transaction.shopifyToken.deleteMany({ where: { storeId: store.id } });
     await transaction.shopifyOAuthState.deleteMany({

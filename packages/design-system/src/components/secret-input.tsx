@@ -30,7 +30,7 @@ export const SecretInput = ({
       <Input
         aria-describedby={helper && helperId ? helperId : undefined}
         autoComplete="off"
-        className={cn("pl-[30px] text-[13px] tabular-nums", className)}
+        className={cn("pl-[30px] text-sm tabular-nums", className)}
         spellCheck={false}
         type="password"
         {...props}
