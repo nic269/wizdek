@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests --exclude \"app/works/oms-management/_module/tests/e2e/**\" --exclude \"app/works/oms-management/_module/tests/integration/**\"",
     "test:unit": "vitest run --passWithNoTests --exclude \"app/works/oms-management/_module/tests/e2e/**\" --exclude \"app/works/oms-management/_module/tests/integration/**\"",
     "test:integration": "echo 'no app integration tests yet'",
+    "oms:setup": "dotenv -e ../../.env -- tsx app/works/oms-management/_module/scripts/personal-setup.ts",
     "test:oms": "vitest run app/works/oms-management/_module/tests/unit",
     "test:oms:integration": "vitest run app/works/oms-management/_module/tests/integration",
     "check:oms-isolation": "tsx app/works/oms-management/_module/scripts/check-isolation.ts",

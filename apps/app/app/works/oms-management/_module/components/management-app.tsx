@@ -37,6 +37,7 @@ import {
 import { BusinessTools } from "./business-tools";
 import { ConnectionEditor } from "./connection-editor";
 import { Diagnostics } from "./diagnostics";
+import { ConnectionSettings } from "./management-settings";
 import { SiteConfig } from "./site-config";
 
 const SECTION_TITLES: Record<ManagementSection, string> = {
@@ -44,6 +45,7 @@ const SECTION_TITLES: Record<ManagementSection, string> = {
   logs: "Debug logs",
   maintenance: "Site config",
   overview: "Diagnostics",
+  settings: "OMS Management settings",
   tools: "Management tools",
 };
 
@@ -284,6 +286,19 @@ function ManagementContent({
     settings,
     hasConnections
   );
+  const sectionTabs = (
+    [
+      ["overview", "Overview"],
+      ["logs", "Debug logs"],
+      ["maintenance", "Site config"],
+      ["settings", "Settings"],
+    ] as const
+  ).map(([id, label]) => ({
+    current: section === id || (id === "maintenance" && settings),
+    key: id,
+    label,
+    onSelect: () => navigate(id),
+  }));
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ShellHeader
@@ -295,6 +310,14 @@ function ManagementContent({
             onEdit={setEditing}
             onRefresh={() => client.invalidateQueries()}
             profile={profile}
+          />
+        }
+        below={
+          <NavTabs
+            aria-label="OMS sections"
+            className="px-5 xl:hidden"
+            tabs={sectionTabs}
+            variant="page"
           />
         }
         context={
@@ -315,8 +338,8 @@ function ManagementContent({
               aria-label="Environment"
               className={
                 production
-                  ? "h-[30px] min-w-48 gap-2 rounded-lg border-0 bg-card text-[12.5px] shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)]"
-                  : "h-[30px] min-w-48 gap-2 rounded-lg border-0 bg-card text-[12.5px] shadow-[0_0_0_1px_var(--input)]"
+                  ? "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-[12.5px] shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)] sm:w-auto sm:min-w-48"
+                  : "h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 bg-card text-[12.5px] shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
               }
               size="sm"
             >
@@ -345,21 +368,14 @@ function ManagementContent({
         ]}
         lead={
           <>
-            <span aria-hidden="true" className="h-5 w-px bg-border" />
+            <span
+              aria-hidden="true"
+              className="hidden h-5 w-px bg-border xl:block"
+            />
             <NavTabs
               aria-label="OMS sections"
-              tabs={(
-                [
-                  ["overview", "Overview"],
-                  ["logs", "Debug logs"],
-                  ["maintenance", "Site config"],
-                ] as const
-              ).map(([id, label]) => ({
-                current: section === id || (id === "maintenance" && settings),
-                key: id,
-                label,
-                onSelect: () => navigate(id),
-              }))}
+              className="hidden xl:flex"
+              tabs={sectionTabs}
               variant="header"
             />
           </>
@@ -426,6 +442,7 @@ function ManagementContent({
               }
             }}
             profile={editing === "new" ? null : editing}
+            profiles={catalog.data?.profiles ?? []}
           />
         )}
       </div>
@@ -454,9 +471,14 @@ function HeaderActions({
   return (
     <>
       {canAdd ? (
-        <Button onClick={onAdd} size="sm" variant="outline">
+        <Button
+          aria-label="Add connection"
+          onClick={onAdd}
+          size="sm"
+          variant="outline"
+        >
           <Plus className="size-4" />
-          Add connection
+          <span className="hidden sm:inline">Add connection</span>
         </Button>
       ) : null}
       {profile?.capabilities.includes("profiles:edit") ? (
@@ -564,7 +586,15 @@ function ManagementView({
     let content = (
       <Diagnostics actor={actor} profile={profile} section={section} />
     );
-    if (section === "tools") {
+    if (section === "settings") {
+      content = (
+        <ConnectionSettings
+          actor={actor}
+          profile={profile}
+          setDirty={setDirty}
+        />
+      );
+    } else if (section === "tools") {
       content = <BusinessTools profile={profile} setDirty={setDirty} />;
     } else if (section === "maintenance" || section === "cron") {
       content = (
@@ -595,7 +625,7 @@ function ManagementView({
           </Button>
         }
         className="m-auto max-w-[520px] gap-3.5"
-        description="Add a staging environment first. Production can be added once staging is verified — it gets typed confirmations on every change."
+        description="Add a database connection to view logs and configure OMS access."
         icon={<Warehouse />}
         title="Connect an OMS environment"
       />

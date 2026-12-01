@@ -1,7 +1,8 @@
 import { Readable } from "node:stream";
 import type { PoolClient } from "pg";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { databaseFingerprint } from "../../server/oms-api/client";
+import { getOwner, setOwner } from "../../server/personal-config";
 import type { Connection } from "../../server/profiles/schema";
 import {
   type DirectStorage,
@@ -13,6 +14,12 @@ import {
   objectLocation,
 } from "../../server/services/direct-storage";
 import { workflowImportFile } from "../../server/services/workflow-import-file";
+import {
+  setWritesAllowed,
+  writeResources,
+  writesAllowed,
+} from "../../server/settings";
+import { temporaryControlStore } from "../fixtures/control-store";
 
 const connection: Connection = {
   accountIds: ["account"],
@@ -33,31 +40,55 @@ const storage: DirectStorage = {
   prefix: "staging",
   region: "ap-southeast-1",
 };
-afterEach(() => vi.unstubAllEnvs());
 describe("direct storage isolation", () => {
-  it("resolves resource secrets only for the selected DB fingerprint", () => {
-    vi.stubEnv(
-      "OMS_DIRECT_RESOURCES_JSON",
-      JSON.stringify({
-        [databaseFingerprint(connection)]: {
-          encryptionKey: "private",
-          storage,
-        },
-      })
-    );
-    expect(directResources(connection).storage?.bucket).toBe("oms");
-    expect(
-      directResources({
-        ...connection,
-        database: { ...connection.database, name: "production" },
-      })
-    ).toEqual({});
+  it("retains encrypted resources and profile-specific writes on restart", () => {
+    const fixture = temporaryControlStore();
+    try {
+      const fingerprint = databaseFingerprint(connection);
+      setOwner(fixture.store, "fixture-owner");
+      setWritesAllowed(fixture.store, "staging", fingerprint, true);
+      writeResources(fixture.store, fingerprint, {
+        encryptionKey: "fixture-private-key",
+        storage,
+      });
+      fixture.restart();
+      expect(getOwner(fixture.store)).toBe("fixture-owner");
+      expect(writesAllowed(fixture.config, "staging", fingerprint)).toBe(true);
+      expect(writesAllowed(fixture.config, "production", fingerprint)).toBe(
+        false
+      );
+      expect(directResources(connection).storage?.bucket).toBe("oms");
+      expect(
+        directResources({
+          ...connection,
+          database: { ...connection.database, name: "production" },
+        })
+      ).toEqual({});
+      const stored = fixture.store.db
+        .prepare("SELECT value FROM metadata")
+        .all();
+      expect(JSON.stringify(stored)).not.toContain("fixture-private-key");
+    } finally {
+      fixture.close();
+    }
   });
-  it("returns no raw secret configuration in parse failures", () => {
-    vi.stubEnv("OMS_DIRECT_RESOURCES_JSON", "secret-invalid-json");
-    expect(() => directResources(connection)).toThrow(
-      "OMS direct resource configuration is invalid."
-    );
+  it("redacts corrupted resource data when the vault cannot open it", () => {
+    const fixture = temporaryControlStore();
+    try {
+      const fingerprint = databaseFingerprint(connection);
+      writeResources(fixture.store, fingerprint, { storage });
+      fixture.store.db
+        .prepare("UPDATE metadata SET value=? WHERE key=?")
+        .run("sensitive-corrupt-ciphertext", `resources:${fingerprint}`);
+      expect(() => directResources(connection)).toThrowError(
+        expect.objectContaining({
+          code: "vault_unavailable",
+          message: "The profile vault cannot be unlocked.",
+        })
+      );
+    } finally {
+      fixture.close();
+    }
   });
   it("limits S3 objects to the configured bucket and prefix boundary", () => {
     expect(

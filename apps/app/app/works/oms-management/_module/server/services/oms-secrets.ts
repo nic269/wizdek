@@ -13,7 +13,7 @@ function key(connection: Connection) {
   invariant(
     secret,
     "encryption_key_required",
-    "Configure the OMS encryption key for this database before managing secrets.",
+    "Open OMS Management Settings for this connection and configure its OMS encryption key.",
     409
   );
   return createHash("sha256").update(secret).digest();

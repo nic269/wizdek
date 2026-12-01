@@ -2,12 +2,13 @@ import { getCurrentSessionWithHeaders } from "@repo/auth/session";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "../../server/config";
 import { guard } from "../../server/http/guard";
-import { requireCapability } from "../../server/identity/access-policy";
 import { requireIdentity } from "../../server/identity/wizdek-session";
+import { getOwner } from "../../server/personal-config";
 
 vi.mock("@repo/auth/session", () => ({
   getCurrentSessionWithHeaders: vi.fn(),
 }));
+vi.mock("../../server/personal-config", () => ({ getOwner: vi.fn() }));
 vi.mock("../../server/config", () => ({ getConfig: () => config }));
 vi.mock("../../server/storage/control-store", () => ({
   controlStore: () => ({ audit: vi.fn() }),
@@ -19,20 +20,15 @@ const actor = {
   name: "Operator",
 };
 const config = {
-  allowedUsers: new Set([actor.id]),
   allowLoopback: true,
   apiOrigins: new Set<string>(),
-  backupEvidence: {},
   controlPath: ".data/test/control.sqlite",
   dbHosts: new Set<string>(),
   dbPorts: new Set([5432]),
   encryptionKey: Buffer.alloc(32).toString("base64"),
   identityOrigin: "http://127.0.0.1:3002",
-  policy: [],
   poolLimit: 1,
-  profileScopes: {},
   publicOrigin: "http://127.0.0.1:4000",
-  targetBindings: [],
 } satisfies Config;
 
 const platformSession = (expiresAt: Date) => ({
@@ -55,11 +51,11 @@ function cookieHeaders(...cookies: string[]) {
 
 describe("native OMS platform authentication", () => {
   beforeEach(() => {
-    config.allowedUsers.add(actor.id);
+    vi.mocked(getOwner).mockReturnValue(actor.id);
     vi.clearAllMocks();
   });
 
-  it("accepts a current allowlisted Wizdek session without renewing it", async () => {
+  it("accepts a current owner Wizdek session without renewing it", async () => {
     vi.mocked(getCurrentSessionWithHeaders).mockResolvedValue({
       headers: new Headers(),
       session: platformSession(new Date("2099-01-01T00:00:00.000Z")) as never,
@@ -125,27 +121,16 @@ describe("native OMS platform authentication", () => {
       session: platformSession(new Date("2099-01-01T00:00:00.000Z")) as never,
     });
 
-    config.allowedUsers.delete(actor.id);
+    vi.mocked(getOwner).mockReturnValue("other-id");
     const response = await guard(
       new Request("http://localhost/works/oms-management"),
       () => Response.json({ ok: true })
     );
-    config.allowedUsers.add(actor.id);
+    vi.mocked(getOwner).mockReturnValue(actor.id);
 
     expect(response.status).toBe(403);
     expect(response.headers.getSetCookie()).toEqual([
       "better-auth.session_token=rotated; Path=/; HttpOnly",
     ]);
-  });
-
-  it("denies management capabilities not granted by app policy", () => {
-    expect(() =>
-      requireCapability(
-        actor,
-        { id: "production", safetyClass: "production" },
-        "settings:write",
-        config
-      )
-    ).toThrowError(expect.objectContaining({ code: "forbidden", status: 403 }));
   });
 });

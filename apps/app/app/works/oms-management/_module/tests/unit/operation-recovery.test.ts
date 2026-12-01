@@ -12,8 +12,10 @@ import {
 import type { Config } from "../../server/config";
 import { ManagementError } from "../../server/errors";
 import { databaseFingerprint, fingerprint } from "../../server/oms-api/client";
+import { rememberBinding, setOwner } from "../../server/personal-config";
 import { Profiles } from "../../server/profiles/repository";
 import type { Connection } from "../../server/profiles/schema";
+import { setWritesAllowed } from "../../server/settings";
 import { ControlStore } from "../../server/storage/control-store";
 
 const mocks = vi.hoisted(() => ({
@@ -86,46 +88,21 @@ describe("operation persistence and recovery", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("OMS_WRITES_ENABLED", "true");
     root = mkdtempSync(join(tmpdir(), "oms-operation-test-"));
     config = {
-      allowedUsers: new Set([actor.id, actorB.id]),
       allowLoopback: true,
       apiOrigins: new Set([API_ORIGIN]),
-      backupEvidence: {
-        "custom-op": {
-          backupReference: "backup://fixture/custom-op",
-          databaseFingerprint: databaseFingerprint(connection),
-          databaseIdentity: DATABASE_ID,
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          restoreVerifiedAt: "2020-01-01T00:00:00.000Z",
-        },
-      },
       controlPath: join(root, "control.sqlite"),
       dbHosts: new Set([connection.database.host]),
       dbPorts: new Set([connection.database.port]),
       encryptionKey: KEY,
       identityOrigin: "http://127.0.0.1:3002",
-      policy: [
-        {
-          capabilities: ["read", "commands", "settings:write"],
-          profiles: ["custom"],
-          userId: actor.id,
-        },
-        {
-          capabilities: ["read", "commands", "settings:write"],
-          profiles: ["custom"],
-          userId: actorB.id,
-        },
-      ],
       poolLimit: 1,
-      profileScopes: {
-        custom: { accountIds: ["account-1"], globalDiagnostics: false },
-      },
       publicOrigin: "http://127.0.0.1:4010",
-      targetBindings: [],
     };
     store = new ControlStore(config.controlPath, config.encryptionKey);
+    setOwner(store, actor.id);
+    setWritesAllowed(store, "custom-op", databaseFingerprint(connection), true);
     const now = new Date().toISOString();
     store.db
       .prepare("INSERT INTO profiles VALUES(?,?,?,?,?,1,?,0,?)")
@@ -271,17 +248,13 @@ describe("operation persistence and recovery", () => {
         : [],
     }));
     await expect(
-      reconcile(actorB, prepared.operationId, config)
+      reconcile(actor, prepared.operationId, config)
     ).resolves.toMatchObject({ status: "completed" });
     expect(mocks.bridgeRequest).not.toHaveBeenCalled();
   });
 
   it("refuses restore from the old database after a no-API endpoint is replaced", async () => {
     const noApi = { ...connection, api: null, globalDiagnostics: true };
-    config.profileScopes.custom = {
-      accountIds: ["account-1"],
-      globalDiagnostics: true,
-    };
     store.db
       .prepare(
         "UPDATE revisions SET ciphertext=? WHERE profile_id='custom-op' AND revision=1"
@@ -316,11 +289,6 @@ describe("operation persistence and recovery", () => {
         "UPDATE operations SET action='maintenance.update',state='completed' WHERE id=?"
       )
       .run(prepared.operationId);
-    const evidence = config.backupEvidence["custom-op"];
-    if (!evidence) {
-      throw new Error("Missing fixture backup");
-    }
-    evidence.databaseIdentity = OTHER_DATABASE_ID;
     mocks.probe.mockResolvedValue({
       databaseIdentity: OTHER_DATABASE_ID,
       features: ["maintenance"],
@@ -406,7 +374,7 @@ describe("operation persistence and recovery", () => {
         )
         .get(prepared.operationId)
     ).toEqual({
-      backup_reference: "backup://fixture/custom-op",
+      backup_reference: "",
       target_fingerprint: databaseFingerprint(connection),
     });
 
@@ -491,7 +459,7 @@ describe("operation persistence and recovery", () => {
       .run(now);
 
     await expect(
-      reconcile(actorB, prepared.operationId, config)
+      reconcile(actor, prepared.operationId, config)
     ).resolves.toMatchObject({
       operationId: prepared.operationId,
       status: "completed",
@@ -516,35 +484,186 @@ describe("operation persistence and recovery", () => {
   });
 
   it.each([
-    ["missing", undefined],
-    [
-      "expired",
-      {
-        backupReference: "backup://fixture/expired",
-        databaseFingerprint: databaseFingerprint(connection),
-        databaseIdentity: DATABASE_ID,
-        expiresAt: "2021-01-01T00:00:00.000Z",
-        restoreVerifiedAt: "2020-01-01T00:00:00.000Z",
-      },
-    ],
-  ])("denies prepare when backup evidence is %s", async (_label, evidence) => {
-    config.backupEvidence = evidence ? { "custom-op": evidence } : {};
-
+    "staging",
+    "production",
+  ])("requires Allow writes at prepare and execute for %s without backup configuration", async (environment) => {
+    store.db
+      .prepare("UPDATE profiles SET safety_class=? WHERE id='custom-op'")
+      .run(environment);
+    const targetFingerprint = databaseFingerprint(connection);
+    const input = {
+      accountId: "account-1",
+      action: "fraud.review" as const,
+      expectedVersion: null,
+      payload: { storeId: "store-1" },
+      profileId: "custom-op",
+      revision: 1,
+    };
+    setWritesAllowed(store, "custom-op", targetFingerprint, false);
+    await expect(prepare(actor, input, config)).rejects.toMatchObject({
+      code: "writes_disabled",
+    });
+    expect(mocks.lease).not.toHaveBeenCalled();
+    setWritesAllowed(store, "custom-op", targetFingerprint, true);
+    mocks.bridgeRequest.mockResolvedValue({ before: null });
+    const preview = await prepare(actor, input, config);
+    setWritesAllowed(store, "custom-op", targetFingerprint, false);
     await expect(
-      prepare(
+      execute(
         actor,
-        {
-          accountId: "account-1",
-          action: "fraud.review",
-          expectedVersion: null,
-          payload: { storeId: "store-1" },
-          profileId: "custom-op",
-          revision: 1,
-        },
+        preview.operationId,
+        preview.confirmation,
+        environment,
         config
       )
-    ).rejects.toMatchObject({ code: "backup_required", status: 409 });
-    expect(mocks.lease).not.toHaveBeenCalled();
+    ).rejects.toMatchObject({ code: "writes_disabled" });
+    expect(
+      store.db
+        .prepare("SELECT state FROM operations WHERE id=?")
+        .get(preview.operationId)
+    ).toEqual({ state: "prepared" });
+    setWritesAllowed(store, "custom-op", targetFingerprint, true);
+    mocks.bridgeRequest.mockResolvedValue({ status: "completed" });
+    if (environment === "production") {
+      await expect(
+        execute(actor, preview.operationId, preview.confirmation, "", config)
+      ).rejects.toMatchObject({ code: "production_confirmation_required" });
+    }
+    await expect(
+      execute(
+        actor,
+        preview.operationId,
+        preview.confirmation,
+        environment,
+        config
+      )
+    ).resolves.toMatchObject({ status: "completed" });
+  });
+
+  it("blocks execution when another profile identifies this DB as production during binding verification", async () => {
+    mocks.bridgeRequest.mockResolvedValue({ before: null });
+    const preview = await prepare(
+      actor,
+      {
+        accountId: "account-1",
+        action: "fraud.review",
+        expectedVersion: null,
+        payload: { storeId: "store-1" },
+        profileId: "custom-op",
+        revision: 1,
+      },
+      config
+    );
+    mocks.verifyBinding.mockImplementationOnce(() => {
+      rememberBinding(store, {
+        database: connection.database.name,
+        databaseIdentity: DATABASE_ID,
+        host: "another-host-for-same-db",
+        port: connection.database.port,
+        safetyClass: "production",
+      });
+      return {};
+    });
+    await expect(
+      execute(actor, preview.operationId, preview.confirmation, "", config)
+    ).rejects.toMatchObject({ code: "operation_rejected" });
+    expect(
+      mocks.bridgeRequest.mock.calls.some((call) => call[2] === "commands")
+    ).toBe(false);
+  });
+
+  it("executes a fingerprint-verified v2 command when neither side supplies an optional database marker", async () => {
+    const tokenOnly = {
+      ...connection,
+      api: { origin: API_ORIGIN, token: "fixture-token" },
+    };
+    const compatibility = {
+      checkedAt: new Date().toISOString(),
+      databaseIdentity: null,
+      features: ["logs"],
+    };
+    store.db
+      .prepare(
+        "UPDATE revisions SET ciphertext=? WHERE profile_id='custom-op' AND revision=1"
+      )
+      .run(
+        store.vault.seal(
+          { compatibility, connection: tokenOnly },
+          "profile:custom-op:1"
+        )
+      );
+    mocks.probe.mockResolvedValue(compatibility);
+    mocks.bridgeRequest.mockResolvedValue({
+      before: null,
+      status: "completed",
+    });
+    const preview = await prepare(
+      actor,
+      {
+        accountId: "account-1",
+        action: "fraud.review",
+        expectedVersion: null,
+        payload: { storeId: "store-1" },
+        profileId: "custom-op",
+        revision: 1,
+      },
+      config
+    );
+    await expect(
+      execute(actor, preview.operationId, preview.confirmation, "", config)
+    ).resolves.toMatchObject({ status: "completed" });
+    expect(mocks.verifyBinding).toHaveBeenCalledTimes(2);
+  });
+
+  it("can restore a maintenance change for the same markerless DB-only revision", async () => {
+    const noApi = { ...connection, api: null, globalDiagnostics: true };
+    const compatibility = {
+      checkedAt: new Date().toISOString(),
+      databaseIdentity: null,
+      features: ["maintenance"],
+    };
+    store.db
+      .prepare(
+        "UPDATE revisions SET ciphertext=? WHERE profile_id='custom-op' AND revision=1"
+      )
+      .run(
+        store.vault.seal(
+          { compatibility, connection: noApi },
+          "profile:custom-op:1"
+        )
+      );
+    mocks.probe.mockResolvedValue(compatibility);
+    mocks.readTarget.mockImplementation((_actor, _ref, _config, _feature, fn) =>
+      fn({ query }, noApi)
+    );
+    query.mockImplementation((sql: string) =>
+      Promise.resolve({
+        rowCount: 1,
+        rows: sql.includes("FROM site_setting")
+          ? [
+              {
+                updatedAt: "2030-01-01T00:00:00.000Z",
+                value: JSON.stringify({ enabled: false, exceptions: [] }),
+              },
+            ]
+          : [],
+      })
+    );
+    const preview = await prepare(
+      actor,
+      {
+        action: "maintenance.update",
+        expectedVersion: "2030-01-01T00:00:00.000Z",
+        payload: { enabled: true, exceptions: [] },
+        profileId: "custom-op",
+        revision: 1,
+      },
+      config
+    );
+    await execute(actor, preview.operationId, preview.confirmation, "", config);
+    await expect(
+      prepareRestore(actor, preview.operationId, config)
+    ).resolves.toMatchObject({ after: { enabled: false, exceptions: [] } });
   });
 
   it("rejects a tampered encrypted snapshot before accepting execution", async () => {
@@ -677,7 +796,10 @@ describe("operation persistence and recovery", () => {
 
     await expect(
       execute(actor, prepared.operationId, prepared.confirmation, "", config)
-    ).rejects.toMatchObject({ code: "backup_required", status: 409 });
+    ).rejects.toMatchObject({
+      code: "database_identity_mismatch",
+      status: 409,
+    });
   });
 
   it("rejects a snapshot envelope bound to the wrong database identity", async () => {
@@ -746,6 +868,7 @@ describe("operation persistence and recovery", () => {
       `operation:${prepared.operationId}`
     );
     old.execution = undefined;
+    old.databaseIdentity = undefined;
     old.input = {
       ...(old.input as Record<string, unknown>),
       action: "shopify.app.update",
@@ -804,7 +927,7 @@ describe("operation persistence and recovery", () => {
     ).toEqual({ state: "failed" });
   });
 
-  it("reconciles a not-executed receipt to failed for another authorized operator", async () => {
+  it("reconciles a not-executed receipt to failed for the owner", async () => {
     mocks.bridgeRequest.mockImplementation(
       (_connection: Connection, _config: Config, path: string) => {
         if (path === "preview") {
@@ -836,7 +959,7 @@ describe("operation persistence and recovery", () => {
     ).rejects.toMatchObject({ code: "operation_unknown", status: 502 });
 
     await expect(
-      reconcile(actorB, prepared.operationId, config)
+      reconcile(actor, prepared.operationId, config)
     ).resolves.toMatchObject({ status: "failed" });
     expect(
       store.db

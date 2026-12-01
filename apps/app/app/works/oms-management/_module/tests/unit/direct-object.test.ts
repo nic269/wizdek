@@ -1,8 +1,11 @@
 import { Readable } from "node:stream";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { databaseFingerprint } from "../../server/oms-api/client";
 import type { Connection } from "../../server/profiles/schema";
 import { directObject } from "../../server/services/direct-storage";
+
+import { writeResources } from "../../server/settings";
+import { temporaryControlStore } from "../fixtures/control-store";
 
 const sdk = vi.hoisted(() => ({
   config: vi.fn(),
@@ -37,27 +40,24 @@ const connection: Connection = {
   },
   globalDiagnostics: true,
 };
-function configure() {
-  vi.stubEnv(
-    "OMS_DIRECT_RESOURCES_JSON",
-    JSON.stringify({
-      [databaseFingerprint(connection)]: {
-        storage: {
-          bucket: "private",
-          prefix: "staging",
-          region: "ap-southeast-1",
-        },
-      },
-    })
-  );
-}
+let fixture: ReturnType<typeof temporaryControlStore>;
+beforeEach(() => {
+  fixture = temporaryControlStore();
+  writeResources(fixture.store, databaseFingerprint(connection), {
+    storage: {
+      bucket: "private",
+      forcePathStyle: false,
+      prefix: "staging",
+      region: "ap-southeast-1",
+    },
+  });
+});
 afterEach(() => {
-  vi.unstubAllEnvs();
+  fixture.close();
   vi.clearAllMocks();
 });
 describe("direct object reads", () => {
   it("reads from the DB-bound bucket without OMS API and destroys its client", async () => {
-    configure();
     sdk.send.mockResolvedValue({
       Body: Readable.from([Buffer.from([0, 255])]),
       ContentLength: 2,
@@ -76,7 +76,6 @@ describe("direct object reads", () => {
     expect(sdk.destroy).toHaveBeenCalledOnce();
   });
   it("does not construct a storage client for foreign objects", async () => {
-    configure();
     await expect(
       directObject(connection, "s3://private/production/a.pdf")
     ).rejects.toMatchObject({ code: "storage_scope_denied" });
@@ -84,7 +83,6 @@ describe("direct object reads", () => {
     expect(sdk.send).not.toHaveBeenCalled();
   });
   it("redacts provider errors and closes failed downloads", async () => {
-    configure();
     sdk.send.mockRejectedValue(
       new Error("provider-secret-and-private-location")
     );

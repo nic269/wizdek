@@ -1,6 +1,8 @@
 import type { Actor } from "../../lib/contracts";
 import type { Config } from "../config";
 import { invariant } from "../errors";
+import { getOwner } from "../personal-config";
+import { controlStore } from "../storage/control-store";
 
 // Platform authentication is the only shared server dependency. OMS data,
 // capabilities and target connections remain inside this route module.
@@ -37,8 +39,7 @@ export async function requireIdentity(
     name: session.user.name,
   };
   invariant(
-    config.allowedUsers.has(actor.id) ||
-      config.policy.some((rule) => rule.userId === actor.id),
+    getOwner(controlStore(config)) === actor.id,
     "forbidden",
     "Management access has not been granted to your account.",
     403

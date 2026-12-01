@@ -13,25 +13,41 @@ import { request } from "./management-app";
 import { ChoiceSelect, ErrorNotice } from "./oms-ui";
 
 export function AddConnection({
+  profiles,
   onClose,
   onSaved,
   onDirty,
 }: {
+  profiles: PublicProfile[];
   onClose: () => void;
   onSaved: (profileId?: string) => void;
   onDirty: () => void;
 }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
-  const [apiOrigin, setApiOrigin] = useState("");
+  const [enteredOrigin, setEnteredOrigin] = useState<string | null>(null);
+  const [apiOpen, setApiOpen] = useState(false);
   const [apiToken, setApiToken] = useState("");
-  const [environment, setEnvironment] = useState<SafetyClass>("staging");
+  const [environment, setEnvironment] = useState<SafetyClass | "">("");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const origins = new Set(
+    profiles
+      .filter(
+        (profile) => profile.enabled && profile.safetyClass === environment
+      )
+      .flatMap((profile) => (profile.apiOrigin ? [profile.apiOrigin] : []))
+  );
+  const knownOrigin = origins.size === 1 ? [...origins][0] : "";
+  const apiOrigin = enteredOrigin ?? (apiOpen ? (knownOrigin ?? "") : "");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (!environment) {
+      setError("Choose the environment for this database.");
+      return;
+    }
     if (Boolean(apiOrigin.trim()) !== Boolean(apiToken.trim())) {
       setError(
         "Enter both the API URL and service token, or leave both empty."
@@ -162,11 +178,17 @@ export function AddConnection({
               label="Environment"
               onValueChange={(value) => {
                 setEnvironment(value as SafetyClass);
+                setEnteredOrigin(null);
+                setApiToken("");
                 onDirty();
               }}
+              placeholder="Choose environment"
               value={environment}
             />
-            <details className="rounded-card p-4 shadow-card">
+            <details
+              className="rounded-card p-4 shadow-card"
+              onToggle={(event) => setApiOpen(event.currentTarget.open)}
+            >
               <summary className="cursor-pointer font-medium text-sm">
                 Optional OMS API connection
               </summary>
@@ -175,7 +197,10 @@ export function AddConnection({
                   <FieldLabel htmlFor="oms-api-url">API URL</FieldLabel>
                   <Input
                     id="oms-api-url"
-                    onChange={(e) => setApiOrigin(e.target.value)}
+                    onChange={(e) => {
+                      setEnteredOrigin(e.target.value);
+                      setApiToken("");
+                    }}
                     placeholder="https://staging-oms.example.com"
                     type="url"
                     value={apiOrigin}
@@ -187,7 +212,10 @@ export function AddConnection({
                     autoComplete="new-password"
                     id="oms-api-token"
                     minLength={32}
-                    onChange={(e) => setApiToken(e.target.value)}
+                    onChange={(e) => {
+                      setEnteredOrigin(apiOrigin);
+                      setApiToken(e.target.value);
+                    }}
                     type="password"
                     value={apiToken}
                   />

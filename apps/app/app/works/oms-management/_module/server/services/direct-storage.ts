@@ -62,7 +62,7 @@ export async function directObject(connection: Connection, uri: string) {
   invariant(
     config,
     "storage_not_configured",
-    "Configure object storage for this OMS database before downloading its files.",
+    "Open OMS Management Settings for this connection and configure object storage to download this file.",
     409
   );
   const location = objectLocation(uri, config);

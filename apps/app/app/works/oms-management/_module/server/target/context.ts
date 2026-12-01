@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import type { Actor, TargetRef } from "../../lib/contracts";
 import type { Config } from "../config";
 import { invariant } from "../errors";
+import { assertKnownIdentity, knownProduction } from "../personal-config";
 import { Profiles } from "../profiles/repository";
 import type { Connection } from "../profiles/schema";
 import { controlStore } from "../storage/control-store";
@@ -30,12 +31,23 @@ export async function readTarget<T>(
   try {
     await lease.client.query("BEGIN READ ONLY");
     const compatibility = await probe(lease.client);
+    // Historical v1 bridges can return a marker that the diagnostic DB user cannot read.
+    // If a marker was readable when saved, a missing marker today also invalidates it.
+    const observedIdentity = resolved.compatibility?.databaseIdentity
+      ? compatibility.databaseIdentity
+      : (compatibility.databaseIdentity ??
+        resolved.connection.api?.databaseIdentity);
+    assertKnownIdentity(
+      repository.store,
+      resolved.connection,
+      observedIdentity
+    );
     invariant(
       resolved.row.safety_class === "production" ||
-        !config.targetBindings.some(
-          (item) =>
-            item.safetyClass === "production" &&
-            item.databaseIdentity === compatibility.databaseIdentity
+        !knownProduction(
+          repository.store,
+          resolved.connection,
+          compatibility.databaseIdentity
         ),
       "safety_mismatch",
       "This connection identifies a production database. Update its profile classification.",

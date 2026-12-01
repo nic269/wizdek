@@ -8,14 +8,20 @@ import type {
 import type { Config } from "../config";
 import { invariant } from "../errors";
 import { capabilitiesFor, requireCapability } from "../identity/access-policy";
-import { verifyBinding } from "../oms-api/client";
+import { databaseFingerprint, verifyBinding } from "../oms-api/client";
+import {
+  assertKnownIdentity,
+  knownProduction,
+  rememberBinding,
+  targetBindings,
+} from "../personal-config";
+import { writesAllowedInStore } from "../settings";
 import type { ControlStore } from "../storage/control-store";
 import { clients } from "../target/clients";
 import { type Compatibility, probe } from "../target/compatibility";
 import { pinnedAddress } from "./network-policy";
 import { readPreset } from "./presets";
 import { type Connection, connectionSchema, type ProfileEdit } from "./schema";
-import { assertProfileScope } from "./scope-ceiling";
 
 interface Row {
   enabled: number;
@@ -69,6 +75,7 @@ export class Profiles {
     actor: Actor,
     ref: TargetRef,
     capability:
+      | "profiles:edit"
       | "read"
       | "settings:write"
       | "commands"
@@ -81,12 +88,7 @@ export class Profiles {
       "Connection is not available.",
       404
     );
-    requireCapability(
-      actor,
-      { id: row.id, safetyClass: row.safety_class },
-      capability,
-      this.config
-    );
+    requireCapability(actor, capability, this.store);
     invariant(
       row.revision === ref.revision,
       "revision_conflict",
@@ -94,11 +96,18 @@ export class Profiles {
       409
     );
     const revision = this.revision(ref);
-    assertProfileScope(
-      revision.connection,
-      row.id,
-      row.safety_class,
-      this.config
+    invariant(
+      capability === "profiles:edit" ||
+        row.safety_class === "production" ||
+        !knownProduction(
+          this.store,
+          revision.connection,
+          revision.compatibility?.databaseIdentity ??
+            revision.connection.api?.databaseIdentity
+        ),
+      "safety_mismatch",
+      "This target is production. Test and save the connection again.",
+      409
     );
     return { row, ...revision };
   }
@@ -136,24 +145,27 @@ export class Profiles {
       revision: row.revision,
     });
     return {
-      capabilities: capabilitiesFor(
-        actor,
-        { id: row.id, safetyClass: row.safety_class },
-        this.config
-      ),
+      capabilities: capabilitiesFor(actor, this.store),
       databaseLabel:
         revision.connection.database.host +
         "/" +
         revision.connection.database.name,
       enabled: !!row.enabled,
       hasApi: !!revision.connection.api,
+      ...(revision.connection.api
+        ? { apiOrigin: revision.connection.api.origin }
+        : {}),
       id: row.id,
       name: row.name,
       preset: row.preset,
       revision: row.revision,
       safetyClass: row.safety_class,
       updatedAt: row.updated_at,
-      writable: process.env.OMS_WRITES_ENABLED === "true",
+      writable: writesAllowedInStore(
+        this.store,
+        row.id,
+        databaseFingerprint(revision.connection)
+      ),
     };
   }
   list(actor: Actor) {
@@ -222,13 +234,9 @@ export class Profiles {
     ) {
       return "production";
     }
-    const anchor = this.config.targetBindings.find(
-      (item) =>
-        item.host === connection.database.host &&
-        item.port === connection.database.port &&
-        item.database === connection.database.name
-    );
-    if (anchor?.safetyClass === "production") {
+    if (
+      knownProduction(this.store, connection, connection.api?.databaseIdentity)
+    ) {
       return "production";
     }
     const prod = this.row("production");
@@ -246,32 +254,21 @@ export class Profiles {
         return "production";
       }
     }
-    return environment ?? (id === "staging" ? "staging" : "custom");
+    return (
+      environment ??
+      this.row(id)?.safety_class ??
+      (id === "staging" ? "staging" : "custom")
+    );
   }
   async save(actor: Actor, edit: ProfileEdit) {
+    requireCapability(actor, "profiles:edit", this.store);
     const connection = this.connectionFor(edit);
     let safetyClass = this.safety(edit.id, connection, edit.environment);
-    const existing = this.row(edit.id);
-    if (existing) {
-      requireCapability(
-        actor,
-        { id: existing.id, safetyClass: existing.safety_class },
-        "profiles:edit",
-        this.config
-      );
-    }
-    requireCapability(
-      actor,
-      { id: edit.id, safetyClass },
-      "profiles:edit",
-      this.config
-    );
-    assertProfileScope(connection, edit.id, safetyClass, this.config);
     const address = await pinnedAddress(
       connection.database.host,
       this.config.allowLoopback
     );
-    for (const anchor of this.config.targetBindings.filter(
+    for (const anchor of targetBindings(this.store).filter(
       (item) =>
         item.safetyClass === "production" &&
         item.port === connection.database.port &&
@@ -324,23 +321,13 @@ export class Profiles {
           : {}),
       };
     }
-    if (
-      this.config.targetBindings.some(
-        (item) =>
-          item.safetyClass === "production" &&
-          item.databaseIdentity === compatibility.databaseIdentity
-      )
-    ) {
-      safetyClass = "production";
-    }
-    requireCapability(
-      actor,
-      { id: edit.id, safetyClass },
-      "profiles:edit",
-      this.config
-    );
-    assertProfileScope(connection, edit.id, safetyClass, this.config);
     return this.store.transaction(() => {
+      const marker =
+        compatibility.databaseIdentity ?? connection.api?.databaseIdentity;
+      assertKnownIdentity(this.store, connection, marker);
+      if (knownProduction(this.store, connection, marker)) {
+        safetyClass = "production";
+      }
       const current = this.row(edit.id);
       invariant(
         (current?.revision ?? 0) === edit.expectedRevision,
@@ -355,6 +342,15 @@ export class Profiles {
         409
       );
       this.assertNoReaders(edit.id);
+      rememberBinding(this.store, {
+        apiOrigin: connection.api?.origin,
+        database: connection.database.name,
+        databaseIdentity: marker,
+        deploymentId: connection.api?.deploymentId,
+        host: connection.database.host,
+        port: connection.database.port,
+        safetyClass,
+      });
       const revision = edit.expectedRevision + 1;
       const now = new Date().toISOString();
       this.store.db
@@ -390,13 +386,7 @@ export class Profiles {
     });
   }
   disable(actor: Actor, ref: TargetRef) {
-    const { row } = this.resolve(actor, ref);
-    requireCapability(
-      actor,
-      { id: row.id, safetyClass: row.safety_class },
-      "profiles:edit",
-      this.config
-    );
+    const { row } = this.resolve(actor, ref, "profiles:edit");
     this.store.transaction(() => {
       invariant(
         !this.hasPending(row.id),
@@ -412,13 +402,7 @@ export class Profiles {
     });
   }
   editable(actor: Actor, ref: TargetRef) {
-    const { row, connection } = this.resolve(actor, ref);
-    requireCapability(
-      actor,
-      { id: row.id, safetyClass: row.safety_class },
-      "profiles:edit",
-      this.config
-    );
+    const { row, connection } = this.resolve(actor, ref, "profiles:edit");
     const { password: _, ...database } = connection.database;
     const api = connection.api
       ? {

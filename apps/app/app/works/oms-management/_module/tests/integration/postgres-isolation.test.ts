@@ -9,8 +9,9 @@ import {
   prepare,
   prepareRestore,
 } from "../../server/audit/operations";
-import type { Config } from "../../server/config";
+import { type Config, getConfig } from "../../server/config";
 import { databaseFingerprint } from "../../server/oms-api/client";
+import { setOwner } from "../../server/personal-config";
 import { Profiles } from "../../server/profiles/repository";
 import type { Connection, ProfileEdit } from "../../server/profiles/schema";
 import {
@@ -21,6 +22,7 @@ import {
   workflowRuns,
 } from "../../server/services/diagnostics";
 import { workflowImportFile } from "../../server/services/workflow-import-file";
+import { setWritesAllowed } from "../../server/settings";
 import {
   type ControlStore,
   controlStore,
@@ -78,40 +80,16 @@ describe("Postgres target isolation", () => {
       globalDiagnostics: true,
     };
     config = {
-      allowedUsers: new Set([actor.id]),
+      ...getConfig(),
       allowLoopback: true,
       apiOrigins: new Set([API_ORIGIN]),
-      backupEvidence: {
-        maintenance: {
-          backupReference: "backup://fixture/maintenance",
-          databaseFingerprint: databaseFingerprint(maintenanceConnection),
-          databaseIdentity: DATABASE_ID,
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          restoreVerifiedAt: "2020-01-01T00:00:00.000Z",
-        },
-      },
       controlPath: join(root, "control.sqlite"),
       dbHosts: new Set(["127.0.0.1"]),
       dbPorts: new Set([fixture.port]),
       encryptionKey: KEY,
       identityOrigin: "http://127.0.0.1:3002",
-      policy: [
-        {
-          capabilities: ["read", "profiles:edit", "settings:write"],
-          profiles: ["*"],
-          userId: actor.id,
-        },
-      ],
       poolLimit: 2,
-      profileScopes: {
-        custom: { accountIds: ["account-1"], globalDiagnostics: false },
-        maintenance: {
-          accountIds: ["account-1"],
-          globalDiagnostics: true,
-        },
-      },
       publicOrigin: "http://127.0.0.1:4010",
-      targetBindings: [],
     };
     store = controlStore(config);
     const now = new Date().toISOString();
@@ -137,7 +115,13 @@ describe("Postgres target isolation", () => {
       max: 1,
     });
     bindingMocks.verifyBinding.mockResolvedValue({});
-    vi.stubEnv("OMS_WRITES_ENABLED", "true");
+    setOwner(store, actor.id);
+    setWritesAllowed(
+      store,
+      "maintenance",
+      databaseFingerprint(maintenanceConnection),
+      true
+    );
   });
 
   afterAll(async () => {
@@ -230,6 +214,66 @@ describe("Postgres target isolation", () => {
       ["maintenanceMode"]
     );
     expect(JSON.parse(restored.rows[0].value)).toEqual(before);
+  });
+
+  it.each([
+    "staging",
+    "production",
+  ])("requires only Allow writes for %s and rechecks it at execution", async (environment) => {
+    const profileId = `write-toggle-${environment}`;
+    const fp = databaseFingerprint(maintenanceConnection);
+    const now = new Date().toISOString();
+    store.db
+      .prepare("INSERT INTO profiles VALUES(?,?,?,?,?,1,?,0,?)")
+      .run(profileId, 1, "Write control test", environment, null, null, now);
+    store.db.prepare("INSERT INTO revisions VALUES(?,?,?,?,?)").run(
+      profileId,
+      1,
+      store.vault.seal(
+        {
+          compatibility: null,
+          connection: maintenanceConnection,
+        },
+        `profile:${profileId}:1`
+      ),
+      1,
+      now
+    );
+    await resetMaintenance(null);
+    const input = {
+      action: "maintenance.update" as const,
+      expectedVersion: null,
+      payload: { enabled: true, exceptions: [] },
+      profileId,
+      revision: 1,
+    };
+    await expect(prepare(actor, input, config)).rejects.toMatchObject({
+      code: "writes_disabled",
+    });
+    setWritesAllowed(store, profileId, fp, true);
+    const prepared = await prepare(actor, input, config);
+    const run = (ack: string) =>
+      execute(actor, prepared.operationId, prepared.confirmation, ack, config);
+    setWritesAllowed(store, profileId, fp, false);
+    await expect(run(environment)).rejects.toMatchObject({
+      code: "writes_disabled",
+    });
+    expect(
+      (
+        await targetAdmin.query(
+          "SELECT value FROM site_setting WHERE key='maintenanceMode'"
+        )
+      ).rows
+    ).toHaveLength(0);
+    setWritesAllowed(store, profileId, fp, true);
+    if (environment === "production") {
+      await expect(run("")).rejects.toMatchObject({
+        code: "production_confirmation_required",
+      });
+    }
+    await expect(run(environment)).resolves.toMatchObject({
+      status: "completed",
+    });
   });
 
   it("rejects stale maintenance CAS without changing the target", async () => {
@@ -760,7 +804,7 @@ describe("Postgres target isolation", () => {
     });
   });
 
-  it("rejects custom profile scope above the operator-owned ceiling", async () => {
+  it("allows the owner to choose account scope and denies another user", async () => {
     const profiles = new Profiles(store, config);
     const base: ProfileEdit = {
       accountIds: ["account-1"],
@@ -780,11 +824,22 @@ describe("Postgres target isolation", () => {
     };
 
     await expect(
-      profiles.save(actor, { ...base, accountIds: ["account-1", "account-2"] })
-    ).rejects.toMatchObject({ code: "scope_denied", status: 403 });
+      profiles.save({ ...actor, id: "other-user" }, base)
+    ).rejects.toMatchObject({ code: "forbidden", status: 403 });
+    await expect(profiles.save(actor, base)).resolves.toMatchObject({
+      revision: 1,
+    });
+    expect(
+      profiles.revision({ profileId: base.id, revision: 1 }).connection
+    ).toMatchObject({ accountIds: ["account-1"], globalDiagnostics: false });
     await expect(
-      profiles.save(actor, { ...base, globalDiagnostics: true })
-    ).rejects.toMatchObject({ code: "scope_denied", status: 403 });
+      profiles.save(actor, {
+        ...base,
+        accountIds: [],
+        expectedRevision: 1,
+        globalDiagnostics: true,
+      })
+    ).resolves.toMatchObject({ revision: 2 });
   });
 
   it("blocks profile save and disable while a read lease is active", async () => {

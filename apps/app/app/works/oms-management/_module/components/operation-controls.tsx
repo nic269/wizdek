@@ -78,7 +78,7 @@ export function OperationButton({
     profile.capabilities.includes(requiresApi ? "commands" : "settings:write");
   const disabledReason =
     !requiresApi || profile.hasApi
-      ? "Writes require deployment enablement and an explicit capability"
+      ? "Enable Allow writes for this connection in OMS Management Settings."
       : "Configure the OMS API connection to execute this command";
   async function prepare() {
     setAck("");
@@ -524,7 +524,7 @@ export function MaintenanceEditor({
         />
         {profile.writable ? null : (
           <p className="text-muted-foreground text-xs">
-            Writes are disabled for this deployment.
+            Enable Allow writes for this connection in OMS Management Settings.
           </p>
         )}
       </div>

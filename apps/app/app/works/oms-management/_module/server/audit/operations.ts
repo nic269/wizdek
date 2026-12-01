@@ -3,8 +3,15 @@ import { z } from "zod";
 import type { Actor, TargetRef } from "../../lib/contracts";
 import type { Config } from "../config";
 import { invariant, ManagementError } from "../errors";
-import { capabilitiesFor, requireCapability } from "../identity/access-policy";
-import { bridgeRequest, fingerprint, verifyBinding } from "../oms-api/client";
+import { requireCapability } from "../identity/access-policy";
+import {
+  bridgeRequest,
+  databaseFingerprint,
+  fingerprint,
+  verifyBinding,
+} from "../oms-api/client";
+import { assertKnownIdentity, knownProduction } from "../personal-config";
+import type { Profiles } from "../profiles/repository";
 import type { Connection } from "../profiles/schema";
 import { redact } from "../redact";
 import { maintenance } from "../services/diagnostics";
@@ -15,14 +22,12 @@ import {
   previewDirectSettings,
 } from "../services/direct-settings";
 import { parseMaintenance } from "../services/maintenance-validation";
+import { writesAllowedInStore } from "../settings";
+import type { ControlStore } from "../storage/control-store";
 import { clients } from "../target/clients";
 import { probe } from "../target/compatibility";
 import { profiles, readTarget } from "../target/context";
-import {
-  persistSnapshot,
-  readSnapshot,
-  requireBackupEvidence,
-} from "./backups";
+import { persistSnapshot, readSnapshot, snapshotEnvelope } from "./backups";
 export const operationSchema = z
   .object({
     accountId: z.string().min(1).max(128).optional(),
@@ -49,7 +54,7 @@ type OperationInput = z.infer<typeof operationSchema>;
 interface StoredRequest {
   actor: Actor;
   before: unknown;
-  databaseIdentity?: string;
+  databaseIdentity?: string | null;
   execution?: "direct" | "bridge";
   input: OperationInput;
   restoreAbsent?: boolean;
@@ -83,26 +88,26 @@ function storedCapability(action: string, stored: StoredRequest) {
 }
 function assertDatabaseIdentity(
   actual: string | null,
-  expected: string | undefined
+  expected: string | null
 ) {
   invariant(
-    expected && actual === expected,
+    actual === expected,
     "database_identity_mismatch",
-    "The connected database no longer matches this operation and backup.",
+    "The connected database no longer matches the saved target.",
     409
   );
 }
-function savedIdentity(
+function operationIdentity(
   stored: StoredRequest,
-  connection: Connection,
-  config: Config,
-  profileId: string
+  store: ControlStore,
+  id: string,
+  connection: Connection
 ) {
-  return (
-    stored.databaseIdentity ??
-    connection.api?.databaseIdentity ??
-    config.backupEvidence[profileId]?.databaseIdentity
-  );
+  // Older operations did not persist the marker in their request. Their
+  // encrypted before-snapshot retains the target independently of today's settings.
+  return stored.databaseIdentity === undefined
+    ? snapshotEnvelope(store, id, connection).databaseIdentity
+    : stored.databaseIdentity;
 }
 function directReceipt(action: string, id: string) {
   if (action === "maintenance.update") {
@@ -124,25 +129,45 @@ function requiresGlobal(input: OperationInput) {
     input.action !== "shopify.signature.update"
   );
 }
-function writesEnabled() {
+function requireWrites(
+  store: ControlStore,
+  profileId: string,
+  connection: Connection
+) {
   invariant(
-    process.env.OMS_WRITES_ENABLED === "true",
+    writesAllowedInStore(store, profileId, databaseFingerprint(connection)),
     "writes_disabled",
-    "Writes are disabled for this deployment.",
+    "Enable Allow writes in Settings for this connection.",
     403
   );
 }
+function validateWriteTarget(
+  store: ControlStore,
+  profileId: string,
+  resolved: ReturnType<Profiles["resolve"]>,
+  databaseIdentity: string | null
+) {
+  requireWrites(store, profileId, resolved.connection);
+  assertKnownIdentity(store, resolved.connection, databaseIdentity);
+  invariant(
+    resolved.row.safety_class === "production" ||
+      !knownProduction(store, resolved.connection, databaseIdentity),
+    "safety_mismatch",
+    "This target is production. Test and save the connection again.",
+    409
+  );
+}
+
 export async function prepare(
   actor: Actor,
   input: OperationInput,
   config: Config,
   restoreAbsent = false
 ) {
-  writesEnabled();
   const repository = profiles(config);
   const ref = { profileId: input.profileId, revision: input.revision };
   const resolved = repository.resolve(actor, ref, capability(input.action));
-  requireBackupEvidence(ref.profileId, resolved.connection, config);
+  requireWrites(repository.store, ref.profileId, resolved.connection);
   if (requiresGlobal(input)) {
     invariant(
       resolved.connection.globalDiagnostics,
@@ -189,15 +214,29 @@ export async function prepare(
   const execution = isDirectSettingsAction(preparedInput.action)
     ? "direct"
     : "bridge";
-  let databaseIdentity: string | undefined;
+  let databaseIdentity: string | null;
   try {
     await lease.client.query("BEGIN READ ONLY");
     const compatibility = await probe(lease.client);
-    assertDatabaseIdentity(
-      compatibility.databaseIdentity,
-      config.backupEvidence[ref.profileId]?.databaseIdentity
+    ({ databaseIdentity } = compatibility);
+    if (resolved.compatibility) {
+      assertDatabaseIdentity(
+        databaseIdentity,
+        resolved.compatibility.databaseIdentity
+      );
+    }
+    if (resolved.connection.api?.databaseIdentity) {
+      assertDatabaseIdentity(
+        databaseIdentity,
+        resolved.connection.api.databaseIdentity
+      );
+    }
+    validateWriteTarget(
+      repository.store,
+      ref.profileId,
+      resolved,
+      databaseIdentity
     );
-    databaseIdentity = compatibility.databaseIdentity ?? undefined;
     if (execution === "bridge") {
       await verifyBinding(
         resolved.connection,
@@ -271,7 +310,17 @@ export async function prepare(
   const now = new Date().toISOString();
   const expires = new Date(Date.now() + 5 * 60_000).toISOString();
   repository.store.transaction(() => {
-    repository.resolve(actor, ref, capability(preparedInput.action));
+    const current = repository.resolve(
+      actor,
+      ref,
+      capability(preparedInput.action)
+    );
+    validateWriteTarget(
+      repository.store,
+      ref.profileId,
+      current,
+      databaseIdentity
+    );
     invariant(
       !repository.hasPending(ref.profileId),
       "operations_pending",
@@ -319,9 +368,8 @@ export async function prepare(
     persistSnapshot(
       repository.store,
       id,
-      ref.profileId,
       resolved.connection,
-      config,
+      databaseIdentity,
       { before, input: preparedInput, restoreAbsent }
     );
   });
@@ -364,9 +412,8 @@ function getOperation(
   );
   requireCapability(
     actor,
-    { id: row.id, safetyClass: row.safety_class },
     storedCapability(operation.action, stored),
-    config
+    repository.store
   );
   return { operation, repository, row, stored };
 }
@@ -422,7 +469,6 @@ export async function execute(
   acknowledgement: string,
   config: Config
 ) {
-  writesEnabled();
   const { repository, operation, stored, row } = getOperation(
     id,
     actor,
@@ -434,13 +480,20 @@ export async function execute(
     ref,
     storedCapability(operation.action, stored)
   );
-  requireBackupEvidence(ref.profileId, resolved.connection, config);
-  readSnapshot(
+  requireWrites(repository.store, ref.profileId, resolved.connection);
+  const expectedIdentity = operationIdentity(
+    stored,
     repository.store,
     id,
-    resolved.connection,
-    stored.databaseIdentity
+    resolved.connection
   );
+  readSnapshot(repository.store, id, resolved.connection, expectedIdentity);
+  if (resolved.connection.api?.databaseIdentity) {
+    assertDatabaseIdentity(
+      expectedIdentity,
+      resolved.connection.api.databaseIdentity
+    );
+  }
   const received = Buffer.from(fingerprint(confirmation));
   const expected = Buffer.from(operation.confirmation_hash ?? "");
   invariant(
@@ -493,10 +546,7 @@ export async function execute(
   let outcomeMayBeUnknown = false;
   try {
     const compatibility = await probe(lease.client);
-    assertDatabaseIdentity(
-      compatibility.databaseIdentity,
-      savedIdentity(stored, resolved.connection, config, ref.profileId)
-    );
+    assertDatabaseIdentity(compatibility.databaseIdentity, expectedIdentity);
     if (!usesDirect(operation.action, stored)) {
       await verifyBinding(
         resolved.connection,
@@ -504,6 +554,20 @@ export async function execute(
         compatibility.databaseIdentity
       );
     }
+    const checkCurrentTarget = () => {
+      const current = repository.resolve(
+        actor,
+        ref,
+        storedCapability(operation.action, stored)
+      );
+      validateWriteTarget(
+        repository.store,
+        ref.profileId,
+        current,
+        compatibility.databaseIdentity
+      );
+    };
+    checkCurrentTarget();
     repository.store.db
       .prepare("UPDATE operations SET state='running',updated_at=? WHERE id=?")
       .run(new Date().toISOString(), id);
@@ -589,6 +653,7 @@ export async function execute(
           JSON.stringify(metadata),
         ]
       );
+      checkCurrentTarget();
       outcomeMayBeUnknown = true;
       await lease.client.query("COMMIT");
       result = { operationId: id, status: "completed" };
@@ -634,6 +699,7 @@ export async function execute(
           }),
         ]
       );
+      checkCurrentTarget();
       outcomeMayBeUnknown = true;
       await lease.client.query("COMMIT");
     } else {
@@ -715,7 +781,7 @@ export async function reconcile(actor: Actor, id: string, config: Config) {
       const compatibility = await probe(lease.client);
       assertDatabaseIdentity(
         compatibility.databaseIdentity,
-        savedIdentity(stored, revision.connection, config, ref.profileId)
+        operationIdentity(stored, repository.store, id, revision.connection)
       );
       const { receiptAction, cancelledAction, lock } = directReceipt(
         operation.action,
@@ -764,7 +830,7 @@ export async function reconcile(actor: Actor, id: string, config: Config) {
       const compatibility = await probe(lease.client);
       assertDatabaseIdentity(
         compatibility.databaseIdentity,
-        savedIdentity(stored, revision.connection, config, ref.profileId)
+        operationIdentity(stored, repository.store, id, revision.connection)
       );
       await verifyBinding(
         revision.connection,
@@ -821,24 +887,12 @@ export async function reconcile(actor: Actor, id: string, config: Config) {
 }
 export function history(actor: Actor, ref: TargetRef, config: Config) {
   const repository = profiles(config);
-  const { row } = repository.resolve(actor, ref);
-  const grants = capabilitiesFor(
-    actor,
-    { id: row.id, safetyClass: row.safety_class },
-    config
-  );
-  if (grants.includes("commands") || grants.includes("settings:write")) {
-    return repository.store.db
-      .prepare(
-        "SELECT id,actor_id,profile_id,revision,action,state,created_at,updated_at FROM operations WHERE profile_id=? ORDER BY created_at DESC LIMIT 100"
-      )
-      .all(ref.profileId);
-  }
+  repository.resolve(actor, ref);
   return repository.store.db
     .prepare(
-      "SELECT id,profile_id,revision,action,state,created_at,updated_at FROM operations WHERE actor_id=? AND profile_id=? ORDER BY created_at DESC LIMIT 100"
+      "SELECT id,actor_id,profile_id,revision,action,state,created_at,updated_at FROM operations WHERE profile_id=? ORDER BY created_at DESC LIMIT 100"
     )
-    .all(actor.id, ref.profileId);
+    .all(ref.profileId);
 }
 export async function prepareRestore(actor: Actor, id: string, config: Config) {
   const { repository, operation } = getOperation(id, actor, config, true);
@@ -850,7 +904,8 @@ export async function prepareRestore(actor: Actor, id: string, config: Config) {
     409
   );
   const ref = { profileId: operation.profile_id, revision: operation.revision };
-  repository.resolve(actor, ref, "settings:write");
+  const resolved = repository.resolve(actor, ref, "settings:write");
+  requireWrites(repository.store, ref.profileId, resolved.connection);
   const { snapshot, current } = await readTarget(
     actor,
     ref,
@@ -858,12 +913,6 @@ export async function prepareRestore(actor: Actor, id: string, config: Config) {
     "maintenance",
     async (db, connection) => {
       const compatibility = await probe(db);
-      invariant(
-        compatibility.databaseIdentity,
-        "database_identity_mismatch",
-        "The connected database identity is unavailable.",
-        409
-      );
       const savedSnapshot = readSnapshot<{
         before: { value: unknown; version: string | null };
       }>(repository.store, id, connection, compatibility.databaseIdentity);

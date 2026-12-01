@@ -79,6 +79,7 @@ function apiUpdate(origin: string, token: string, savedOrigin?: string) {
 }
 
 export function ConnectionEditor(props: {
+  profiles: PublicProfile[];
   profile: PublicProfile | null;
   onClose: () => void;
   onSaved: (profileId?: string) => void;

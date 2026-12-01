@@ -1,50 +1,28 @@
-import type { Actor, Capability, PublicProfile } from "../../lib/contracts";
-import type { Config } from "../config";
+import {
+  type Actor,
+  type Capability,
+  capabilitySchema,
+} from "../../lib/contracts";
 import { invariant } from "../errors";
+import { getOwner } from "../personal-config";
+import type { ControlStore } from "../storage/control-store";
+
 export function capabilitiesFor(
   actor: Actor,
-  profile: Pick<PublicProfile, "id" | "safetyClass">,
-  config: Config
+  store: ControlStore
 ): Capability[] {
-  const granted = new Set<Capability>();
-  if (config.allowedUsers.has(actor.id)) {
-    granted.add("read");
-  }
-  for (const rule of config.policy) {
-    if (rule.userId !== actor.id) {
-      continue;
-    }
-    if (
-      profile.safetyClass === "production" &&
-      !rule.profiles.some((p) => p === "production" || p === "*")
-    ) {
-      continue;
-    }
-    if (
-      !rule.profiles.some(
-        (p) => p === profile.id || p === profile.safetyClass || p === "*"
-      )
-    ) {
-      continue;
-    }
-    for (const capability of rule.capabilities) {
-      granted.add(capability);
-    }
-  }
-  return [...granted];
+  return getOwner(store) === actor.id ? [...capabilitySchema.options] : [];
 }
+
 export function requireCapability(
   actor: Actor,
-  profile: Pick<PublicProfile, "id" | "safetyClass">,
   capability: Capability,
-  config: Config
+  store: ControlStore
 ) {
   invariant(
-    capabilitiesFor(actor, profile, config).includes(capability),
+    capabilitiesFor(actor, store).includes(capability),
     "forbidden",
-    capability === "profiles:edit"
-      ? `Your access policy does not allow managing this ${profile.safetyClass} connection. Ask the operator to grant profiles:edit for this connection or environment.`
-      : "You do not have permission for this action.",
+    "Only the configured OMS Management owner can perform this action.",
     403
   );
 }

@@ -15,6 +15,7 @@ export interface Actor {
   name: string;
 }
 export interface PublicProfile {
+  apiOrigin?: string;
   capabilities: Capability[];
   databaseLabel: string;
   enabled: boolean;

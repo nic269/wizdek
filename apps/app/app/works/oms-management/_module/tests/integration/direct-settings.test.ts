@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { databaseFingerprint } from "../../server/oms-api/client";
 import type { Connection } from "../../server/profiles/schema";
 import {
@@ -9,7 +9,9 @@ import {
   type SettingsInput,
 } from "../../server/services/direct-settings";
 import { decryptOmsSecret } from "../../server/services/oms-secrets";
+import { writeResources } from "../../server/settings";
 import { omsPgTypes } from "../../server/target/clients";
+import { temporaryControlStore } from "../fixtures/control-store";
 
 const url = process.env.OMS_TEST_POSTGRES_URL;
 if (!url) {
@@ -29,14 +31,10 @@ const connection: Connection = {
   globalDiagnostics: true,
 };
 it("writes direct settings and encrypted app CRUD, rejects stale versions and account mismatches", async () => {
-  vi.stubEnv(
-    "OMS_DIRECT_RESOURCES_JSON",
-    JSON.stringify({
-      [databaseFingerprint(connection)]: {
-        encryptionKey: "test-only-oms-encryption",
-      },
-    })
-  );
+  const control = temporaryControlStore();
+  writeResources(control.store, databaseFingerprint(connection), {
+    encryptionKey: "test-only-oms-encryption",
+  });
   const pool = new Pool({ connectionString: url, types: omsPgTypes });
   const db = await pool.connect();
   try {
@@ -190,6 +188,6 @@ it("writes direct settings and encrypted app CRUD, rejects stale versions and ac
     await db.query("ROLLBACK");
     db.release();
     await pool.end();
-    vi.unstubAllEnvs();
+    control.close();
   }
 });

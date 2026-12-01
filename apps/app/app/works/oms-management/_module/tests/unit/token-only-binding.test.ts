@@ -63,7 +63,6 @@ const config = () => ({
   apiOrigins: new Set<string>(),
   dbHosts: new Set<string>(),
   dbPorts: new Set<number>(),
-  targetBindings: [],
 });
 describe("URL and token API binding", () => {
   it("accepts URL plus token without manual identity or server binding config", async () => {

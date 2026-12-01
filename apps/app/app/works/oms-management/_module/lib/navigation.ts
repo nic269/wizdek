@@ -4,6 +4,7 @@ export const SECTION_PATHS = {
   logs: "/debug-logs",
   maintenance: "/settings/site-config",
   overview: "",
+  settings: "/settings",
   tools: "/settings/site-config/tools",
 } as const;
 export type ManagementSection = keyof typeof SECTION_PATHS;

@@ -13,6 +13,7 @@ const actor = {
 };
 const profiles = [
   {
+    apiOrigin: "https://stage-api.example.test",
     capabilities: [
       "read",
       "profiles:edit",
@@ -236,6 +237,11 @@ test("adds a database-wide connection without an OMS account ID", async ({
   });
   await page.goto("/works/oms-management");
   await page.getByRole("button", { name: "Add connection" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Environment" })
+    .click();
+  await page.getByRole("option", { exact: true, name: "Staging" }).click();
   await page.getByLabel("Name", { exact: true }).fill("OMS Staging");
   const url =
     "postgresql://operator:fixture-password@stage-db.example.test/oms_staging";
@@ -265,14 +271,19 @@ test("adds an API connection using only its URL and service token", async ({
   });
   await page.goto("/works/oms-management");
   await page.getByRole("button", { name: "Add connection" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Environment" })
+    .click();
+  await page.getByRole("option", { exact: true, name: "Staging" }).click();
   await page.getByLabel("Name", { exact: true }).fill("OMS Staging");
   const url =
     "postgresql://operator:fixture-password@stage-db.example.test/oms_staging";
   await page.getByLabel("Database URL", { exact: true }).fill(url);
   await page.getByText("Optional OMS API connection", { exact: true }).click();
-  await page
-    .getByLabel("API URL", { exact: true })
-    .fill("https://stage-api.example.test");
+  await expect(page.getByLabel("API URL", { exact: true })).toHaveValue(
+    "https://stage-api.example.test"
+  );
   const token = "fixture-service-token-".repeat(2);
   await page.getByLabel("Service token", { exact: true }).fill(token);
   await expect(page.getByLabel("Deployment ID", { exact: true })).toHaveCount(
@@ -306,6 +317,11 @@ test("requires a token when an API URL is supplied", async ({ page }) => {
   });
   await page.goto("/works/oms-management");
   await page.getByRole("button", { name: "Add connection" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Environment" })
+    .click();
+  await page.getByRole("option", { exact: true, name: "Staging" }).click();
   await page.getByLabel("Name", { exact: true }).fill("OMS Staging");
   await page
     .getByLabel("Database URL", { exact: true })
@@ -593,3 +609,95 @@ test("keeps unsaved editing state when an environment switch is cancelled", asyn
   await expect(page.getByLabel("Environment")).toContainText("Staging");
   await expect(paths).toHaveValue("/unsaved-stage-path");
 });
+
+for (const viewport of [
+  { height: 800, width: 1280 },
+  { height: 844, width: 390 },
+]) {
+  test(`configures production writes and optional resources at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mockApplication(page);
+    const data = {
+      controlPath: "/fixture/control.sqlite",
+      hasEncryptionKey: false,
+      storage: null as null | {
+        bucket: string;
+        prefix: string;
+        region: string;
+        endpoint: string;
+        forcePathStyle: boolean;
+        hasCredentials: boolean;
+      },
+      version: "a".repeat(64),
+      writable: false,
+    };
+    await page.route("**/works/oms-management/api/settings**", (route) => {
+      if (route.request().method() === "POST") {
+        const { target, update } = route.request().postDataJSON();
+        expect(target).toEqual({ profileId: "production", revision: 9 });
+        if (update.section === "writes") {
+          expect(update).toEqual({ enabled: true, section: "writes" });
+          data.writable = true;
+        } else if (update.section === "key") {
+          expect(update.key).toBe("test-only-encryption-key");
+          data.hasEncryptionKey = true;
+        } else {
+          expect(update.storage.credentials).toEqual({
+            accessKeyId: "fixture-id",
+            secretAccessKey: "fixture-access-secret",
+          });
+          data.storage = {
+            bucket: update.storage.bucket,
+            endpoint: "",
+            forcePathStyle: false,
+            hasCredentials: true,
+            prefix: update.storage.prefix,
+            region: update.storage.region,
+          };
+        }
+      }
+      return fulfillJson(route, data);
+    });
+    await page.goto("/works/oms-management/settings?profile=production");
+    await expect(page.getByText("/fixture/control.sqlite")).toBeVisible();
+    const card = (title: string) =>
+      page.locator('[data-slot="card"]').filter({
+        has: page.getByText(title, { exact: true }),
+      });
+    const writes = card("Write access");
+    await writes.getByRole("button", { name: "Edit" }).click();
+    await writes.getByRole("checkbox", { name: "Allow writes" }).check();
+    await writes.getByRole("button", { name: "Save" }).click();
+    await expect(writes.getByText("Writes allowed")).toBeVisible();
+
+    const key = card("OMS data key");
+    await key.getByRole("button", { name: "Edit" }).click();
+    await key
+      .getByLabel("Data key", { exact: true })
+      .fill("test-only-encryption-key");
+    await key.getByRole("button", { name: "Save" }).click();
+    await expect(key.getByText("Key configured")).toBeVisible();
+    await key.getByRole("button", { name: "Edit" }).click();
+    await expect(key.getByLabel("Replacement data key")).toHaveValue("");
+    await key.getByRole("button", { name: "Cancel" }).click();
+
+    const storage = card("Object storage");
+    await storage.getByRole("button", { name: "Edit" }).click();
+    await storage.getByLabel("Bucket", { exact: true }).fill("fixture-bucket");
+    await storage.getByLabel("Key prefix").fill("test");
+    await storage.getByLabel("Region").fill("fixture-region");
+    await storage.getByLabel("Access key ID").fill("fixture-id");
+    await storage.getByLabel("Secret access key").fill("fixture-access-secret");
+    await storage.getByRole("button", { name: "Save" }).click();
+    await expect(
+      storage.getByText("fixture-bucket/test · fixture-region")
+    ).toBeVisible();
+    await storage.getByRole("button", { name: "Edit" }).click();
+    await expect(storage.getByLabel("Secret access key")).toHaveValue("");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBeLessThanOrEqual(viewport.width);
+  });
+}
