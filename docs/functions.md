@@ -16,7 +16,7 @@ Owners and Admins have all three. Members and Viewers have none, because a funct
 
 ## Writing a function
 
-Choose **New function**, give it a name and pick a runtime: Node.js (TypeScript) or Python 3.13. The editor opens with a starter file. Add files and folders in the file tree. Choose **Save** before running: runs always use the saved files.
+Choose **New function**, give it a name and pick a runtime: Node.js (TypeScript) or Python 3.13. The editor opens with a starter file. Add files and folders in the file tree; drag its edge to resize it. The two buttons left of **Save** show or hide the file tree and the run panel. Choose **Save** before running: runs always use the saved files.
 
 | Runtime | Entry file | Packages from |
 |---------|-----------|---------------|
@@ -62,13 +62,13 @@ def inspect_order(order_id: str):
     return {"orderId": order_id}
 ```
 
-Save the file and choose an action under **Test**. The form shows the parameters for that handler. Unmarked helpers stay private to the code. HTTP triggers and schedules call `main`. Keep that entry point on functions that use those triggers.
+Save the file and choose an action under **Run**, or from the arrow next to the **Run** button. The form shows the parameters for that handler. Unmarked helpers stay private to the code. HTTP triggers and schedules call `main`. Keep that entry point on functions that use those triggers.
 
 With both `functions:manage` and `functions:run`, open **Settings → Use in Flows** to make individual actions available in the organization’s Flow Builder. The label is for display. Flows store the function ID and the handler name, so renaming the handler requires updating its nodes. Existing nodes use the currently saved implementation.
 
 ### Parameters
 
-The parameters of the selected handler become the fields of the **Test** form. The toolkit reads them from the saved source without running it, so the form changes as soon as you save a new signature.
+The parameters of the selected handler become the fields of the **Run** form. The toolkit reads them from the saved source without running it, so the form changes as soon as you save a new signature.
 
 | TypeScript | Python | Field |
 |------------|--------|-------|
@@ -87,7 +87,7 @@ Saving a `package.json` or `requirements.txt` installs its packages on the runne
 
 ## Running
 
-Fill in the **Test** form and choose **Run**. The **Output** tab shows stdout and stderr as they arrive, then the result, the exit code and the duration. A failing run shows its error and traceback. **Cancel** stops a run. **History** lists the newest 200 runs of the function.
+Fill in the **Run** form and choose **Run**. The **Output** tab shows the return value (with a copy button), the exit code and the duration, then stdout and stderr as they arrive. A failing run shows its error and traceback. **Cancel** stops a run. **History** lists the newest 200 runs of the function.
 
 | Status | Meaning |
 |--------|---------|
@@ -98,7 +98,7 @@ Fill in the **Test** form and choose **Run**. The **Output** tab shows stdout an
 | Timed out | The run took longer than the function's timeout |
 | Canceled | Someone chose Cancel |
 
-Under **Settings** you set the timeout (up to 900 seconds, 60 by default) and the memory (128, 256, 512 or 1024 MB). Each run gets one CPU.
+The settings button (⚙) next to **Save** opens a drawer with **General**, **Triggers** and **Variables**. Under **General** you set the timeout (up to 900 seconds, 60 by default) and the memory (128, 256, 512 or 1024 MB). Each run gets one CPU.
 
 ## Calling a function over HTTP
 
@@ -129,9 +129,11 @@ Under **Triggers**, **Add schedule** takes five cron fields (`0 6 * * *` is ever
 
 ## Variables
 
-Under **Variables**, add values such as API keys. A run reads them from its environment (`process.env.API_KEY`, `os.environ["API_KEY"]`). Values are stored encrypted and never shown again. Any value of 6 characters or more that a run prints is replaced with `[redacted]` in the stored output and result. Package installs do not get them.
+In the settings drawer, under **Variables**, add values such as API keys. A run reads them from its environment (`process.env.API_KEY`, `os.environ["API_KEY"]`). Values are stored encrypted and never shown again. Any value of 6 characters or more that a run prints is replaced with `[redacted]` in the stored output and result. Package installs do not get them.
 
 Names use capital letters, digits and underscores. `PATH`, `HOME`, `NODE_OPTIONS`, `NODE_PATH`, `PYTHONPATH`, `PYTHONHOME` and names starting with `FN_`, `LD_` or `WIZDEK_` are reserved. A function may have 50 variables of up to 8 KB each.
+
+**Global variables** on the Functions page hold values every function of the organization reads, such as a shared API base URL, so they need not be added to each function. They follow the same rules and are stored the same way; an organization may have 50. A function's own variable with the same name takes the place of a global one in its runs.
 
 ## Databases and Shopify stores
 
@@ -212,7 +214,7 @@ It cannot read the toolkit's secrets, other functions' variables, or stored data
 | Packages | 500 MB per install; 300 seconds |
 | HTTP trigger | 1 MB body; answer within 90 seconds or 202; 60 calls a minute per function |
 | History | Newest 200 runs per function |
-| Schedules, variables | 5 schedules; 50 variables of 8 KB |
+| Schedules, variables | 5 schedules; 50 variables of 8 KB per function, and 50 global variables per organization |
 | Database and Shopify helpers | 60 seconds per call; 10 000 rows or 10 MB per result; 4 database and 20 total calls in flight per run |
 
 ## Running functions locally

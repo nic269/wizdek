@@ -14,6 +14,22 @@ export interface EnvVarSummary {
 const envVarNotFound = () =>
   new FunctionsError("ENV_VAR_NOT_FOUND", "Variable not found.");
 
+const assertValidEnvVar = (name: string, value: string) => {
+  const problem = envVarNameProblem(name);
+  if (problem) {
+    throw new FunctionsError("INVALID_ENV_VAR", problem);
+  }
+  if (value.length === 0) {
+    throw new FunctionsError("INVALID_ENV_VAR", "Enter a value.");
+  }
+  if (Buffer.byteLength(value, "utf8") > ENV_VAR_LIMITS.valueBytes) {
+    throw new FunctionsError(
+      "INVALID_ENV_VAR",
+      `A value can hold at most ${ENV_VAR_LIMITS.valueBytes / 1024} KB.`
+    );
+  }
+};
+
 /** A function's variable names, alphabetically. */
 export const listEnvVars = async (
   scope: FunctionScope
@@ -30,19 +46,7 @@ export const listEnvVars = async (
 export const setEnvVar = async (
   input: FunctionScope & { actorId: string; name: string; value: string }
 ): Promise<EnvVarSummary> => {
-  const problem = envVarNameProblem(input.name);
-  if (problem) {
-    throw new FunctionsError("INVALID_ENV_VAR", problem);
-  }
-  if (input.value.length === 0) {
-    throw new FunctionsError("INVALID_ENV_VAR", "Enter a value.");
-  }
-  if (Buffer.byteLength(input.value, "utf8") > ENV_VAR_LIMITS.valueBytes) {
-    throw new FunctionsError(
-      "INVALID_ENV_VAR",
-      `A value can hold at most ${ENV_VAR_LIMITS.valueBytes / 1024} KB.`
-    );
-  }
+  assertValidEnvVar(input.name, input.value);
   const fn = await getFunction(input);
   const valueEncrypted = encryptSecret(input.value);
   return prisma.$transaction(async (db) => {
@@ -107,18 +111,121 @@ export const deleteEnvVar = async (
   });
 };
 
-/** A function's variables, decrypted, for one run. Never store the result. */
-export const loadEnvForRun = async (
-  functionId: string
-): Promise<Record<string, string>> => {
-  const rows = await prisma.codeFunctionEnvVar.findMany({
-    select: { name: true, valueEncrypted: true },
-    where: { functionId },
+/** An organization's global variable names, alphabetically. */
+export const listGlobalEnvVars = (
+  organizationId: string
+): Promise<EnvVarSummary[]> =>
+  prisma.codeFunctionGlobalEnvVar.findMany({
+    orderBy: { name: "asc" },
+    select: { name: true, updatedAt: true },
+    where: { organizationId },
   });
-  return Object.fromEntries(
+
+/**
+ * Creates or replaces a variable every function of the organization reads;
+ * the value is stored encrypted.
+ */
+export const setGlobalEnvVar = async (input: {
+  actorId: string;
+  name: string;
+  organizationId: string;
+  value: string;
+}): Promise<EnvVarSummary> => {
+  assertValidEnvVar(input.name, input.value);
+  const { organizationId } = input;
+  const valueEncrypted = encryptSecret(input.value);
+  const saved = await prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT 1 FROM "organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+    const existing = await db.codeFunctionGlobalEnvVar.findUnique({
+      select: { id: true },
+      where: { organizationId_name: { name: input.name, organizationId } },
+    });
+    if (!existing) {
+      const count = await db.codeFunctionGlobalEnvVar.count({
+        where: { organizationId },
+      });
+      if (count >= ENV_VAR_LIMITS.variables) {
+        throw new FunctionsError(
+          "INVALID_ENV_VAR",
+          `An organization can have at most ${ENV_VAR_LIMITS.variables} global variables.`
+        );
+      }
+    }
+    const row = await db.codeFunctionGlobalEnvVar.upsert({
+      create: {
+        name: input.name,
+        organizationId,
+        updatedById: input.actorId,
+        valueEncrypted,
+      },
+      select: { name: true, updatedAt: true },
+      update: { updatedById: input.actorId, valueEncrypted },
+      where: { organizationId_name: { name: input.name, organizationId } },
+    });
+    await recordFunctionAudit(db, {
+      action: "function.global_env.set",
+      actorId: input.actorId,
+      metadata: { created: !existing, variable: input.name },
+      organizationId,
+      targetId: organizationId,
+      targetType: "Organization",
+    });
+    return row;
+  });
+  return saved;
+};
+
+export const deleteGlobalEnvVar = async (input: {
+  actorId: string;
+  name: string;
+  organizationId: string;
+}): Promise<void> => {
+  const { organizationId } = input;
+  await prisma.$transaction(async (db) => {
+    const deleted = await db.codeFunctionGlobalEnvVar.deleteMany({
+      where: { name: input.name, organizationId },
+    });
+    if (deleted.count === 0) {
+      throw envVarNotFound();
+    }
+    await recordFunctionAudit(db, {
+      action: "function.global_env.deleted",
+      actorId: input.actorId,
+      metadata: { variable: input.name },
+      organizationId,
+      targetId: organizationId,
+      targetType: "Organization",
+    });
+  });
+};
+
+const decrypted = (rows: { name: string; valueEncrypted: string }[]) =>
+  Object.fromEntries(
     rows.map(({ name, valueEncrypted }) => [
       name,
       decryptSecret(valueEncrypted),
     ])
   );
+
+/**
+ * The variables for one run, decrypted: the organization's global variables,
+ * then the function's own, which take the place of a global one of the same
+ * name. Never store the result.
+ */
+export const loadEnvForRun = async (fn: {
+  id: string;
+  organizationId: string;
+}): Promise<Record<string, string>> => {
+  const select = { name: true, valueEncrypted: true } as const;
+  const [globals, own] = await Promise.all([
+    prisma.codeFunctionGlobalEnvVar.findMany({
+      select,
+      where: { organizationId: fn.organizationId },
+    }),
+    prisma.codeFunctionEnvVar.findMany({
+      select,
+      where: { functionId: fn.id },
+    }),
+  ]);
+  return { ...decrypted(globals), ...decrypted(own) };
 };

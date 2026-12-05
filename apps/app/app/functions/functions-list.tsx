@@ -8,6 +8,7 @@ import {
   PageHeader,
   Plus,
   ReadOnlyBanner,
+  Settings,
   SkeletonRows,
   SquareCode,
   StatusBadge,
@@ -32,6 +33,7 @@ import {
   useFunctions,
   useFunctionsStatus,
 } from "../lib/queries";
+import { GlobalSettingsDrawer } from "./global-settings-drawer";
 import { NewFunctionDialog } from "./new-function-dialog";
 import { FunctionsNotEnabled, RunnerUnreachable } from "./not-enabled";
 
@@ -172,6 +174,7 @@ export function FunctionsList() {
   const status = useFunctionsStatus(organizationId);
   const functions = useFunctions(organizationId);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const canManage = can("functions:manage");
   const canRun = can("functions:run");
   const isEnabled = status.data?.enabled ?? true;
@@ -200,12 +203,25 @@ export function FunctionsList() {
     <>
       <PageHeader
         actions={
-          canManage ? (
-            <Button onClick={() => setIsCreateOpen(true)} type="button">
-              <Plus />
-              New function
-            </Button>
-          ) : null
+          <>
+            {organizationId ? (
+              <Button
+                onClick={() => setIsSettingsOpen(true)}
+                title="Variables shared by every function"
+                type="button"
+                variant="outline"
+              >
+                <Settings />
+                Global variables
+              </Button>
+            ) : null}
+            {canManage ? (
+              <Button onClick={() => setIsCreateOpen(true)} type="button">
+                <Plus />
+                New function
+              </Button>
+            ) : null}
+          </>
         }
         description={DESCRIPTION}
         title="Functions"
@@ -241,6 +257,14 @@ export function FunctionsList() {
         <FunctionsTable functions={all} isLoading={isLoading} />
       )}
 
+      {organizationId ? (
+        <GlobalSettingsDrawer
+          canManage={canManage}
+          onOpenChange={setIsSettingsOpen}
+          open={isSettingsOpen}
+          organizationId={organizationId}
+        />
+      ) : null}
       <NewFunctionDialog
         onOpenChange={setIsCreateOpen}
         open={isCreateOpen}

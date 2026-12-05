@@ -274,6 +274,15 @@ export const functionsContract = {
     })
     .input(functionIdInput)
     .output(dataEnvelope(z.object({ id: z.string() }))),
+  deleteGlobalEnvVar: apiContract
+    .route({
+      method: "DELETE",
+      operationId: "functions.deleteGlobalEnvVar",
+      path: "/api/organizations/{organizationId}/function-env/{name}",
+      summary: "Delete a variable shared by all of an organization's functions",
+    })
+    .input(organizationIdInput.extend({ name: envVarName }))
+    .output(dataEnvelope(z.object({ name: z.string() }))),
   deleteEnvVar: apiContract
     .route({
       method: "DELETE",
@@ -327,6 +336,16 @@ export const functionsContract = {
       summary: "List a function's variable names; values are never returned",
     })
     .input(functionIdInput)
+    .output(dataEnvelope(z.array(functionEnvVarSchema))),
+  listGlobalEnvVars: apiContract
+    .route({
+      method: "GET",
+      operationId: "functions.listGlobalEnvVars",
+      path: "/api/organizations/{organizationId}/function-env",
+      summary:
+        "List the variable names shared by all of an organization's functions; values are never returned",
+    })
+    .input(organizationIdInput)
     .output(dataEnvelope(z.array(functionEnvVarSchema))),
   listFlowActions: apiContract
     .route({
@@ -414,6 +433,21 @@ export const functionsContract = {
     })
     .input(
       functionIdInput.extend({
+        name: envVarName,
+        value: z.string().min(1).max(ENV_VAR_LIMITS.valueBytes),
+      })
+    )
+    .output(dataEnvelope(functionEnvVarSchema)),
+  setGlobalEnvVar: apiContract
+    .route({
+      method: "PUT",
+      operationId: "functions.setGlobalEnvVar",
+      path: "/api/organizations/{organizationId}/function-env/{name}",
+      summary:
+        "Create or replace a variable shared by all of an organization's functions",
+    })
+    .input(
+      organizationIdInput.extend({
         name: envVarName,
         value: z.string().min(1).max(ENV_VAR_LIMITS.valueBytes),
       })

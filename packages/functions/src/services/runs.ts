@@ -264,7 +264,7 @@ export const startRun = async (
     );
   }
 
-  const variables = await loadEnvForRun(fn.id);
+  const variables = await loadEnvForRun(fn);
   const helpersUrl = runtimeUrl();
   const runtimeToken = helpersUrl ? newRuntimeToken() : null;
   const { run, replay } = await prisma.$transaction(async (db) => {

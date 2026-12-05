@@ -120,22 +120,23 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  memberships         Membership[]
-  roles               Role[]
-  invitations         Invitation[]
-  auditLogs           AuditLog[]
-  files               FileAsset[]
-  integrations        IntegrationConnection[]
-  jobs                JobRun[]
-  shopifyApps         ShopifyApp[]
-  shopifyStores       ShopifyStore[]
-  savedGraphqlQueries SavedGraphqlQuery[]
-  flows               Flow[]
-  flowRuns            FlowRun[]
-  databaseConnections DatabaseConnection[]
-  databaseBackups     DatabaseBackup[]
-  codeFunctions       CodeFunction[]
-  codeFunctionRuns    CodeFunctionRun[]
+  memberships               Membership[]
+  roles                     Role[]
+  invitations               Invitation[]
+  auditLogs                 AuditLog[]
+  files                     FileAsset[]
+  integrations              IntegrationConnection[]
+  jobs                      JobRun[]
+  shopifyApps               ShopifyApp[]
+  shopifyStores             ShopifyStore[]
+  savedGraphqlQueries       SavedGraphqlQuery[]
+  flows                     Flow[]
+  flowRuns                  FlowRun[]
+  databaseConnections       DatabaseConnection[]
+  databaseBackups           DatabaseBackup[]
+  codeFunctions             CodeFunction[]
+  codeFunctionRuns          CodeFunctionRun[]
+  codeFunctionGlobalEnvVars CodeFunctionGlobalEnvVar[]
 
   @@map("organization")
 }
@@ -872,6 +873,24 @@ model CodeFunctionEnvVar {
 
   @@unique([functionId, name])
   @@map("code_function_env_var")
+}
+
+/// A variable every function of an organization reads from its environment.
+/// A function's own variable with the same name takes its place. The value is
+/// encrypted and never returned.
+model CodeFunctionGlobalEnvVar {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  valueEncrypted String   @db.Text
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, name])
+  @@map("code_function_global_env_var")
 }
 
 enum CodeFunctionGrantKind {

@@ -10,6 +10,7 @@ import {
   createSchedule,
   deleteEnvVar,
   deleteFunction,
+  deleteGlobalEnvVar,
   deleteSchedule,
   disableHttpTrigger,
   enableHttpTrigger,
@@ -21,6 +22,7 @@ import {
   listEnvVars,
   listFlowActions,
   listFunctions,
+  listGlobalEnvVars,
   listGrants,
   listRuns,
   listSchedules,
@@ -30,6 +32,7 @@ import {
   saveFiles,
   setEnvVar,
   setFlowActions,
+  setGlobalEnvVar,
   startRun,
   unscheduleFunction,
   updateFunction,
@@ -258,6 +261,24 @@ export const functionsRouter = {
       return { data: { name: input.name } };
     }
   ),
+  deleteGlobalEnvVar: os.functions.deleteGlobalEnvVar.handler(
+    async ({ context, input }) => {
+      const user = await requireOrganizationAccess(
+        context.headers,
+        input.organizationId,
+        "functions",
+        "manage"
+      );
+      await withFunctionErrors(() =>
+        deleteGlobalEnvVar({
+          actorId: user.id,
+          name: input.name,
+          organizationId: input.organizationId,
+        })
+      );
+      return { data: { name: input.name } };
+    }
+  ),
   disableHttpTrigger: os.functions.disableHttpTrigger.handler(
     async ({ context, input }) => {
       const { fn, user } = await requireFunctionPermission(
@@ -318,6 +339,17 @@ export const functionsRouter = {
       data: await withFunctionErrors(() => listEnvVars(scopeOf(fn))),
     };
   }),
+  listGlobalEnvVars: os.functions.listGlobalEnvVars.handler(
+    async ({ context, input }) => {
+      await requireOrganizationAccess(
+        context.headers,
+        input.organizationId,
+        "functions",
+        "read"
+      );
+      return { data: await listGlobalEnvVars(input.organizationId) };
+    }
+  ),
   listFlowActions: os.functions.listFlowActions.handler(
     async ({ context, input }) => {
       await requireOrganizationAccess(
@@ -412,6 +444,25 @@ export const functionsRouter = {
     );
     return { data: saved };
   }),
+  setGlobalEnvVar: os.functions.setGlobalEnvVar.handler(
+    async ({ context, input }) => {
+      const user = await requireOrganizationAccess(
+        context.headers,
+        input.organizationId,
+        "functions",
+        "manage"
+      );
+      const saved = await withFunctionErrors(() =>
+        setGlobalEnvVar({
+          actorId: user.id,
+          name: input.name,
+          organizationId: input.organizationId,
+          value: input.value,
+        })
+      );
+      return { data: saved };
+    }
+  ),
   setFlowActions: os.functions.setFlowActions.handler(
     async ({ context, input }) => {
       const { fn, user } = await requireFunctionPermission(

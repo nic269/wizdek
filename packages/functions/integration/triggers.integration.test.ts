@@ -12,6 +12,7 @@ import {
   createFunctionScheduleJob,
   createSchedule,
   deleteEnvVar,
+  deleteGlobalEnvVar,
   deleteSchedule,
   disableHttpTrigger,
   enableHttpTrigger,
@@ -19,10 +20,12 @@ import {
   getFunction,
   invokeFunction,
   listEnvVars,
+  listGlobalEnvVars,
   listSchedules,
   rotateHttpToken,
   saveFiles,
   setEnvVar,
+  setGlobalEnvVar,
   startRun,
   updateSchedule,
 } from "../src";
@@ -181,6 +184,65 @@ describe("function variables", () => {
       })
     ).completion;
     expect(failed.error).toBe("Error: bad key [redacted]");
+  });
+
+  it("passes global variables to every run, under a function's own of the same name", async () => {
+    const fn = await newFunction("Global variables reach runs");
+    const global = (name: string, value: string) =>
+      setGlobalEnvVar({
+        actorId: organization.actorId,
+        name,
+        organizationId: organization.organizationId,
+        value,
+      });
+    const removeGlobal = (name: string) =>
+      deleteGlobalEnvVar({
+        actorId: organization.actorId,
+        name,
+        organizationId: organization.organizationId,
+      });
+    try {
+      await global("SHARED_URL", "https://example.test");
+      await global("API_KEY", "global-key-value");
+      await setEnvVar({
+        ...scopeOf(fn.id),
+        actorId: organization.actorId,
+        name: "API_KEY",
+        value: SECRET,
+      });
+
+      const listed = await listGlobalEnvVars(organization.organizationId);
+      expect(listed.map((variable) => variable.name)).toEqual([
+        "API_KEY",
+        "SHARED_URL",
+      ]);
+      expect(JSON.stringify(listed)).not.toContain("global-key-value");
+      expect((await failureOf(global("PATH", "value"))).failure).toBe(
+        "INVALID_ENV_VAR"
+      );
+
+      const { completion } = await startRun({
+        ...scopeOf(fn.id),
+        params: STARTER_PARAMS,
+        trigger: "MANUAL",
+      });
+      await completion;
+      expect(fake.state.requests.at(-1)?.env).toEqual({
+        API_KEY: SECRET,
+        SHARED_URL: "https://example.test",
+      });
+    } finally {
+      await removeGlobal("SHARED_URL");
+      await removeGlobal("API_KEY");
+    }
+    expect(await listGlobalEnvVars(organization.organizationId)).toEqual([]);
+    expect((await failureOf(removeGlobal("API_KEY"))).failure).toBe(
+      "ENV_VAR_NOT_FOUND"
+    );
+    const audit = await auditText(organization.organizationId);
+    expect(audit).toContain("function.global_env.set");
+    expect(audit).toContain("function.global_env.deleted");
+    expect(audit).not.toContain("global-key-value");
   });
 
   it("refuses reserved or malformed names and deletes variables", async () => {

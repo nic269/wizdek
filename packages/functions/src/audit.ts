@@ -10,6 +10,8 @@ export type FunctionAuditAction =
   | "function.run.canceled"
   | "function.env.set"
   | "function.env.deleted"
+  | "function.global_env.set"
+  | "function.global_env.deleted"
   | "function.http.enabled"
   | "function.http.rotated"
   | "function.http.disabled"
@@ -34,7 +36,11 @@ export const recordFunctionAudit = (
     metadata?: Prisma.InputJsonObject;
     organizationId: string;
     targetId: string;
-    targetType: "CodeFunction" | "CodeFunctionRun" | "CodeFunctionSchedule";
+    targetType:
+      | "CodeFunction"
+      | "CodeFunctionRun"
+      | "CodeFunctionSchedule"
+      | "Organization";
   }
 ) =>
   db.auditLog.create({
