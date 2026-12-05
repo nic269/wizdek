@@ -2,6 +2,7 @@
 
 import {
   Button,
+  CopyAction,
   ErrorAlert,
   InlineAlert,
   Square,
@@ -63,6 +64,11 @@ export function OutputTab({
     );
   }
 
+  const resultText =
+    run.result === undefined || run.result === null
+      ? null
+      : JSON.stringify(run.result, null, 2);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
@@ -106,6 +112,26 @@ export function OutputTab({
           </span>
         </InlineAlert>
       ) : null}
+      {resultText === null ? null : (
+        <section className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
+              Return value
+            </h3>
+            <CopyAction
+              iconOnly
+              label="Copy return value"
+              onCopy={() => navigator.clipboard.writeText(resultText)}
+            />
+          </div>
+          <pre
+            className="rounded-menu border-border bg-sunken max-h-[240px] overflow-auto border p-3 font-mono text-xs break-words whitespace-pre-wrap"
+            data-testid="run-result"
+          >
+            {resultText}
+          </pre>
+        </section>
+      )}
       <section className="flex min-h-[160px] flex-1 flex-col gap-1.5">
         <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
           Output
@@ -123,19 +149,6 @@ export function OutputTab({
           </p>
         ) : null}
       </section>
-      {run.result === undefined || run.result === null ? null : (
-        <section className="flex flex-col gap-1.5">
-          <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
-            Return value
-          </h3>
-          <pre
-            className="rounded-menu border-border bg-sunken max-h-[240px] overflow-auto border p-3 font-mono text-xs break-words whitespace-pre-wrap"
-            data-testid="run-result"
-          >
-            {JSON.stringify(run.result, null, 2)}
-          </pre>
-        </section>
-      )}
     </div>
   );
 }

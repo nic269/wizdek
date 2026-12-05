@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Field } from "../../lib/form-parts";
 import { OptionSelect } from "../../lib/option-select";
 import { JsonField, SchemaForm } from "../../lib/schema-form";
-import { actionSchema, paramsToSend } from "./action-form";
+import { actionOptions, actionSchema, paramsToSend } from "./action-form";
 import type { CodeFunction } from "./use-function-editor";
 
 type Params = Record<string, unknown>;
@@ -36,7 +36,7 @@ const ParamsNotice = ({ fn }: { fn: CodeFunction }) => {
   return null;
 };
 
-export function TestTab({
+export function RunTab({
   actionKey,
   onActionChange,
   canRun,
@@ -63,10 +63,7 @@ export function TestTab({
   values: Params;
 }) {
   const schema = actionSchema(fn, actionKey);
-  const options = [
-    ...(fn.paramsSchema ? [{ label: "main", value: "" }] : []),
-    ...fn.actions.map(({ key, label }) => ({ label, value: key })),
-  ];
+  const options = actionOptions(fn);
   const hasFields = schema && Object.keys(schema.properties).length > 0;
 
   return (

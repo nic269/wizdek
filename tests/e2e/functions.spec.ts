@@ -303,7 +303,8 @@ test("variables, the HTTP trigger and schedules are set up from the side panel",
   await createFunction(page, "Triggered");
   const functionId = page.url().split("/").at(-1) ?? "";
 
-  // A variable shows by name only.
+  // A variable shows by name only. Variables and triggers live in settings.
+  await page.getByRole("button", { exact: true, name: "Settings" }).click();
   await page.getByRole("button", { exact: true, name: "Variables" }).click();
   await page.getByLabel("Variable name").fill("api_key");
   await expect(page.getByLabel("Variable name")).toHaveValue("API_KEY");
@@ -351,6 +352,7 @@ test("variables, the HTTP trigger and schedules are set up from the side panel",
   await page.getByRole("button", { name: "Delete schedule 0 6 * * *" }).click();
   await expect(schedule).toHaveCount(0);
 
+  await page.getByRole("button", { name: "Close settings" }).click();
   await page.getByRole("button", { exact: true, name: "History" }).click();
   await expect(page.getByTestId("history-run-1")).toContainText("HTTP");
 

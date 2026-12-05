@@ -2,11 +2,15 @@
 
 import {
   Button,
+  ChevronDown,
   cn,
   ErrorAlert,
   Lock,
   notifyAction,
+  PanelLeft,
+  PanelRight,
   Play,
+  Settings,
   ShellHeader,
   Shimmer,
   Square,
@@ -19,23 +23,39 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@repo/design-system/components/ui/dropdown-menu";
 import { RUNTIME_LABELS } from "@repo/functions/definition";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actionSchema, paramsToSend, selectedActionKey } from "./action-form";
+import {
+  actionOptions,
+  actionSchema,
+  paramsToSend,
+  selectedActionKey,
+} from "./action-form";
 import { EditorTabs } from "./editor-tabs";
 import { FileTree } from "./file-tree";
+import { FileTreeResizer } from "./file-tree-resizer";
 import { HistoryTab } from "./history-tab";
 import { OutputTab } from "./output-tab";
 import { PackagesStatus } from "./packages-status";
-import { SettingsTab } from "./settings-tab";
+import { RunTab } from "./run-tab";
+import { SettingsDrawer } from "./settings-drawer";
 import { SidePanel, type SidePanelTab } from "./side-panel";
-import { TestTab } from "./test-tab";
-import { TriggersTab } from "./triggers-tab";
 import { type FunctionEditor, useFunctionEditor } from "./use-function-editor";
 import { type FunctionRunState, useFunctionRun } from "./use-function-run";
-import { VariablesTab } from "./variables-tab";
+import {
+  useWorkbenchLayout,
+  type WorkbenchLayoutState,
+} from "./use-workbench-layout";
 
 // Monaco needs the browser.
 const CodeEditor = dynamic(() => import("./code-editor"), {
@@ -99,22 +119,132 @@ const ConflictDialog = ({ editor }: { editor: FunctionEditor }) => (
 const packagesAllowRun = (fn: FunctionEditor["fn"]) =>
   fn?.depsStatus !== "BUILDING" && fn?.depsStatus !== "FAILED";
 
+/** Runs the chosen action; with more than one, a menu picks which. */
+const RunButton = ({
+  actionKey,
+  disabled,
+  editor,
+  onActionChange,
+  onRun,
+}: {
+  actionKey: string;
+  disabled: boolean;
+  editor: FunctionEditor;
+  onActionChange: (key: string) => void;
+  onRun: () => void;
+}) => {
+  const options = editor.fn ? actionOptions(editor.fn) : [];
+  const current = options.find((option) => option.value === actionKey);
+  const runButton = (
+    <Button
+      aria-keyshortcuts="Meta+Enter"
+      className={cn("h-8 text-sm", options.length > 1 && "rounded-r-none")}
+      disabled={disabled}
+      onClick={onRun}
+      type="button"
+    >
+      <Play className="size-[13px]" />
+      Run
+      {current && options.length > 1 ? (
+        <span className="hidden max-w-[160px] truncate font-normal opacity-80 xl:inline">
+          · {current.label}
+        </span>
+      ) : null}
+      <kbd className="text-xs font-medium opacity-70">⌘↵</kbd>
+    </Button>
+  );
+  if (options.length < 2) {
+    return runButton;
+  }
+  return (
+    <div className="flex">
+      {runButton}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label="Choose the action to run"
+              className="border-l-background/25 h-8 rounded-l-none border-l px-2"
+              disabled={disabled}
+              type="button"
+            />
+          }
+        >
+          <ChevronDown className="size-3.5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuRadioGroup
+            onValueChange={(value) => onActionChange(String(value))}
+            value={actionKey}
+          >
+            <DropdownMenuLabel>Action to run</DropdownMenuLabel>
+            {options.map((option) => (
+              <DropdownMenuRadioItem key={option.value} value={option.value}>
+                <span className="truncate">{option.label}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+};
+
+/** Shows or hides the file tree and the run panel. */
+const PaneToggles = ({ layout }: { layout: WorkbenchLayoutState }) => (
+  <div className="flex">
+    <Button
+      aria-label={layout.showFiles ? "Hide files" : "Show files"}
+      aria-pressed={layout.showFiles}
+      className="rounded-r-none"
+      onClick={layout.toggleFiles}
+      size="icon"
+      title={layout.showFiles ? "Hide files" : "Show files"}
+      type="button"
+      variant="outline"
+    >
+      <PanelLeft className="size-4" />
+    </Button>
+    <Button
+      aria-label={layout.showPanel ? "Hide run panel" : "Show run panel"}
+      aria-pressed={layout.showPanel}
+      className="-ml-px rounded-l-none"
+      onClick={layout.togglePanel}
+      size="icon"
+      title={layout.showPanel ? "Hide run panel" : "Show run panel"}
+      type="button"
+      variant="outline"
+    >
+      <PanelRight className="size-4" />
+    </Button>
+  </div>
+);
+
 const HeaderActions = ({
+  actionKey,
   canManage,
   canRun,
   editor,
+  layout,
+  onActionChange,
+  onOpenSettings,
   onRun,
   onSave,
   run,
 }: {
+  actionKey: string;
+  layout: WorkbenchLayoutState;
   canManage: boolean;
   canRun: boolean;
   editor: FunctionEditor;
+  onActionChange: (key: string) => void;
+  onOpenSettings: () => void;
   onRun: () => void;
   onSave: () => void;
   run: FunctionRunState;
 }) => (
   <>
+    <PaneToggles layout={layout} />
     {canManage ? (
       <Button
         aria-keyshortcuts="Meta+S"
@@ -134,6 +264,16 @@ const HeaderActions = ({
         </kbd>
       </Button>
     ) : null}
+    <Button
+      aria-label="Settings"
+      onClick={onOpenSettings}
+      size="icon"
+      title="Settings, triggers and variables"
+      type="button"
+      variant="outline"
+    >
+      <Settings className="size-4" />
+    </Button>
     {canRun && run.isActive ? (
       <Button
         className="h-8 text-sm"
@@ -147,19 +287,15 @@ const HeaderActions = ({
       </Button>
     ) : null}
     {canRun && !run.isActive ? (
-      <Button
-        aria-keyshortcuts="Meta+Enter"
-        className="h-8 text-sm"
+      <RunButton
+        actionKey={actionKey}
         disabled={
           run.isStarting || editor.isSaving || !packagesAllowRun(editor.fn)
         }
-        onClick={onRun}
-        type="button"
-      >
-        <Play className="size-[13px]" />
-        Run
-        <kbd className="text-xs font-medium opacity-70">⌘↵</kbd>
-      </Button>
+        editor={editor}
+        onActionChange={onActionChange}
+        onRun={onRun}
+      />
     ) : null}
   </>
 );
@@ -171,7 +307,18 @@ export function FunctionWorkbench({
 }: FunctionWorkbenchProps) {
   const editor = useFunctionEditor(functionId);
   const run = useFunctionRun(functionId);
-  const [tab, setTab] = useState<SidePanelTab>("test");
+  const [tab, setTab] = useState<SidePanelTab>("run");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const layout = useWorkbenchLayout();
+  const { openPanel } = layout;
+  /** Shows a panel tab, opening the panel if it was hidden. */
+  const showTab = useCallback(
+    (next: SidePanelTab) => {
+      setTab(next);
+      openPanel();
+    },
+    [openPanel]
+  );
   const [requestedAction, setRequestedAction] = useState("");
   const [actionValues, setActionValues] = useState(
     () => new Map<string, Record<string, unknown>>()
@@ -229,7 +376,7 @@ export function FunctionWorkbench({
           JSON.stringify(schema) !==
             JSON.stringify(actionSchema(fn, actionKey)))
       ) {
-        setTab("test");
+        showTab("run");
         throw new Error(
           "Review the saved action and its parameters before running."
         );
@@ -240,9 +387,9 @@ export function FunctionWorkbench({
       );
       try {
         await run.start(params, actionKey);
-        setTab("output");
+        showTab("output");
       } catch (cause) {
-        setTab("test");
+        showTab("run");
         throw cause;
       }
     };
@@ -258,6 +405,7 @@ export function FunctionWorkbench({
     );
   }, [
     actionKey,
+    showTab,
     actionValues,
     canManage,
     canRun,
@@ -311,13 +459,22 @@ export function FunctionWorkbench({
   }
 
   return (
-    <div className="flex min-h-[640px] flex-1 flex-col">
+    // Positioned and clipped, so nothing inside (Monaco's input area, hidden
+    // form inputs) can make the page scroll around the workbench.
+    <div className="relative flex min-h-[640px] flex-1 flex-col overflow-hidden">
       <ShellHeader
         actions={
           <HeaderActions
+            actionKey={actionKey}
             canManage={canManage}
             canRun={canRun}
             editor={editor}
+            layout={layout}
+            onActionChange={(key) => {
+              setRequestedAction(key);
+              showTab("run");
+            }}
+            onOpenSettings={() => setSettingsOpen(true)}
             onRun={startRun}
             onSave={saveFiles}
             run={run}
@@ -359,9 +516,18 @@ export function FunctionWorkbench({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <div className="border-border bg-card flex w-[180px] flex-none flex-col border-r xl:w-[220px]">
-          <FileTree canManage={canManage} editor={editor} />
-        </div>
+        {layout.showFiles ? (
+          <div
+            className="border-border bg-card relative flex flex-none flex-col border-r"
+            style={{ width: layout.filesWidth }}
+          >
+            <FileTree canManage={canManage} editor={editor} />
+            <FileTreeResizer
+              onResize={layout.setFilesWidth}
+              width={layout.filesWidth}
+            />
+          </div>
+        ) : null}
         <div className="flex min-w-0 flex-1 flex-col">
           <EditorTabs editor={editor} />
           <div className="min-h-0 flex-1">
@@ -381,63 +547,61 @@ export function FunctionWorkbench({
             )}
           </div>
         </div>
-        <SidePanel onTabChange={setTab} tab={tab}>
-          {tab === "test" ? (
-            <TestTab
-              actionKey={actionKey}
-              canRun={canRun}
-              error={run.startError}
-              fn={fn}
-              isBusy={
-                run.isStarting ||
-                run.isActive ||
-                editor.isSaving ||
-                !packagesAllowRun(fn)
-              }
-              isDirty={isDirty && canManage}
-              key={actionKey}
-              onActionChange={setRequestedAction}
-              onRun={startRun}
-              onValuesChange={setValues}
-              packages={
-                <PackagesStatus
-                  canManage={canManage}
-                  fn={fn}
-                  isReinstalling={editor.isReinstalling}
-                  onReinstall={editor.reinstallPackages}
-                />
-              }
-              values={actionValues.get(actionKey) ?? {}}
-            />
-          ) : null}
-          {tab === "output" ? <OutputTab canRun={canRun} state={run} /> : null}
-          {tab === "history" ? (
-            <HistoryTab
-              functionId={fn.id}
-              onSelect={(runId) => {
-                run.select(runId);
-                setTab("output");
-              }}
-              selectedRunId={run.runId}
-            />
-          ) : null}
-          {tab === "triggers" ? (
-            <TriggersTab canManage={canManage} fn={fn} />
-          ) : null}
-          {tab === "variables" ? (
-            <VariablesTab canManage={canManage} functionId={fn.id} />
-          ) : null}
-          {tab === "settings" ? (
-            <SettingsTab
-              canManage={canManage}
-              canRun={canRun}
-              editor={editor}
-              fn={fn}
-            />
-          ) : null}
-        </SidePanel>
+        {layout.showPanel ? (
+          <SidePanel onTabChange={setTab} tab={tab}>
+            {tab === "run" ? (
+              <RunTab
+                actionKey={actionKey}
+                canRun={canRun}
+                error={run.startError}
+                fn={fn}
+                isBusy={
+                  run.isStarting ||
+                  run.isActive ||
+                  editor.isSaving ||
+                  !packagesAllowRun(fn)
+                }
+                isDirty={isDirty && canManage}
+                key={actionKey}
+                onActionChange={setRequestedAction}
+                onRun={startRun}
+                onValuesChange={setValues}
+                packages={
+                  <PackagesStatus
+                    canManage={canManage}
+                    fn={fn}
+                    isReinstalling={editor.isReinstalling}
+                    onReinstall={editor.reinstallPackages}
+                  />
+                }
+                values={actionValues.get(actionKey) ?? {}}
+              />
+            ) : null}
+            {tab === "output" ? (
+              <OutputTab canRun={canRun} state={run} />
+            ) : null}
+            {tab === "history" ? (
+              <HistoryTab
+                functionId={fn.id}
+                onSelect={(runId) => {
+                  run.select(runId);
+                  setTab("output");
+                }}
+                selectedRunId={run.runId}
+              />
+            ) : null}
+          </SidePanel>
+        ) : null}
       </div>
 
+      <SettingsDrawer
+        canManage={canManage}
+        canRun={canRun}
+        editor={editor}
+        fn={fn}
+        onOpenChange={setSettingsOpen}
+        open={settingsOpen}
+      />
       <ConflictDialog editor={editor} />
     </div>
   );

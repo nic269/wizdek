@@ -3,21 +3,12 @@
 import { NavTabs } from "@repo/design-system";
 import type { ReactNode } from "react";
 
-export type SidePanelTab =
-  | "test"
-  | "output"
-  | "history"
-  | "triggers"
-  | "variables"
-  | "settings";
+export type SidePanelTab = "run" | "output" | "history";
 
 const TABS: { key: SidePanelTab; label: string }[] = [
-  { key: "test", label: "Test" },
+  { key: "run", label: "Run" },
   { key: "output", label: "Output" },
   { key: "history", label: "History" },
-  { key: "triggers", label: "Triggers" },
-  { key: "variables", label: "Variables" },
-  { key: "settings", label: "Settings" },
 ];
 
 /** The workbench's right-hand panel: one tab shown at a time. */
@@ -42,7 +33,9 @@ export function SidePanel({
           onSelect: () => onTabChange(key),
         }))}
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {/* Positioned, so the hidden inputs of checkboxes and selects scroll
+          with this panel instead of stretching the page around it. */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
         {children}
       </div>
     </aside>

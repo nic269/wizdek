@@ -11,6 +11,14 @@ export function selectedActionKey(fn: FunctionSignature, requested: string) {
   return fn.paramsSchema ? "" : (fn.actions[0]?.key ?? "");
 }
 
+/** The runnable entry points: main when it has a signature, then each action. */
+export function actionOptions(fn: FunctionSignature) {
+  return [
+    ...(fn.paramsSchema ? [{ label: "main", value: "" }] : []),
+    ...fn.actions.map(({ key, label }) => ({ label, value: key })),
+  ];
+}
+
 export function actionSchema(fn: FunctionSignature, key: string) {
   return key
     ? fn.actions.find((action) => action.key === key)?.schema

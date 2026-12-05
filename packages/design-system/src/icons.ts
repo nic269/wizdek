@@ -64,6 +64,7 @@ export {
   Minus,
   PackageSearch,
   PanelLeft,
+  PanelRight,
   PencilLine,
   Play,
   Plus,
