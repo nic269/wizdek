@@ -2,13 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { prisma } from "../../packages/database/src/client";
 import {
   chooseOption,
+  createFlowFromList,
   createOrganization,
   createTestSuffix,
   signUp,
 } from "./support/user-flows";
 
 const BUILDER_URL_PATTERN = /\/flows\/[a-z0-9]+$/;
-const ISSUE_FOOTER_PATTERN = /required|Choose|Add at least/;
+const SAVE_LABEL = /Save version|No changes|Saved v/;
 const PALETTE_ENTRIES = [
   "Manual trigger",
   "Parse CSV",
@@ -19,20 +20,32 @@ const PALETTE_ENTRIES = [
 
 const nodes = (page: Page) => page.locator("[data-testid^=flow-node-]");
 const edges = (page: Page) => page.locator(".react-flow__edge");
+const problem = (page: Page, nodeId: string) =>
+  page
+    .getByTestId(`flow-node-${nodeId}`)
+    .getByRole("img", { name: "Has a problem" });
 
 const createFlow = async (page: Page, name: string) => {
-  await page.goto("/flows");
-  await page.getByLabel("Flow name").fill(name);
-  await page.getByRole("button", { name: "Create flow" }).click();
+  await createFlowFromList(page, name);
   await expect(page).toHaveURL(BUILDER_URL_PATTERN, { timeout: 30_000 });
   await expect(page.getByLabel("Node palette")).toBeVisible();
 };
 
-const addFromPalette = (page: Page, label: string) =>
-  page
-    .getByLabel("Node palette")
+/** Adds a step after the selected one, opening the palette from the dock. */
+const addFromPalette = async (page: Page, label: string) => {
+  const palette = page.getByLabel("Node palette");
+  if (!(await palette.isVisible())) {
+    await page.getByRole("button", { exact: true, name: "Add a step" }).click();
+  }
+  await palette
     .getByRole("button", { exact: true, name: `Add ${label}` })
     .click();
+};
+
+const saveButton = (page: Page) =>
+  page.getByRole("toolbar", { name: "Editor" }).getByRole("button", {
+    name: SAVE_LABEL,
+  });
 
 /** Connects two steps the way a keyboard or touch user does: handle, then handle. */
 const connect = async (page: Page, output: string, input: string) => {
@@ -41,7 +54,7 @@ const connect = async (page: Page, output: string, input: string) => {
 };
 
 const save = async (page: Page) => {
-  await page.getByRole("button", { exact: true, name: "Save" }).click();
+  await page.getByRole("button", { exact: true, name: "Save version" }).click();
   await expect(page.getByText("Unsaved changes")).toHaveCount(0);
 };
 
@@ -69,11 +82,9 @@ test("an author builds, saves and reopens the CSV tagging flow", async ({
   }
   await expect(nodes(page)).toHaveCount(5);
 
-  await connect(page, "Manual trigger output main", "Parse CSV input");
-  await connect(page, "Parse CSV output main", "Find order input");
-  await connect(page, "Find order output main", "If input");
-  await connect(page, "If output true", "Add tags input");
+  // Each step goes after the one before it; the If leads on with "true".
   await expect(edges(page)).toHaveCount(4);
+  await expect(page.locator(".react-flow__edge-text")).toHaveText("true");
 
   // A connection that would loop back, or lead into the trigger, is refused.
   await connect(page, "Add tags output main", "Find order input");
@@ -114,10 +125,12 @@ test("an author builds, saves and reopens the CSV tagging flow", async ({
   await panel.getByLabel("Add a tag").press("Enter");
   await panel.getByLabel("Step name").fill("Tag as high value");
 
-  await page.getByRole("button", { name: "Validate" }).click();
-  await expect(page.getByText("No issues — ready to run")).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "Validation" }).click();
+  await expect(
+    page.getByText("No problems. This flow can be saved and run.")
+  ).toBeVisible();
   await save(page);
-  await expect(page.getByText("Saved · v2")).toBeVisible();
+  await expect(page.getByText("v2 · saved")).toBeVisible();
 
   // Reopening shows the same graph and the same configuration.
   await page.reload();
@@ -146,7 +159,8 @@ test("an author builds, saves and reopens the CSV tagging flow", async ({
   await page.getByTestId("flow-node-addTags-1").click();
   await panel.getByRole("button", { name: "Remove tag high-value" }).click();
   await expect(panel).toContainText("At least one tag is required.");
-  await page.getByRole("button", { name: "Validate" }).click();
+  await expect(saveButton(page)).toBeDisabled();
+  await page.getByRole("button", { exact: true, name: "Validation" }).click();
   await expect(page.getByLabel("Validation issues")).toContainText(
     "Tag as high value"
   );
@@ -154,12 +168,8 @@ test("an author builds, saves and reopens the CSV tagging flow", async ({
     "Add at least one tag."
   );
   // The step's card says what is missing; the others stay clean.
-  await expect(page.getByTestId("flow-node-addTags-1")).toContainText(
-    "Add at least one tag."
-  );
-  await expect(page.getByTestId("flow-node-if-1")).not.toContainText(
-    ISSUE_FOOTER_PATTERN
-  );
+  await expect(problem(page, "addTags-1")).toBeVisible();
+  await expect(problem(page, "if-1")).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
@@ -192,21 +202,24 @@ test("a second save of the same version gets a conflict and keeps local edits", 
   // The second session edited the version that is now stale.
   await other.getByTestId("flow-node-manual-1").click();
   await other.getByLabel("Step name").fill("My local edit");
-  await other.getByRole("button", { exact: true, name: "Save" }).click();
-  const dialog = other.getByRole("dialog");
-  await expect(dialog).toContainText("This flow was changed by someone else");
-  await expect(
-    other.locator('[data-sonner-toast][data-type="error"]')
-  ).toContainText("Could not save the flow");
+  await other
+    .getByRole("button", { exact: true, name: "Save version" })
+    .click();
+  const banner = other.getByRole("alert").filter({
+    hasText: "This flow was changed by someone else",
+  });
+  await expect(banner).toContainText("Flow Editor saved v3");
 
-  await dialog.getByRole("button", { name: "Keep editing" }).click();
-  await expect(dialog).toHaveCount(0);
+  await banner.getByRole("button", { name: "Keep editing" }).click();
+  await expect(banner).toHaveCount(0);
   await expect(other.getByLabel("Step name")).toHaveValue("My local edit");
   await expect(other.getByText("Unsaved changes")).toBeVisible();
 
-  await other.getByRole("button", { exact: true, name: "Save" }).click();
-  await other.getByRole("button", { name: "Reload newer version" }).click();
-  await expect(other.getByRole("dialog")).toHaveCount(0);
+  await other
+    .getByRole("button", { exact: true, name: "Save version" })
+    .click();
+  await banner.getByRole("button", { name: "Reload newer version" }).click();
+  await expect(banner).toHaveCount(0);
   await expect(other.getByText("Unsaved changes")).toHaveCount(0);
   await other.getByTestId("flow-node-manual-1").click();
   await expect(other.getByLabel("Step name")).toHaveValue("Saved first");
@@ -228,6 +241,10 @@ test("someone who can only read flows sees the canvas read-only", async ({
   await createFlow(page, "Read me");
   await addFromPalette(page, "Manual trigger");
   await addFromPalette(page, "Parse CSV");
+  await page
+    .getByTestId("node-config-panel")
+    .getByLabel("File", { exact: true })
+    .fill("{{ $trigger.file }}");
   await save(page);
   const flowUrl = page.url();
   const flowId = flowUrl.split("/").at(-1) as string;
@@ -260,9 +277,10 @@ test("someone who can only read flows sees the canvas read-only", async ({
     await expect(nodes(viewerPage)).toHaveCount(2);
     await expect(viewerPage.getByText("Read-only")).toBeVisible();
     await expect(viewerPage.getByLabel("Node palette")).toHaveCount(0);
+    await expect(saveButton(viewerPage)).toBeDisabled();
     await expect(
-      viewerPage.getByRole("button", { exact: true, name: "Save" })
-    ).toHaveCount(0);
+      viewerPage.getByRole("button", { exact: true, name: "Add a step" })
+    ).toBeDisabled();
 
     await viewerPage.getByTestId("flow-node-parseCsv-1").click();
     const panel = viewerPage.getByTestId("node-config-panel");
@@ -329,11 +347,8 @@ test("an exported function action keeps its mappings when the flow reopens", asy
   await panel.getByLabel("orderId", { exact: true }).fill("{{ $json.id }}");
   await panel.getByRole("button", { name: "Use a template" }).click();
   await panel.getByLabel("limit", { exact: true }).fill("{{ $trigger.limit }}");
-  await connect(page, "Manual trigger output main", "Inspect order input");
   await save(page);
-  await expect(
-    page.getByRole("button", { exact: true, name: "Save" })
-  ).toBeDisabled();
+  await expect(saveButton(page)).toBeDisabled();
   await page.reload();
   await page.getByTestId("flow-node-action-1").click();
   await expect(panel.getByLabel("orderId", { exact: true })).toHaveValue(

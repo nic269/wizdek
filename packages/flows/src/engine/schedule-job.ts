@@ -10,17 +10,20 @@ interface FlowScheduleJobPayload extends Record<string, unknown> {
 
 /**
  * Fired by a schedule. Starts one run for the activation, unless it was
- * deactivated in the meantime.
+ * deactivated or its flow archived in the meantime.
  */
 export const createFlowScheduleJob = (
   jobs: JobQueueProvider
 ): JobDefinition<FlowScheduleJobPayload> => ({
   handler: async ({ activationId }) => {
     const activation = await prisma.flowActivation.findUnique({
-      include: { flow: { select: { organizationId: true } } },
+      include: { flow: { select: { organizationId: true, status: true } } },
       where: { id: activationId },
     });
-    if (activation?.status !== "ACTIVE") {
+    if (
+      activation?.status !== "ACTIVE" ||
+      activation.flow.status === "ARCHIVED"
+    ) {
       return;
     }
     await startTriggeredRun(

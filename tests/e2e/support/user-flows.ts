@@ -207,3 +207,22 @@ export const chooseOption = async (
   await trigger.click();
   await page.getByRole("option", { exact: true, name: option }).click();
 };
+
+/**
+ * Creates a flow from the Flows list, as the board does: New flow, a name,
+ * Create, then the new row opens the builder.
+ */
+export const createFlowFromList = async (page: Page, name: string) => {
+  await page.goto("/flows");
+  const flows = page.getByRole("main");
+  const start = flows
+    .getByRole("button", { name: "New flow" })
+    .or(flows.getByRole("button", { name: "Create your first flow" }));
+  await start.first().click();
+  await page.getByLabel("Name for a new flow").fill(name);
+  await page.getByRole("button", { exact: true, name: "Create" }).click();
+  await page
+    .getByRole("region", { name: "Flows" })
+    .getByRole("link", { name })
+    .click();
+};

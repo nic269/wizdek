@@ -4,42 +4,30 @@ import "@xyflow/react/dist/style.css";
 import "../../flow-builder.css";
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
+  ArrowLeft,
   Button,
-  buttonVariants,
-  CircleCheck,
-  CircleHelp,
-  CircleX,
-  ContextChip,
   cn,
-  EnvTag,
-  ErrorAlert,
-  Layers,
-  ListTree,
-  notifyAction,
+  Download,
+  EnvPill,
+  RotateCcw,
   SegmentedControl,
-  ShellHeader,
   Shimmer,
-  StatusBadge,
-  Workflow,
+  Square,
+  StateCard,
+  TriangleAlert,
+  toast,
 } from "@repo/design-system";
 import { flowDefinitionSchema } from "@repo/flows/definition";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Background,
   BackgroundVariant,
-  Controls,
   ReactFlow,
   ReactFlowProvider,
 } from "@xyflow/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-  useMemo,
-  useState,
-} from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { formatDuration, formatWhen } from "../../../../lib/format";
 import { isRunActive } from "../../../../lib/queries";
 import {
@@ -52,6 +40,8 @@ import {
   type NodeRunOverlay,
   RunOverlayContext,
 } from "../../flow-node";
+import { runStarter, runTone, runTriggerName } from "../run-labels";
+import { RunsHeader } from "../runs-panel";
 import { type ItemFilter, RunItemsPanel } from "./run-items-panel";
 import { RunTimeline } from "./run-timeline";
 import type { RunTraceProps } from "./run-trace-loader";
@@ -68,55 +58,26 @@ const ITEM_FILTERS = new Set<ItemFilter>([
 ]);
 
 type View = "timeline" | "canvas";
+type FlowDefinitionValue = NonNullable<
+  ReturnType<typeof flowDefinitionSchema.safeParse>["data"]
+>;
 
-const EDGE_COLOURS = {
-  branch: {
-    border: "var(--alert-info-border)",
-    ink: "var(--status-info-fg)",
-    stroke: "var(--status-info-dot)",
-  },
-  idle: {
-    border: "var(--input)",
-    ink: "var(--muted-foreground)",
-    stroke: undefined,
-  },
-  main: {
-    border: "color-mix(in srgb, var(--status-success-dot) 35%, transparent)",
-    ink: "var(--status-success-fg)",
-    stroke: "var(--status-success-dot)",
-  },
-} as const;
-
-/** An edge of the trace, coloured and labelled by the items that took it. */
+/** An edge of the trace, labelled and coloured by the items that took it. */
 const traceEdge = (edge: CanvasEdge, detail: RunDetail): CanvasEdge => {
   const handle = edge.sourceHandle ?? "main";
   const travelled = detail.nodes[edge.source]?.emitted[handle] ?? 0;
-  let colours: (typeof EDGE_COLOURS)[keyof typeof EDGE_COLOURS] =
-    EDGE_COLOURS.idle;
-  if (travelled > 0) {
-    colours =
-      handle === "main" || handle === "false"
-        ? EDGE_COLOURS.main
-        : EDGE_COLOURS.branch;
-  }
   return {
     ...edge,
     animated: isRunActive(detail.run.status) && travelled > 0,
     ...(handle === "false" ? { className: "edge-false" } : {}),
     label: handle === "main" ? String(travelled) : `${travelled} ${handle}`,
-    labelBgPadding: [7, 4],
-    labelBgStyle: { stroke: colours.border },
-    labelStyle: { fill: colours.ink },
-    ...(colours.stroke
-      ? { style: { stroke: colours.stroke, strokeWidth: 2 } }
+    ...(travelled > 0
+      ? { style: { stroke: "var(--wz-green)", strokeWidth: 1.5 } }
       : {}),
   };
 };
 
-/**
- * The run's own version of the flow as a read-only canvas. Each edge is
- * labelled with the number of items that travelled along it.
- */
+/** The run's own version of the flow as a read-only canvas. */
 const useTraceCanvas = (detail: RunDetail | undefined) =>
   useMemo(() => {
     const parsed = flowDefinitionSchema.safeParse(detail?.version.definition);
@@ -131,173 +92,121 @@ const useTraceCanvas = (detail: RunDetail | undefined) =>
     };
   }, [detail]);
 
-const SummaryTile = ({
-  active,
-  className,
-  count,
-  icon,
-  label,
-  onPick,
-}: {
-  active: boolean;
-  className: string;
-  count: number;
-  icon: ReactNode;
-  label: string;
-  onPick: () => void;
-}) => (
-  <Button
-    aria-pressed={active}
-    className={cn(
-      "rounded-menu h-auto justify-start gap-2.5 px-3 py-2.5 text-left [&_svg:not([class*='size-'])]:size-[17px]",
-      className,
-      active && "ring-ring/15 ring-3"
-    )}
-    onClick={onPick}
-    variant="outline"
-  >
-    {icon}
-    <span className="flex-1">
-      <span className="block text-xl leading-[1.1] font-semibold tracking-[-0.01em]">
-        {count.toLocaleString()}
-      </span>
-      <span className="block text-xs leading-[1.3] font-medium opacity-85">
-        {label}
-      </span>
-    </span>
-  </Button>
-);
+/** "Anh", or "Webhook · orders/create" when no person started the run. */
+const startedBy = (detail: RunDetail, definition: FlowDefinitionValue) => {
+  if (detail.startedByName) {
+    return detail.startedByName;
+  }
+  const { triggerType } = detail.run;
+  const trigger = definition.nodes.find(
+    (node) => node.type === `trigger.${triggerType}`
+  );
+  const starter = runStarter({
+    startedByName: null,
+    triggerConfig: (trigger?.config as Record<string, unknown>) ?? null,
+    triggerType,
+  });
+  const name = runTriggerName(triggerType);
+  return starter === name ? name : `${name} · ${starter}`;
+};
 
 const TraceSkeleton = () => (
-  <div className="flex flex-1 flex-col gap-3 p-5" role="status">
+  <div className="flex flex-1 flex-col gap-3 px-7 py-6" role="status">
     <span className="sr-only">Loading run</span>
     <Shimmer className="w-48" />
-    <Shimmer className="h-16 w-full" />
-    <Shimmer className="h-40 w-full" />
+    <Shimmer className="h-16 w-full max-w-[840px]" />
+    <Shimmer className="h-40 w-full max-w-[840px]" />
   </div>
 );
 
-const TraceTitleBar = ({
+/** Run actions: stop a run in progress (after a confirm) or resume one. */
+const RunActions = ({
   canRun,
   detail,
-  flowId,
-  onViewChange,
   runId,
-  view,
 }: {
   canRun: boolean;
   detail: RunDetail;
-  flowId: string;
-  onViewChange: (view: View) => void;
   runId: string;
-  view: View;
 }) => {
   const queryClient = useQueryClient();
-  const [isCanceling, setIsCanceling] = useState(false);
-  const [isResuming, setIsResuming] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const { run } = detail;
-  const active = isRunActive(run.status);
-  const cancelRequested = Boolean(run.cancelRequestedAt);
-  const setView = onViewChange;
-
-  const resume = async () => {
-    setIsResuming(true);
+  if (!canRun) {
+    return null;
+  }
+  const act = async (
+    call: () => Promise<unknown>,
+    failure: string
+  ): Promise<void> => {
+    setBusy(true);
     try {
-      await notifyAction(apiClient.flows.runs.resume({ runId }), {
-        error: "Could not resume the run",
-        loading: "Resuming run…",
-        success: "Run queued to resume",
-      });
+      await call();
       await queryClient.invalidateQueries({ queryKey: runQueryKey(runId) });
-    } catch {
-      // The action toast reports the error.
+    } catch (error) {
+      toast.error(failure, {
+        description: getApiErrorMessage(error, "Try again in a moment."),
+      });
     } finally {
-      setIsResuming(false);
+      setBusy(false);
+      setAsking(false);
     }
   };
 
-  const cancel = async () => {
-    setIsCanceling(true);
-    try {
-      await notifyAction(apiClient.flows.runs.cancel({ runId }), {
-        error: "Could not cancel the run",
-        loading: "Requesting cancellation…",
-        success: "Cancellation requested",
-      });
-      await queryClient.invalidateQueries({ queryKey: runQueryKey(runId) });
-    } catch {
-      // The action toast reports the error.
-    } finally {
-      setIsCanceling(false);
-    }
-  };
-
-  return (
-    <ShellHeader
-      actions={
-        <>
-          <SegmentedControl
-            aria-label="View"
-            onValueChange={setView}
-            options={[
-              { icon: <ListTree />, label: "Timeline", value: "timeline" },
-              { icon: <Workflow />, label: "On canvas", value: "canvas" },
-            ]}
-            value={view}
-          />
-          <Link
-            className={buttonVariants({ variant: "outline" })}
-            href={`/flows/${flowId}`}
-          >
-            Open flow
-          </Link>
-          {canRun && detail.canResume ? (
-            <Button disabled={isResuming} onClick={resume} type="button">
-              {isResuming ? "Resuming…" : "Resume run"}
-            </Button>
-          ) : null}
-          {canRun && active ? (
-            <Button
-              disabled={isCanceling || cancelRequested}
-              onClick={cancel}
-              type="button"
-              variant="destructive"
-            >
-              {cancelRequested ? "Canceling…" : "Cancel run"}
-            </Button>
-          ) : null}
-        </>
-      }
-      context={
-        <ContextChip
-          label="Store"
-          risk={detail.store.environment === "PROD" ? "production" : undefined}
+  if (detail.canResume) {
+    return (
+      <Button
+        disabled={busy}
+        onClick={() =>
+          act(
+            () => apiClient.flows.runs.resume({ runId }),
+            "Could not resume the run"
+          )
+        }
+        variant="secondary"
+      >
+        <RotateCcw />
+        {busy ? "Resuming…" : "Resume run"}
+      </Button>
+    );
+  }
+  if (!isRunActive(run.status)) {
+    return null;
+  }
+  if (run.cancelRequestedAt) {
+    return (
+      <Button disabled variant="secondary">
+        Stopping…
+      </Button>
+    );
+  }
+  if (asking) {
+    return (
+      <>
+        <Button onClick={() => setAsking(false)} variant="ghost">
+          Keep running
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() =>
+            act(
+              () => apiClient.flows.runs.cancel({ runId }),
+              "Could not stop the run"
+            )
+          }
+          variant="danger"
         >
-          {detail.store.name}
-          <EnvTag environment={detail.store.environment} />
-        </ContextChip>
-      }
-      crumbs={[
-        { label: "Automation" },
-        { href: `/flows/${flowId}`, label: detail.flowName },
-        { href: `/flows/${flowId}/runs`, label: "Runs" },
-        {
-          label: (
-            <h1 className="text-foreground truncate text-sm font-[550]">
-              Run #{run.number}
-            </h1>
-          ),
-        },
-      ]}
-      lead={
-        <span data-testid="run-status">
-          <StatusBadge status={run.status} />
-        </span>
-      }
-      linkComponent={Link}
-      productionNote="Production store. This run reads and writes live data."
-      risk={detail.store.environment === "PROD" ? "production" : undefined}
-    />
+          Stop run
+        </Button>
+      </>
+    );
+  }
+  return (
+    <Button onClick={() => setAsking(true)} variant="secondary">
+      <Square />
+      Stop run
+    </Button>
   );
 };
 
@@ -308,87 +217,148 @@ const MetaItem = ({
   children: ReactNode;
   label: string;
 }) => (
-  <div className="flex flex-col gap-0.5">
-    <dt className="text-faint text-xs leading-4 font-medium tracking-[0.06em] uppercase">
-      {label}
-    </dt>
-    <dd className="text-foreground flex items-center gap-1.5 text-sm leading-5 tabular-nums">
+  <div className="flex min-w-0 flex-col gap-0.5">
+    <dt className="text-wz-fg-4 text-xs">{label}</dt>
+    <dd className="m-0 flex min-w-0 items-center gap-1.5 text-[13px]">
       {children}
     </dd>
   </div>
 );
 
-/** The run's facts as a strip of labelled values. */
-const TraceMeta = ({ detail }: { detail: RunDetail }) => {
+const TraceMeta = ({
+  definition,
+  detail,
+}: {
+  definition: FlowDefinitionValue;
+  detail: RunDetail;
+}) => {
   const { run } = detail;
+  let duration = "—";
+  if (run.startedAt) {
+    duration = isRunActive(run.status)
+      ? `Running for ${formatDuration(run.startedAt)}`
+      : formatDuration(run.startedAt, run.completedAt);
+  }
   return (
-    <dl className="flex flex-wrap gap-x-8 gap-y-3">
-      <MetaItem label="Flow">
-        {detail.flowName} · v{detail.version.version}
-      </MetaItem>
+    <dl className="m-0 grid grid-cols-4 gap-3">
       <MetaItem label="Store">
-        {detail.store.name}
-        <EnvTag compact environment={detail.store.environment} />
+        <span className="truncate">{detail.store.name}</span>
+        <EnvPill environment={detail.store.environment} short />
       </MetaItem>
       <MetaItem label="Started by">
-        {detail.startedByName ?? "Automatic"}
+        <span className="truncate">{startedBy(detail, definition)}</span>
       </MetaItem>
       <MetaItem label="Started">
         {formatWhen(run.startedAt ?? run.createdAt)}
       </MetaItem>
       <MetaItem label="Duration">
-        {run.startedAt ? formatDuration(run.startedAt, run.completedAt) : "—"}
+        <span className="tabular-nums">{duration}</span>
       </MetaItem>
     </dl>
   );
 };
 
-const SummaryTiles = ({
-  filter,
-  onPick,
-  selectedStep,
+const SummaryBar = ({
+  onSeeErrors,
   totals,
 }: {
-  filter: ItemFilter;
-  onPick: (filter: ItemFilter) => void;
-  selectedStep: string | null;
+  onSeeErrors: () => void;
   totals: Record<string, number>;
 }) => {
-  const pickFilter = onPick;
+  const failed = totals.FAILED ?? 0;
+  const count = (value: number) => value.toLocaleString("en-US");
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
-      <SummaryTile
-        active={filter === "ALL" && !selectedStep}
-        className="border-border bg-card text-foreground"
-        count={sumOf(totals)}
-        icon={<Layers />}
-        label="items processed"
-        onPick={() => pickFilter("ALL")}
-      />
-      <SummaryTile
-        active={filter === "SUCCEEDED"}
-        className="border-[#cfe7d7] bg-[#f3faf5] text-(--status-success-fg) hover:bg-[#eaf6ee]"
-        count={totals.SUCCEEDED ?? 0}
-        icon={<CircleCheck />}
-        label="succeeded"
-        onPick={() => pickFilter("SUCCEEDED")}
-      />
-      <SummaryTile
-        active={filter === "FAILED"}
-        className="border-(--alert-danger-border) bg-[#fdf5f4] text-(--status-danger-fg) hover:bg-(--alert-danger-bg)"
-        count={totals.FAILED ?? 0}
-        icon={<CircleX />}
-        label="failed · see errors"
-        onPick={() => pickFilter("FAILED")}
-      />
-      <SummaryTile
-        active={filter === "UNKNOWN"}
-        className="border-(--status-unknown-bg) bg-(--status-unknown-bg) text-white hover:bg-(--status-unknown-bg)/90 hover:text-white"
-        count={totals.UNKNOWN ?? 0}
-        icon={<CircleHelp />}
-        label="unknown · check in Shopify"
-        onPick={() => pickFilter("UNKNOWN")}
-      />
+    <div className="bg-wz-panel border-wz-line-2 flex flex-wrap items-center gap-3.5 rounded-[12px] border px-3.5 py-3 text-[13px] tabular-nums">
+      <span>
+        <strong className="font-semibold">{count(sumOf(totals))}</strong>{" "}
+        <span className="text-wz-fg-4">items processed</span>
+      </span>
+      <span className="text-wz-green-2">
+        {count(totals.SUCCEEDED ?? 0)} succeeded
+      </span>
+      <span className={failed > 0 ? "text-wz-red-3" : "text-wz-fg-4"}>
+        {count(failed)} failed
+      </span>
+      <span className="text-wz-fg-4">{count(totals.UNKNOWN ?? 0)} unknown</span>
+      <span className="flex-1" />
+      {failed > 0 ? (
+        <Button
+          className="h-auto p-0 text-[13px]"
+          onClick={onSeeErrors}
+          variant="link"
+        >
+          See errors
+        </Button>
+      ) : null}
+    </div>
+  );
+};
+
+/** Why the run ended early, when it did. */
+const StopNote = ({ detail }: { detail: RunDetail }) => {
+  const { run } = detail;
+  if (run.status === "CANCELED") {
+    return (
+      <p className="bg-wz-subtle border-wz-line-2 text-wz-fg-3 m-0 rounded-[10px] border px-3 py-2.5 text-[13px]">
+        The run stopped. Items already processed keep their changes; the rest
+        were not started.
+      </p>
+    );
+  }
+  const message = errorText(run.error);
+  if (!message) {
+    return null;
+  }
+  return (
+    <p
+      className="text-wz-red-3 m-0 rounded-[10px] border border-[color-mix(in_srgb,var(--wz-red)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-red)_8%,transparent)] px-3 py-2.5 text-[13px]"
+      role="alert"
+    >
+      The run stopped. {message}
+    </p>
+  );
+};
+
+/** Files a run wrote, and how far a long Shopify read has got. */
+const RunOutputs = ({
+  detail,
+  runId,
+}: {
+  detail: RunDetail;
+  runId: string;
+}) => {
+  if (detail.files.length === 0 && detail.fetchProgress.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1.5 text-[13px]">
+      {detail.fetchProgress.map((progress) => (
+        <span className="text-wz-fg-3 tabular-nums" key={progress.nodeId}>
+          {progress.pages.toLocaleString("en-US")} batches saved ·{" "}
+          {progress.customers.toLocaleString("en-US")} customers saved ·{" "}
+          {progress.done ? "Fetch complete" : "Resumable checkpoint"}
+        </span>
+      ))}
+      {detail.files.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {detail.files.map((file) => (
+            <Button
+              key={file.id}
+              nativeButton={false}
+              render={
+                <a
+                  href={`/api/flow-runs/${encodeURIComponent(runId)}/files/${encodeURIComponent(file.id)}/download`}
+                />
+              }
+              size="sm"
+              variant="secondary"
+            >
+              <Download />
+              Download {file.fileName} ({Math.ceil(file.sizeBytes / 1024)} KB)
+            </Button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -399,44 +369,76 @@ const TraceCanvas = ({
   selectedStep,
 }: {
   canvas: ReturnType<typeof useTraceCanvas>;
-  onSelectStep: Dispatch<SetStateAction<string | null>>;
+  onSelectStep: (nodeId: string | null) => void;
   selectedStep: string | null;
-}) => {
-  const setSelectedStep = onSelectStep;
-  return (
-    <div className="flow-canvas h-full min-h-[480px]">
-      <ReactFlow
-        deleteKeyCode={null}
-        edges={canvas.edges}
-        edgesFocusable={false}
-        elementsSelectable
-        fitView
-        fitViewOptions={FIT_VIEW_OPTIONS}
-        minZoom={0.15}
-        nodes={canvas.nodes.map((node) => ({
-          ...node,
-          selected: node.id === selectedStep,
-        }))}
-        nodesConnectable={false}
-        nodesDraggable={false}
-        nodesFocusable
-        nodeTypes={CANVAS_NODE_TYPES}
-        onNodeClick={(_event, node) =>
-          setSelectedStep((current) => (current === node.id ? null : node.id))
-        }
-        onPaneClick={() => setSelectedStep(null)}
-      >
-        <Background
-          color="var(--input)"
-          gap={18}
-          size={1.2}
-          variant={BackgroundVariant.Dots}
-        />
-        <Controls position="bottom-left" showInteractive={false} />
-      </ReactFlow>
-    </div>
-  );
-};
+}) => (
+  <div className="flow-canvas h-[560px]">
+    <ReactFlow
+      deleteKeyCode={null}
+      edges={canvas.edges}
+      edgesFocusable={false}
+      elementsSelectable
+      fitView
+      fitViewOptions={FIT_VIEW_OPTIONS}
+      minZoom={0.15}
+      nodes={canvas.nodes.map((node) => ({
+        ...node,
+        selected: node.id === selectedStep,
+      }))}
+      nodesConnectable={false}
+      nodesDraggable={false}
+      nodesFocusable
+      nodeTypes={CANVAS_NODE_TYPES}
+      onNodeClick={(_event, node) =>
+        onSelectStep(node.id === selectedStep ? null : node.id)
+      }
+      onPaneClick={() => onSelectStep(null)}
+    >
+      <Background
+        color="var(--wz-active)"
+        gap={20}
+        size={2}
+        variant={BackgroundVariant.Dots}
+      />
+    </ReactFlow>
+  </div>
+);
+
+const TraceError = ({
+  error,
+  flowId,
+  onRetry,
+}: {
+  error: unknown;
+  flowId: string;
+  onRetry: () => void;
+}) => (
+  <div className="mx-auto w-full max-w-[900px] px-7 py-6">
+    <StateCard
+      actions={
+        <>
+          <Button onClick={onRetry} variant="secondary">
+            Try again
+          </Button>
+          <Button
+            nativeButton={false}
+            render={<Link href={`/flows/${flowId}/runs`} />}
+            variant="ghost"
+          >
+            All runs
+          </Button>
+        </>
+      }
+      icon={<TriangleAlert />}
+      title="Couldn't load the run"
+    >
+      {getApiErrorMessage(
+        error,
+        "The run keeps going while this page retries."
+      )}
+    </StateCard>
+  </div>
+);
 
 function Trace({ canRun, flowId, runId }: RunTraceProps) {
   const query = useRunPolling(runId);
@@ -467,27 +469,16 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
   }
   if (query.isError || !detail || !canvas.definition) {
     return (
-      <div className="p-8">
-        <ErrorAlert
-          message={getApiErrorMessage(
-            query.error,
-            "The run could not be read."
-          )}
-          onRetry={() =>
-            notifyAction(query.refetch({ throwOnError: true }), {
-              error: "Could not load run",
-              loading: "Refreshing run…",
-              success: "Run refreshed",
-            })
-          }
-          title="Couldn't load the run."
-        />
-      </div>
+      <TraceError
+        error={query.error}
+        flowId={flowId}
+        onRetry={() => query.refetch()}
+      />
     );
   }
 
   const { run } = detail;
-  const active = isRunActive(run.status);
+  const tone = runTone(run.status);
   const steps = orderSteps(canvas.definition);
   const stepNames = new Map(
     steps.map((node) => [node.id, node.name || node.type])
@@ -496,86 +487,99 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
   const scopedCounts = selectedStep
     ? (detail.nodes[selectedStep]?.counts ?? {})
     : totals;
-  const stopped = errorText(run.error);
-
-  const pickFilter = (next: ItemFilter) => {
-    setFilter(next);
-    setSelectedStep(null);
-  };
 
   return (
     <RunOverlayContext.Provider value={overlays}>
-      <div className="flex min-h-[640px] flex-1 flex-col">
-        <div className="border-border flex flex-col gap-3 border-b px-5 pt-4 pb-3.5">
-          <TraceTitleBar
-            canRun={canRun}
-            detail={detail}
-            flowId={flowId}
-            onViewChange={setView}
-            runId={runId}
-            view={view}
-          />
-          <TraceMeta detail={detail} />
-          {detail.fetchProgress.map((progress) => (
-            <p className="text-muted-foreground text-sm" key={progress.nodeId}>
-              {progress.pages.toLocaleString()} batches saved ·{" "}
-              {progress.customers.toLocaleString()} customers saved
-              {progress.done ? " · Fetch complete" : " · Resumable checkpoint"}
-            </p>
-          ))}
-          {detail.files.length > 0 ? (
-            <div className="flex flex-wrap gap-3">
-              {detail.files.map((file) => (
-                <a
-                  className="text-accent-ink text-sm underline"
-                  href={`/api/flow-runs/${encodeURIComponent(runId)}/files/${encodeURIComponent(file.id)}/download`}
-                  key={file.id}
-                >
-                  Download {file.fileName} ({Math.ceil(file.sizeBytes / 1024)}{" "}
-                  KB)
-                </a>
-              ))}
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-auto">
+          <div className="mx-auto flex max-w-[900px] flex-col gap-[18px] px-7 pt-[22px] pb-12">
+            <Button
+              className="h-auto self-start p-0 text-[13px]"
+              nativeButton={false}
+              render={<Link href={`/flows/${flowId}/runs`} />}
+              variant="link"
+            >
+              <ArrowLeft />
+              All runs
+            </Button>
+            <div className="flex items-center gap-3">
+              <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
+                Run #{run.number}
+              </h1>
+              <span
+                className={cn(
+                  "inline-flex h-5 items-center gap-[5px] rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
+                  tone.chip
+                )}
+                data-testid="run-status"
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    tone.dot,
+                    tone.pulse && "wz-pulse"
+                  )}
+                />
+                {tone.short}
+              </span>
+              <span className="flex-1" />
+              <RunActions canRun={canRun} detail={detail} runId={runId} />
             </div>
-          ) : null}
-          <SummaryTiles
-            filter={filter}
-            onPick={pickFilter}
-            selectedStep={selectedStep}
-            totals={totals}
-          />
-          {stopped ? (
-            <ErrorAlert message={stopped} title="The run stopped." />
-          ) : null}
-        </div>
-
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(340px,38%)]">
-          <div className="border-border min-h-0 min-w-0 overflow-auto border-r">
-            {view === "timeline" ? (
-              <RunTimeline
-                nodes={detail.nodes}
-                onSelectStep={setSelectedStep}
-                selectedStep={selectedStep}
-                steps={steps}
-              />
-            ) : (
-              <TraceCanvas
-                canvas={canvas}
-                onSelectStep={setSelectedStep}
-                selectedStep={selectedStep}
-              />
-            )}
+            <TraceMeta definition={canvas.definition} detail={detail} />
+            <SummaryBar
+              onSeeErrors={() => {
+                setFilter("FAILED");
+                setSelectedStep(null);
+              }}
+              totals={totals}
+            />
+            <StopNote detail={detail} />
+            <RunOutputs detail={detail} runId={runId} />
+            <section
+              aria-label="Steps"
+              className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border"
+            >
+              <div className="flex items-center gap-2.5 py-2.5 pr-3 pl-4">
+                <h2 className="m-0 flex-1 text-[15px] font-semibold">Steps</h2>
+                <SegmentedControl
+                  aria-label="View"
+                  onValueChange={setView}
+                  options={[
+                    { label: "Timeline", value: "timeline" },
+                    { label: "On canvas", value: "canvas" },
+                  ]}
+                  value={view}
+                />
+              </div>
+              {view === "timeline" ? (
+                <RunTimeline
+                  nodes={detail.nodes}
+                  onSelectStep={setSelectedStep}
+                  selectedStep={selectedStep}
+                  steps={steps}
+                />
+              ) : (
+                <TraceCanvas
+                  canvas={canvas}
+                  onSelectStep={setSelectedStep}
+                  selectedStep={selectedStep}
+                />
+              )}
+            </section>
           </div>
-          <RunItemsPanel
-            counts={scopedCounts}
-            filter={filter}
-            isRunActive={active}
-            onFilterChange={setFilter}
-            runId={runId}
-            selectedStep={selectedStep}
-            shopDomain={detail.store.shopDomain}
-            stepNames={stepNames}
-          />
         </div>
+        <RunItemsPanel
+          counts={scopedCounts}
+          filter={filter}
+          isRunActive={isRunActive(run.status)}
+          key={`${selectedStep ?? ""}:${filter}`}
+          onClearStep={() => setSelectedStep(null)}
+          onFilterChange={setFilter}
+          runId={runId}
+          selectedStep={selectedStep}
+          shopDomain={detail.store.shopDomain}
+          stepNames={stepNames}
+        />
       </div>
     </RunOverlayContext.Provider>
   );
@@ -584,6 +588,7 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
 export function RunTrace(props: RunTraceProps) {
   return (
     <ReactFlowProvider>
+      <RunsHeader flowId={props.flowId} flowName={props.flowName} />
       <Trace {...props} />
     </ReactFlowProvider>
   );

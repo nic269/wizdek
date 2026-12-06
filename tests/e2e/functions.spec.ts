@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { prisma } from "../../packages/database/src/client";
 import {
   chooseOption,
+  createFlowFromList,
   createOrganization,
   createTestSuffix,
   signUp,
@@ -182,9 +183,7 @@ test("named actions change the form, run by key and appear in Flows when enabled
   await useInFlows.click();
   await expect(useInFlows).toBeChecked();
 
-  await page.goto("/flows");
-  await page.getByLabel("Flow name").fill("Inspect a test order");
-  await page.getByRole("button", { name: "Create flow" }).click();
+  await createFlowFromList(page, "Inspect a test order");
   const palette = page.getByLabel("Node palette");
   await palette
     .getByRole("button", { name: "Add Order tools / Inspect order" })

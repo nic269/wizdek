@@ -16,19 +16,13 @@ import {
 } from "@repo/design-system";
 import type { CSSProperties, ReactNode } from "react";
 
-export type NodeCategory = "trigger" | "data" | "logic" | "action";
+export type NodeCategory = "trigger" | "data" | "logic" | "action" | "function";
 
-/** The hue of each step category, used for its chip, label and handles. */
-export const CATEGORY_HUES: Record<NodeCategory, number> = {
-  action: 160,
-  data: 230,
-  logic: 75,
-  trigger: 300,
-};
-
+/** What a step is called above its name on the canvas. */
 export const CATEGORY_LABELS: Record<NodeCategory, string> = {
-  action: "Action",
+  action: "Shopify",
   data: "Data",
+  function: "Function action",
   logic: "Logic",
   trigger: "Trigger",
 };
@@ -39,6 +33,7 @@ export const CATEGORY_GROUPS: { id: NodeCategory; label: string }[] = [
   { id: "data", label: "Data" },
   { id: "logic", label: "Logic" },
   { id: "action", label: "Shopify actions" },
+  { id: "function", label: "Function actions" },
 ];
 
 const NODE_ICONS: Record<string, ReactNode> = {
@@ -59,23 +54,41 @@ const NODE_ICONS: Record<string, ReactNode> = {
 
 export const nodeIcon = (nodeType: string) => NODE_ICONS[nodeType] ?? <Box />;
 
-export const asCategory = (category: string | undefined): NodeCategory =>
-  category && category in CATEGORY_HUES ? (category as NodeCategory) : "action";
+const SPEC_CATEGORIES = new Set(["trigger", "data", "logic", "action"]);
 
-/** The design-token name of each category's colour pair. */
-const CATEGORY_TOKENS: Record<NodeCategory, string> = {
-  action: "shopify",
-  data: "data",
-  logic: "logic",
-  trigger: "trigger",
+/**
+ * The colour group of a step. Function actions are actions to the engine but
+ * get their own group, as in the palette.
+ */
+export const asCategory = (
+  category: string | undefined,
+  nodeType?: string
+): NodeCategory => {
+  if (nodeType === "function.action") {
+    return "function";
+  }
+  return category && SPEC_CATEGORIES.has(category)
+    ? (category as NodeCategory)
+    : "action";
 };
 
-/** CSS variables for a category: `--cat` (ink) and `--cat-tint` (chip). */
-export const categoryStyle = (category: NodeCategory): CSSProperties =>
-  ({
-    "--cat": `var(--cat-${CATEGORY_TOKENS[category]})`,
-    "--cat-tint": `var(--cat-${CATEGORY_TOKENS[category]}-tint)`,
-  }) as CSSProperties;
+/** The accent of each group: `[ink, tint strength]`. */
+const CATEGORY_COLORS: Record<NodeCategory, [string, number]> = {
+  action: ["green", 12],
+  data: ["cyan", 12],
+  function: ["violet", 13],
+  logic: ["amber", 12],
+  trigger: ["accent", 14],
+};
+
+/** CSS variables for a group: `--cat` (ink) and `--cat-tint` (tile). */
+export const categoryStyle = (category: NodeCategory): CSSProperties => {
+  const [hue, strength] = CATEGORY_COLORS[category];
+  return {
+    "--cat": `var(--wz-${hue}-${hue === "accent" ? 3 : 2})`,
+    "--cat-tint": `color-mix(in srgb, var(--wz-${hue}) ${strength}%, transparent)`,
+  } as CSSProperties;
+};
 
 const chipRadius = (size: number) => {
   if (size >= 30) {
@@ -118,11 +131,4 @@ export const CategoryChip = ({
   </span>
 );
 
-const TRIGGER_NAMES: Record<string, string> = {
-  "trigger.manual": "Manual",
-  "trigger.schedule": "Schedule",
-  "trigger.webhook": "Webhook",
-};
-
-export const triggerName = (triggerType: string | null) =>
-  triggerType ? (TRIGGER_NAMES[triggerType] ?? triggerType) : "No trigger";
+export { triggerName } from "./trigger-names";

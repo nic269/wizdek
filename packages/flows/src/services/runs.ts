@@ -290,7 +290,34 @@ export interface FlowRunListItem extends FlowRunRecord {
   storeDomain: string;
   storeEnvironment: string;
   storeName: string;
+  /** The settings of the trigger that started it, such as a webhook topic. */
+  triggerConfig: Record<string, unknown> | null;
 }
+
+/** The config of the run's trigger node in the version it ran. */
+const triggerConfigOf = (
+  definition: Prisma.JsonValue,
+  triggerType: string
+): Record<string, unknown> | null => {
+  const nodes =
+    definition && typeof definition === "object" && !Array.isArray(definition)
+      ? definition.nodes
+      : null;
+  if (!Array.isArray(nodes)) {
+    return null;
+  }
+  const trigger = nodes.find(
+    (node) =>
+      node &&
+      typeof node === "object" &&
+      !Array.isArray(node) &&
+      node.type === `trigger.${triggerType}`
+  ) as { config?: unknown } | undefined;
+  const config = trigger?.config;
+  return config && typeof config === "object" && !Array.isArray(config)
+    ? (config as Record<string, unknown>)
+    : null;
+};
 
 /**
  * Runs newest first, of one flow or, without a flow id, of the whole
@@ -303,6 +330,7 @@ export const listFlowRuns = async (
   const rows = await prisma.flowRun.findMany({
     include: {
       flow: { select: { name: true } },
+      flowVersion: { select: { definition: true } },
       store: { select: { environment: true, name: true, shopDomain: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -337,7 +365,7 @@ export const listFlowRuns = async (
     counts.set(group.runId, entry);
   }
   return {
-    items: runs.map(({ flow, store, ...run }) => ({
+    items: runs.map(({ flow, flowVersion, store, ...run }) => ({
       ...run,
       flowName: flow.name,
       itemCounts: counts.get(run.id) ?? {},
@@ -347,6 +375,7 @@ export const listFlowRuns = async (
       storeDomain: store.shopDomain,
       storeEnvironment: store.environment,
       storeName: store.name,
+      triggerConfig: triggerConfigOf(flowVersion.definition, run.triggerType),
     })),
     nextCursor: rows.length > page.limit ? (runs.at(-1)?.id ?? null) : null,
   };

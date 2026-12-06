@@ -32,7 +32,8 @@ export const readableTemplate = (value: string) =>
 const conditionSummary = (config: Record<string, unknown>) => {
   const conditions = list(config.conditions) as Record<string, unknown>[];
   const [first] = conditions;
-  if (!first) {
+  // An unfinished condition says nothing yet; the step's description shows.
+  if (!(first && text(first.left).trim())) {
     return "";
   }
   const operator = OPERATORS[text(first.operator)] ?? text(first.operator);

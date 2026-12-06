@@ -5,7 +5,7 @@ import {
   getApiErrorCode,
   getApiErrorMessage,
 } from "@repo/api/client";
-import { notifyAction } from "@repo/design-system";
+import { toast } from "@repo/design-system";
 import {
   type FlowDefinition,
   type FlowIssue,
@@ -68,6 +68,164 @@ export const outputsOf = (
   return parsed.success ? resolveOutputs(spec, parsed.data) : [];
 };
 
+export interface Conflict {
+  by: string | null;
+  savedAt: Date | null;
+  version: number | null;
+}
+
+/** Vertical distance between a step and the one it leads to. */
+const STEP_GAP = 110;
+/** A branch starts a little lower and this far apart. */
+const BRANCH_GAP = { x: 340, y: 130 };
+const FIRST_STEP = { x: 330, y: 32 };
+
+/** Every node reachable from the given ones, themselves included. */
+const downstreamOf = (
+  starts: readonly string[],
+  edges: readonly CanvasEdge[]
+): Set<string> => {
+  const seen = new Set<string>();
+  const queue = [...starts];
+  while (queue.length > 0) {
+    const id = queue.shift() as string;
+    if (!seen.has(id)) {
+      seen.add(id);
+      for (const edge of edges) {
+        if (edge.source === id) {
+          queue.push(edge.target);
+        }
+      }
+    }
+  }
+  return seen;
+};
+
+/**
+ * Where a new step goes and how the edges change around it. Without a step
+ * to follow it goes after the lowest one; on a step with several outputs it
+ * takes the first free one.
+ */
+export const placeStep = ({
+  afterNodeId,
+  edges,
+  isTrigger,
+  newId,
+  newOutputs,
+  nodes,
+}: {
+  afterNodeId: string | null;
+  edges: CanvasEdge[];
+  isTrigger: boolean;
+  newId: string;
+  newOutputs: readonly string[];
+  nodes: CanvasNode[];
+}): {
+  edges: CanvasEdge[];
+  nodes: CanvasNode[];
+  position: { x: number; y: number };
+} => {
+  if (nodes.length === 0) {
+    return { edges, nodes, position: FIRST_STEP };
+  }
+  if (isTrigger) {
+    const targeted = new Set(edges.map((edge) => edge.target));
+    const [top] = nodes
+      .filter((node) => !targeted.has(node.id))
+      .sort((a, b) => a.position.y - b.position.y);
+    const [first] = nodes;
+    const anchor = top ?? first;
+    const [handle] = newOutputs;
+    return {
+      edges:
+        top && handle
+          ? [
+              ...edges,
+              {
+                id: createEdgeId(newId, handle, top.id),
+                source: newId,
+                sourceHandle: handle,
+                target: top.id,
+              },
+            ]
+          : edges,
+      nodes,
+      position: {
+        x: anchor?.position.x ?? FIRST_STEP.x,
+        y: (anchor?.position.y ?? FIRST_STEP.y) - STEP_GAP,
+      },
+    };
+  }
+  const after =
+    nodes.find((node) => node.id === afterNodeId) ??
+    [...nodes].sort((a, b) => b.position.y - a.position.y)[0];
+  if (!after) {
+    return { edges, nodes, position: FIRST_STEP };
+  }
+  const outputs = outputsOf(after.data.nodeType, after.data.config);
+  const handle =
+    outputs.find(
+      (output) =>
+        !edges.some(
+          (edge) => edge.source === after.id && edge.sourceHandle === output
+        )
+    ) ?? outputs[0];
+  if (!handle) {
+    return {
+      edges,
+      nodes,
+      position: {
+        x: after.position.x,
+        y: after.position.y + STEP_GAP,
+      },
+    };
+  }
+  const position =
+    outputs.length > 1
+      ? {
+          x:
+            after.position.x +
+            (outputs.indexOf(handle) - (outputs.length - 1) / 2) * BRANCH_GAP.x,
+          y: after.position.y + BRANCH_GAP.y,
+        }
+      : { x: after.position.x, y: after.position.y + STEP_GAP };
+  const displaced = edges.filter(
+    (edge) => edge.source === after.id && edge.sourceHandle === handle
+  );
+  const [newHandle] = newOutputs;
+  const moved = newHandle ? displaced : [];
+  const shifted = downstreamOf(
+    moved.map((edge) => edge.target),
+    edges
+  );
+  return {
+    edges: [
+      ...edges.filter((edge) => !moved.includes(edge)),
+      {
+        id: createEdgeId(after.id, handle, newId),
+        source: after.id,
+        sourceHandle: handle,
+        target: newId,
+      },
+      ...moved.map((edge) => ({
+        id: createEdgeId(newId, newHandle as string, edge.target),
+        source: newId,
+        sourceHandle: newHandle as string,
+        target: edge.target,
+      })),
+    ],
+    nodes: nodes.map((node) =>
+      shifted.has(node.id)
+        ? {
+            ...node,
+            position: { x: node.position.x, y: node.position.y + STEP_GAP },
+          }
+        : node
+    ),
+    position,
+  };
+};
+
 /**
  * Holds the flow being edited. The canvas state is the flow definition in
  * another shape, so "unsaved" simply means the two no longer match.
@@ -98,7 +256,8 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [hasConflict, setHasConflict] = useState(false);
+  /** The newer version someone else saved, once a save hit a conflict. */
+  const [conflict, setConflict] = useState<Conflict | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await apiClient.flows.get({ flowId });
@@ -112,7 +271,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     setEdges(canvas.edges);
     setSaved(JSON.stringify(definition));
     setSelectedNodeId(null);
-    setHasConflict(false);
+    setConflict(null);
     const types = await apiClient.flows.nodeTypes({
       organizationId: data.flow.organizationId,
     });
@@ -174,7 +333,55 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     [canManage, isValidConnection, setEdges]
   );
 
-  const addNode = useCallback(
+  /**
+   * Adds a step after another, as the palette does: the new step takes over
+   * where the other one led, and the steps below move down to make room. A
+   * trigger goes on top and leads into the first step.
+   */
+  const addStep = useCallback(
+    (entry: string, afterNodeId: string | null) => {
+      const action = flowActions.find(
+        (candidate) => paletteActionId(candidate) === entry
+      );
+      const nodeType = action ? FUNCTION_ACTION : entry;
+      const spec = specsByType.get(nodeType);
+      if (!spec || (nodeType === FUNCTION_ACTION && !action)) {
+        return;
+      }
+      const config = action
+        ? { actionKey: action.key, functionId: action.functionId, params: {} }
+        : createStartingConfig(nodeType);
+      const id = createNodeId(nodeType, new Set(nodes.map((node) => node.id)));
+      const placed = placeStep({
+        afterNodeId,
+        edges,
+        isTrigger: isTriggerType(nodeType),
+        newId: id,
+        newOutputs: outputsOf(nodeType, config),
+        nodes,
+      });
+      setNodes([
+        ...placed.nodes.map((node) => ({ ...node, selected: false })),
+        {
+          data: {
+            config,
+            name: (action?.label ?? spec.label).slice(0, 120),
+            nodeType,
+          },
+          id,
+          position: placed.position,
+          selected: true,
+          type: CANVAS_NODE_TYPE,
+        },
+      ]);
+      setEdges(placed.edges);
+      setSelectedNodeId(id);
+    },
+    [edges, flowActions, nodes, setEdges, setNodes]
+  );
+
+  /** Drops a step where it was let go, connected to nothing. */
+  const dropStep = useCallback(
     (entry: string, position: { x: number; y: number }) => {
       const action = flowActions.find(
         (candidate) => paletteActionId(candidate) === entry
@@ -184,7 +391,6 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
       if (!spec || (nodeType === FUNCTION_ACTION && !action)) {
         return;
       }
-      const label = (action?.label ?? spec.label).slice(0, 120);
       const config = action
         ? { actionKey: action.key, functionId: action.functionId, params: {} }
         : createStartingConfig(nodeType);
@@ -199,7 +405,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
           {
             data: {
               config,
-              name: label,
+              name: (action?.label ?? spec.label).slice(0, 120),
               nodeType,
             },
             id,
@@ -211,6 +417,17 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
       });
     },
     [flowActions, setNodes]
+  );
+
+  /** Puts an earlier version on the canvas; saving makes it the newest. */
+  const restore = useCallback(
+    (restored: FlowDefinition) => {
+      const canvas = definitionToCanvas(restored);
+      setNodes(canvas.nodes);
+      setEdges(canvas.edges);
+      setSelectedNodeId(null);
+    },
+    [setEdges, setNodes]
   );
 
   const updateNode = useCallback(
@@ -256,19 +473,11 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     setError(null);
     setIsSaving(true);
     try {
-      const { data } = await notifyAction(
-        apiClient.flows.saveVersion({
-          baseVersion: version,
-          definition,
-          flowId,
-        }),
-        {
-          error: "Could not save the flow",
-          loading: "Saving flow version…",
-          success: (result) =>
-            `Saved as version ${result.data.version.version}${issues.length ? ` with ${issues.length} validation issue${issues.length === 1 ? "" : "s"}` : ""}`,
-        }
-      );
+      const { data } = await apiClient.flows.saveVersion({
+        baseVersion: version,
+        definition,
+        flowId,
+      });
       setFlow(data.flow);
       setVersion(data.version.version);
       setSavedAt(new Date(data.version.createdAt));
@@ -277,28 +486,39 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     } catch (cause) {
       if (getApiErrorCode(cause) === "CONFLICT") {
         // Local edits stay on the canvas until the user chooses to reload.
-        setHasConflict(true);
+        const newest = await apiClient.flows
+          .versions({ flowId })
+          .then(({ data }) => data[0])
+          .catch(() => undefined);
+        setConflict({
+          by: newest?.createdByName ?? null,
+          savedAt: newest ? new Date(newest.createdAt) : null,
+          version: newest?.version ?? null,
+        });
       } else {
-        setError(getApiErrorMessage(cause, "Could not save the flow."));
+        toast.error("Couldn't save the flow", {
+          description: getApiErrorMessage(cause, "Try again in a moment."),
+        });
       }
       return false;
     } finally {
       setIsSaving(false);
     }
-  }, [definition, flowId, issues.length, version]);
+  }, [definition, flowId, version]);
 
   return {
     actionsError: catalog.error
       ? getApiErrorMessage(catalog.error, "Could not load function actions.")
       : null,
-    addNode,
+    addStep,
+    conflict,
     definition,
-    dismissConflict: () => setHasConflict(false),
+    dismissConflict: () => setConflict(null),
+    dropStep,
     edges,
     error,
     flow,
     flowActions,
-    hasConflict,
     isDirty,
     isLoading: isLoading || catalog.isLoading,
     isSaving,
@@ -310,11 +530,12 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     onEdgesChange,
     onNodesChange,
     reload: () =>
-      notifyAction(load(), {
-        error: "Could not reload the flow",
-        loading: "Reloading flow…",
-        success: "Flow reloaded",
-      }),
+      load().catch((cause: unknown) =>
+        toast.error("Couldn't reload the flow", {
+          description: getApiErrorMessage(cause, "Try again in a moment."),
+        })
+      ),
+    restore,
     removeNode,
     save,
     savedAt,

@@ -12,6 +12,7 @@ import {
   flowDefinitionSchema,
   getFlow,
   getFlowRun,
+  getFlowVersion,
   listActivations,
   listFlowRunItems,
   listFlowRuns,
@@ -79,6 +80,7 @@ const toPublicRunPage = (page: Awaited<ReturnType<typeof listFlowRuns>>) => ({
     storeDomain: run.storeDomain,
     storeEnvironment: run.storeEnvironment as "PROD" | "STAGING" | "DEV",
     storeName: run.storeName,
+    triggerConfig: run.triggerConfig,
   })),
   pageInfo: { nextCursor: page.nextCursor },
 });
@@ -438,12 +440,15 @@ export const flowsRouter = {
     return {
       data: flows.map((flow) => ({
         ...toPublicFlow(flow),
+        activeStoreCount: flow.activeStoreCount,
         lastRun: flow.lastRun && {
           ...flow.lastRun,
           status: flow.lastRun.status as FlowRunRecord["status"],
         },
         stepCount: flow.stepCount,
+        triggerConfig: flow.triggerConfig,
         triggerType: flow.triggerType,
+        updatedByName: flow.updatedByName,
         version: flow.version,
       })),
     };
@@ -505,6 +510,17 @@ export const flowsRouter = {
       "manage"
     );
     return { data: validateDefinition(parseDefinition(input.definition)) };
+  }),
+  version: os.flows.version.handler(async ({ context, input }) => {
+    const { flow } = await requireFlowPermission(
+      context.headers,
+      input.flowId,
+      "read"
+    );
+    const version = await withFlowErrors(() =>
+      getFlowVersion(scopeOf(flow), input.version)
+    );
+    return { data: toPublicVersion(version) };
   }),
   versions: os.flows.versions.handler(async ({ context, input }) => {
     const { flow } = await requireFlowPermission(

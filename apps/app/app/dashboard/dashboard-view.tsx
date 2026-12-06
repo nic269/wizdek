@@ -19,6 +19,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { flowState } from "../flows/flow-labels";
 import { useActiveOrganization } from "../lib/active-organization";
 import {
   type AttentionItem,
@@ -709,7 +710,7 @@ const flowStat = (
     label: "Active flows",
     note: running ? `${running} running now` : "None running now",
     tone: running ? "accent" : "muted",
-    value: flows.filter(({ status }) => status === "ACTIVE").length,
+    value: flows.filter((flow) => flowState(flow) === "ACTIVE").length,
   };
 };
 

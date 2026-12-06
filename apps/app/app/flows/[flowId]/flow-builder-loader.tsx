@@ -10,10 +10,10 @@ const FlowBuilder = dynamic(
     loading: () => (
       <div className="flex flex-1 flex-col" role="status">
         <span className="sr-only">Loading flow</span>
-        <div className="border-border border-b px-3.5 py-3.5">
+        <div className="border-wz-line-1 border-b px-3.5 py-3.5">
           <Shimmer className="w-40" />
         </div>
-        <div className="bg-sunken flex-1" />
+        <div className="bg-wz-inset flex-1" />
       </div>
     ),
     ssr: false,

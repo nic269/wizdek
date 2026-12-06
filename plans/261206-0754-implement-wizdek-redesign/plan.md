@@ -28,8 +28,8 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 3 | Dashboard | Dashboard | `/dashboard` | done — [phase-03](phase-03-dashboard.md) |
 | 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | done — [phase-04](phase-04-stores.md) |
 | 5 | Metafields | Metafields | `/shopify/metafields` | done — [phase-05](phase-05-metafields.md) |
-| 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | built, verified, not committed — [phase-06](phase-06-graphql-console.md) |
-| 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | pending |
+| 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | done `21dd523` — [phase-06](phase-06-graphql-console.md) |
+| 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | built, verified, not committed — [phase-07](phase-07-flows.md) |
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | pending |
 | 9 | Database | Database | `/database/*` | pending |
 | 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | pending |

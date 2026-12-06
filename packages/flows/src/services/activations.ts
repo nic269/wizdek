@@ -399,7 +399,7 @@ export const receiveWebhookDelivery = async (
 ): Promise<WebhookOutcome> => {
   const activation = await prisma.flowActivation.findUnique({
     include: {
-      flow: { select: { organizationId: true } },
+      flow: { select: { organizationId: true, status: true } },
       flowVersion: true,
       store: { include: { app: true } },
     },
@@ -436,6 +436,11 @@ export const receiveWebhookDelivery = async (
     )
   ) {
     return { reason: "mismatch", status: 401 };
+  }
+  // An archived flow keeps its activations but starts no runs. Shopify gets
+  // a 200 so it doesn't retry the delivery.
+  if (activation.flow.status === "ARCHIVED") {
+    return { duplicate: false, runId: null, status: 200 };
   }
 
   try {

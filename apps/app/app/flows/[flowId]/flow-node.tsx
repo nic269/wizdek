@@ -1,26 +1,29 @@
 "use client";
 
-import {
-  CircleCheck,
-  CircleDashed,
-  CircleHelp,
-  CircleX,
-  cn,
-  LoaderCircle,
-  TriangleAlert,
-} from "@repo/design-system";
+import { cn } from "@repo/design-system";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
-import { createContext, type ReactNode, useContext } from "react";
-import { asCategory, CategoryChip, categoryStyle } from "../node-visuals";
+import { createContext, useContext } from "react";
+import { summarizeItems } from "../../lib/run-items";
+import {
+  asCategory,
+  CATEGORY_LABELS,
+  CategoryChip,
+  categoryStyle,
+} from "../node-visuals";
 import type { CanvasNode } from "./flow-definition-mapping";
 import { specsByType } from "./node-defaults";
 import { summarizeNode } from "./node-summary";
 import { outputsOf } from "./use-flow-editor";
 
-/** The first validation issue of each node id, shown in the card's footer. */
+/** The first validation issue of each node id; such a node gets a red dot. */
 export const NodeIssuesContext = createContext<ReadonlyMap<string, string>>(
   new Map()
 );
+
+/** The output handles of each node id that already lead somewhere. */
+export const ConnectedOutputsContext = createContext<
+  ReadonlyMap<string, ReadonlySet<string>>
+>(new Map());
 
 export interface NodeRunOverlay {
   /** Items at this node in each status. */
@@ -50,157 +53,101 @@ export const outcomeOf = (overlay: NodeRunOverlay): Outcome => {
   return overlay.status === "SUCCEEDED" ? "succeeded" : "idle";
 };
 
-const OUTCOME_ICONS: Record<Outcome, ReactNode> = {
-  failed: <CircleX className="text-(--status-danger-dot)" />,
-  idle: <CircleDashed className="text-faint" />,
-  running: <LoaderCircle className="animate-spin text-(--status-info-dot)" />,
-  succeeded: <CircleCheck className="text-(--status-success-dot)" />,
-  unknown: <CircleHelp className="text-(--status-unknown-bg)" />,
-};
-
-const OUTCOME_RINGS: Record<Outcome, string> = {
-  failed: "[--node-ring:#e3a19b]",
-  idle: "",
-  running: "",
-  succeeded: "",
-  unknown:
-    "shadow-[0_0_0_1px_var(--status-unknown-bg),0_0_0_4px_#ffe8d9,inset_3px_0_0_var(--cat)]",
-};
-
-const CountChip = ({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className: string;
-}) => (
-  <span
-    className={cn(
-      "inline-flex h-5 items-center rounded-full px-[7px] text-xs leading-none font-semibold",
-      className
-    )}
-  >
-    {children}
-  </span>
-);
-
-/** Item counts of a step in a run: ✓ succeeded, ✗ failed, ? unknown. */
-export const RunCountChips = ({
-  counts,
-}: {
-  counts: Record<string, number>;
-}) => {
-  const running = (counts.PENDING ?? 0) + (counts.IN_PROGRESS ?? 0);
-  return (
-    <>
-      {counts.SUCCEEDED ? (
-        <CountChip className="bg-(--status-success-bg) text-(--status-success-fg)">
-          {counts.SUCCEEDED.toLocaleString()} ✓
-        </CountChip>
-      ) : null}
-      {counts.FAILED ? (
-        <CountChip className="bg-(--status-danger-bg) text-(--status-danger-fg)">
-          {counts.FAILED.toLocaleString()} ✗
-        </CountChip>
-      ) : null}
-      {counts.UNKNOWN ? (
-        <CountChip className="bg-(--status-unknown-bg) text-white">
-          {counts.UNKNOWN.toLocaleString()} ?
-        </CountChip>
-      ) : null}
-      {running > 0 ? (
-        <CountChip className="bg-(--status-info-bg) text-(--status-info-fg)">
-          {running.toLocaleString()} waiting
-        </CountChip>
-      ) : null}
-    </>
-  );
-};
-
-/** Spreads handles evenly down the right edge of the card. */
+/** Spreads handles evenly along the bottom edge of the card. */
 const handleOffset = (index: number, count: number) =>
   `${((index + 1) / (count + 1)) * 100}%`;
 
+const HANDLE =
+  "!size-2.5 !border-2 !border-wz-surface !bg-wz-border-3 hover:!bg-wz-accent";
+
+/**
+ * A step on the canvas: its icon on the group's tint, the group, the name and
+ * what it is set to do. In a run trace the last line counts its items and a
+ * red badge counts the failed ones.
+ */
 export function FlowNodeCard({ data, id, selected }: NodeProps<CanvasNode>) {
   const issue = useContext(NodeIssuesContext).get(id);
+  const connected = useContext(ConnectedOutputsContext).get(id);
   const overlay = useContext(RunOverlayContext)?.get(id);
   const spec = specsByType.get(data.nodeType);
-  const category = asCategory(spec?.category);
+  const category = asCategory(spec?.category, data.nodeType);
   const outputs = outputsOf(data.nodeType, data.config);
-  const isTrigger = category === "trigger";
   const title = data.name || spec?.label || data.nodeType;
-  const outcome = overlay ? outcomeOf(overlay) : null;
-
-  const summary = summarizeNode(data.nodeType, data.config);
+  const summary =
+    summarizeNode(data.nodeType, data.config) || spec?.description || "";
+  const items = overlay ? summarizeItems(overlay.counts) : null;
+  const itemsLine =
+    items === null
+      ? summary
+      : `${items.total.toLocaleString("en-US")} ${items.total === 1 ? "item" : "items"}`;
 
   return (
     <div
       className={cn(
-        "rounded-card bg-card text-card-foreground relative w-[240px] shadow-[0_0_0_1px_var(--node-ring),0_1px_2px_rgba(22,23,26,0.05),inset_3px_0_0_var(--cat)] [--node-ring:var(--border)]",
-        outcome && OUTCOME_RINGS[outcome],
-        issue && !outcome && "[--node-ring:#e8c77c]",
+        "bg-wz-surface border-wz-border text-wz-fg hover:border-wz-border-3 relative flex items-center gap-2.5 rounded-[12px] border text-left transition-[border-color,box-shadow]",
+        overlay ? "h-[60px] w-[220px] px-2.5" : "h-16 w-[240px] px-3",
         selected &&
-          "shadow-[0_0_0_2px_var(--accent),0_0_0_6px_color-mix(in_srgb,var(--accent)_14%,transparent),inset_3px_0_0_var(--cat)]"
+          "border-wz-accent hover:border-wz-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--wz-accent)_18%,transparent)]"
       )}
       data-testid={`flow-node-${id}`}
       style={categoryStyle(category)}
     >
-      {isTrigger ? null : (
+      {category === "trigger" ? null : (
         <Handle
           aria-label={`${title} input`}
-          className="flow-handle flow-handle-in"
-          position={Position.Left}
+          className={HANDLE}
+          position={Position.Top}
           type="target"
         />
       )}
-      <div className="flex h-16 items-center gap-2.5 pr-3 pl-3.5">
-        <CategoryChip category={category} nodeType={data.nodeType} size={28} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm leading-5 font-[550]">{title}</span>
-          <span
-            className={cn(
-              "truncate text-xs leading-4 tabular-nums",
-              issue ? "text-(--status-warning-fg)" : "text-faint"
-            )}
-          >
-            {issue ?? (summary || "Not configured yet")}
+      <CategoryChip
+        category={category}
+        nodeType={data.nodeType}
+        size={overlay ? 28 : 32}
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        {overlay ? null : (
+          <span className="text-wz-fg-4 text-[11px]">
+            {CATEGORY_LABELS[category]}
           </span>
-        </div>
-        {issue && !outcome ? (
-          <TriangleAlert
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-(--status-warning-dot)"
-          />
-        ) : null}
-        {outcome ? (
-          <span
-            className="shrink-0 [&_svg]:size-4"
-            title={overlay?.status ?? ""}
-          >
-            {OUTCOME_ICONS[outcome]}
-          </span>
-        ) : null}
-      </div>
-      {overlay ? (
-        <div className="border-border flex min-h-[30px] flex-wrap gap-1 border-t px-2.5 py-[7px]">
-          <RunCountChips counts={overlay.counts} />
-          {Object.values(overlay.counts).every((count) => !count) ? (
-            <span className="text-muted-foreground text-xs">No items</span>
-          ) : null}
-        </div>
+        )}
+        <span
+          className={cn(
+            "truncate font-medium",
+            overlay ? "text-[13px]" : "text-sm"
+          )}
+        >
+          {title}
+        </span>
+        <span className="text-wz-fg-3 truncate text-xs tabular-nums">
+          {itemsLine}
+        </span>
+      </span>
+      {issue !== undefined && !overlay ? (
+        <span
+          aria-label="Has a problem"
+          className="bg-wz-red absolute -top-[5px] -right-[5px] size-3 rounded-full shadow-[0_0_0_3px_var(--wz-panel)]"
+          role="img"
+          title={issue}
+        />
+      ) : null}
+      {items !== null && items.failed > 0 ? (
+        <span className="bg-wz-red-btn absolute -top-2 -right-2 grid h-[18px] place-items-center rounded-full px-1.5 text-[11px] font-semibold text-white tabular-nums">
+          {items.failed.toLocaleString("en-US")}
+        </span>
       ) : null}
       {outputs.map((output, index) => (
         <Handle
           aria-label={`${title} output ${output}`}
-          className="flow-handle flow-handle-out"
+          className={HANDLE}
           id={output}
           key={output}
-          position={Position.Right}
-          style={{ top: handleOffset(index, outputs.length) }}
+          position={Position.Bottom}
+          style={{ left: handleOffset(index, outputs.length) }}
           type="source"
         >
-          {outputs.length > 1 ? (
-            <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-[14px] -translate-y-1/2 text-xs leading-none font-medium tabular-nums">
+          {outputs.length > 1 && !connected?.has(output) && !overlay ? (
+            <span className="text-wz-fg-4 pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 text-[11px] whitespace-nowrap">
               {output}
             </span>
           ) : null}

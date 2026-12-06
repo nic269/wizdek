@@ -7,6 +7,7 @@ import type {
 } from "@repo/design-system";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
+import { flowState } from "../flows/flow-labels";
 import { useSavedQueryGroups } from "../graphql/saved-queries-sidebar";
 import { useActiveOrganization } from "../lib/active-organization";
 import {
@@ -103,8 +104,9 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
       .filter(({ status }) => status !== "ARCHIVED")
       .map((flow) => {
         const run = latest.get(flow.id);
-        let dot: AppShellTone = flow.status === "DRAFT" ? "neutral" : "green";
-        let meta = flow.status === "DRAFT" ? "Draft" : "Active";
+        const draft = flowState(flow) === "DRAFT";
+        let dot: AppShellTone = draft ? "neutral" : "green";
+        let meta = draft ? "Draft" : "Active";
         if (run && isRunActive(run.status)) {
           dot = "accent";
           meta = "Running";

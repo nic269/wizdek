@@ -3,545 +3,645 @@
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   Archive,
-  ArchiveRestore,
   Button,
+  cn,
   Ellipsis,
-  EmptyState,
-  ErrorAlert,
-  History,
-  Input,
-  NavTabs,
-  notifyAction,
-  PageHeader,
+  LoaderCircle,
   PencilLine,
   Plus,
-  ReadOnlyBanner,
-  SkeletonRows,
-  StatusBadge,
+  RotateCcw,
+  SegmentedControl,
+  StateCard,
+  TriangleAlert,
+  toast,
+  Workflow,
 } from "@repo/design-system";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/design-system/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@repo/design-system/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/design-system/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useActiveOrganization } from "../lib/active-organization";
-import { formatRelative, formatWhen } from "../lib/format";
 import { usePermissions } from "../lib/permissions";
 import { type FlowListItem, queryKeys, useFlows } from "../lib/queries";
-import { CategoryChip, triggerName } from "./node-visuals";
+import {
+  type FlowState,
+  flowState,
+  flowStateLabel,
+  type LastRunTone,
+  lastRunLine,
+  stepsLabel,
+  triggerLine,
+  updatedLine,
+} from "./flow-labels";
+import { nodeIcon } from "./node-visuals";
 
-const COLUMNS = "minmax(260px,2fr) 110px minmax(220px,1.4fr) 140px 90px";
+const GRID =
+  "grid grid-cols-[minmax(0,2.2fr)_150px_minmax(0,1.5fr)_minmax(0,1.1fr)_120px] gap-3";
+const FLASH_MS = 1600;
 
-const RenameDialog = ({
-  flow,
-  onClose,
-  onRenamed,
-}: {
-  flow: FlowListItem | null;
-  onClose: () => void;
-  onRenamed: () => void;
-}) => {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
-  useEffect(() => {
-    setName(flow?.name ?? "");
-    setError(null);
-  }, [flow]);
+type Filter = "ALL" | FlowState;
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!flow) {
-      return;
-    }
-    setIsPending(true);
-    try {
-      await notifyAction(apiClient.flows.update({ flowId: flow.id, name }), {
-        error: "Could not rename the flow",
-        loading: "Renaming flow…",
-        success: "Flow renamed",
-      });
-      onRenamed();
-      onClose();
-    } catch (cause) {
-      setError(getApiErrorMessage(cause, "Could not rename the flow."));
-    } finally {
-      setIsPending(false);
-    }
-  };
-
-  return (
-    <Dialog
-      onOpenChange={(open) => (open ? null : onClose())}
-      open={flow !== null}
-    >
-      <DialogContent className="sm:max-w-[420px]">
-        <form className="flex min-h-0 flex-col" onSubmit={submit}>
-          <DialogHeader>
-            <DialogTitle>Rename flow</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <Input
-              aria-label="New flow name"
-              autoFocus
-              maxLength={120}
-              onChange={(event) => setName(event.target.value)}
-              required
-              value={name}
-            />
-            {error ? <ErrorAlert message={error} title="Not renamed." /> : null}
-          </DialogBody>
-          <DialogFooter>
-            <Button onClick={onClose} type="button" variant="outline">
-              Cancel
-            </Button>
-            <Button disabled={isPending || !name.trim()} type="submit">
-              {isPending ? "Saving…" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-const lastRunMeta = (flow: FlowListItem) => {
-  if (!flow.lastRun) {
-    return "Never run";
-  }
-  const when =
-    flow.lastRun.status === "RUNNING"
-      ? `started ${formatRelative(flow.lastRun.createdAt)}`
-      : formatRelative(flow.lastRun.createdAt);
-  return `${flow.lastRun.storeName} · ${when}`;
-};
-
-const FlowRow = ({
-  canManage,
-  flow,
-  onRename,
-  onSetStatus,
-}: {
-  canManage: boolean;
-  flow: FlowListItem;
-  onRename: () => void;
-  onSetStatus: (status: "ACTIVE" | "ARCHIVED") => void;
-}) => {
-  const router = useRouter();
-  const href = `/flows/${flow.id}`;
-  return (
-    <TableRow
-      className="cursor-pointer data-[archived=true]:opacity-60"
-      data-archived={flow.status === "ARCHIVED"}
-      data-testid={`flow-row-${flow.id}`}
-      onClick={() => router.push(href)}
-    >
-      <TableCell className="h-[62px]">
-        <div className="flex min-w-0 items-center gap-[11px]">
-          <CategoryChip
-            category="trigger"
-            className="rounded-[7px]!"
-            nodeType={flow.triggerType ?? "trigger.manual"}
-          />
-          <div className="min-w-0">
-            <Link
-              className="text-foreground block truncate text-sm leading-[1.3] font-semibold hover:underline"
-              href={href}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {flow.name}
-            </Link>
-            <div className="text-muted-foreground truncate text-xs leading-[1.4]">
-              {triggerName(flow.triggerType)} · {flow.stepCount} steps ·{" "}
-              {flow.version === null ? "not saved" : `v${flow.version}`}
-            </div>
-          </div>
-        </div>
-      </TableCell>
-      <TableCell>
-        <StatusBadge status={flow.status} />
-      </TableCell>
-      <TableCell>
-        <div className="flex min-w-0 items-center gap-2">
-          {flow.lastRun ? (
-            <StatusBadge status={flow.lastRun.status} />
-          ) : (
-            <StatusBadge tone="neutral">No runs</StatusBadge>
-          )}
-          <span className="text-muted-foreground truncate text-xs">
-            {lastRunMeta(flow)}
-          </span>
-        </div>
-      </TableCell>
-      <TableCell className="text-muted-foreground text-sm">
-        <span title={formatWhen(flow.updatedAt)}>
-          {formatWhen(flow.updatedAt)}
-        </span>
-      </TableCell>
-      <TableCell>
-        <div className="flex justify-end gap-0.5">
-          <Link
-            aria-label={`Runs of ${flow.name}`}
-            className="text-muted-foreground hover:bg-border hover:text-foreground grid size-[30px] place-items-center rounded-lg"
-            href={`/flows/${flow.id}/runs`}
-            onClick={(event) => event.stopPropagation()}
-            title="Runs"
-          >
-            <History className="size-[15px]" />
-          </Link>
-          {canManage ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    aria-label={`More actions for ${flow.name}`}
-                    className="text-muted-foreground hover:bg-border"
-                    onClick={(event) => event.stopPropagation()}
-                    size="icon-sm"
-                    title="More"
-                    variant="ghost"
-                  />
-                }
-              >
-                <Ellipsis className="size-[15px]" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-44"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <DropdownMenuItem onClick={onRename}>
-                  <PencilLine />
-                  Rename
-                </DropdownMenuItem>
-                {flow.status === "ARCHIVED" ? (
-                  <DropdownMenuItem onClick={() => onSetStatus("ACTIVE")}>
-                    <ArchiveRestore />
-                    Restore
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem onClick={() => onSetStatus("ARCHIVED")}>
-                    <Archive />
-                    Archive
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
-      </TableCell>
-    </TableRow>
-  );
-};
-
-const FlowTable = ({
-  canManage,
-  flows,
-  isLoading,
-  onRename,
-  onSetStatus,
-}: {
-  canManage: boolean;
-  flows: FlowListItem[];
-  isLoading: boolean;
-  onRename: (flow: FlowListItem) => void;
-  onSetStatus: (flow: FlowListItem, status: "ACTIVE" | "ARCHIVED") => void;
-}) => (
-  <Table className="min-w-[860px] table-fixed">
-    <TableHeader>
-      <TableRow>
-        <TableHead>Flow</TableHead>
-        <TableHead className="w-[126px]">Status</TableHead>
-        <TableHead className="w-[30%]">Last run</TableHead>
-        <TableHead className="w-[156px]">Updated</TableHead>
-        <TableHead className="w-[106px]">
-          <span className="sr-only">Actions</span>
-        </TableHead>
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {isLoading ? (
-        <TableRow className="hover:bg-transparent">
-          <TableCell className="h-auto p-0" colSpan={5}>
-            <SkeletonRows columns={COLUMNS} label="Loading flows" />
-          </TableCell>
-        </TableRow>
-      ) : (
-        flows.map((flow) => (
-          <FlowRow
-            canManage={canManage}
-            flow={flow}
-            key={flow.id}
-            onRename={() => onRename(flow)}
-            onSetStatus={(status) => onSetStatus(flow, status)}
-          />
-        ))
-      )}
-    </TableBody>
-  </Table>
-);
-
-const FlowsReadOnlyBanner = ({ canRun }: { canRun: boolean }) => (
-  <ReadOnlyBanner>
-    {canRun ? (
-      <>
-        You can run flows, but only people with the{" "}
-        <strong>Manage flows</strong> permission can create or edit them.
-      </>
-    ) : (
-      <>
-        You can view flows and their runs, but not edit or run them. Ask an
-        Owner for the <strong>Run flows</strong> permission to start runs.
-      </>
-    )}
-  </ReadOnlyBanner>
-);
-
-const FlowsEmpty = ({
-  canManage,
-  onCreate,
-}: {
-  canManage: boolean;
-  onCreate: () => void;
-}) => (
-  <EmptyState
-    action={
-      canManage ? (
-        <Button onClick={onCreate}>Create your first flow</Button>
-      ) : undefined
-    }
-    description="Chain a trigger, data steps and Shopify actions — like tagging every order from a CSV whose total is over 1,000."
-    icon={
-      <span className="flex gap-1.5">
-        <CategoryChip category="trigger" nodeType="trigger.manual" />
-        <CategoryChip category="data" nodeType="data.parseCsv" />
-        <CategoryChip category="action" nodeType="shopify.addTags" />
-      </span>
-    }
-    iconTile={false}
-    note={
-      canManage
-        ? undefined
-        : "Only people who can manage flows can create them."
-    }
-    title="No flows yet"
-  />
-);
-
-type FlowFilter = "ALL" | "ACTIVE" | "DRAFT" | "ARCHIVED";
-
-const FLOW_FILTERS: { key: FlowFilter; label: string }[] = [
-  { key: "ALL", label: "All" },
-  { key: "ACTIVE", label: "Active" },
-  { key: "DRAFT", label: "Drafts" },
-  { key: "ARCHIVED", label: "Archived" },
+const FILTERS: { label: string; value: Filter }[] = [
+  { label: "All", value: "ALL" },
+  { label: "Active", value: "ACTIVE" },
+  { label: "Drafts", value: "DRAFT" },
+  { label: "Archived", value: "ARCHIVED" },
 ];
 
-/** "All" leaves archived flows out, like the list always has. */
-const matchesFilter = (flow: FlowListItem, filter: FlowFilter) =>
-  filter === "ALL" ? flow.status !== "ARCHIVED" : flow.status === filter;
+/** "All" leaves archived flows out. */
+const matches = (flow: FlowListItem, filter: Filter) =>
+  filter === "ALL"
+    ? flowState(flow) !== "ARCHIVED"
+    : flowState(flow) === filter;
 
-/** The list's state, kept out of the panel so it stays readable. */
-const listState = (flows: FlowListItem[] | undefined, filter: FlowFilter) => {
-  const all = flows ?? [];
+const STATE_PILLS: Record<FlowState, { dot: string; pill: string }> = {
+  ACTIVE: {
+    dot: "bg-wz-green",
+    pill: "text-wz-green-2 bg-[color-mix(in_srgb,var(--wz-green)_10%,transparent)]",
+  },
+  ARCHIVED: { dot: "bg-wz-faint", pill: "text-wz-fg-4 bg-wz-subtle" },
+  DRAFT: { dot: "bg-wz-dim", pill: "text-wz-fg-3 bg-wz-raised" },
+};
+
+const LAST_RUN_TONES: Record<LastRunTone, { dot: string; text: string }> = {
+  accent: { dot: "bg-wz-accent", text: "text-wz-accent-3" },
+  green: { dot: "bg-wz-green", text: "text-wz-fg-3" },
+  neutral: { dot: "bg-wz-dim", text: "text-wz-fg-4" },
+  none: { dot: "bg-wz-faint", text: "text-wz-fg-4" },
+  red: { dot: "bg-wz-red", text: "text-wz-red-3" },
+};
+
+const INPUT =
+  "border-wz-border bg-wz-inset text-wz-fg placeholder:text-wz-fg-5 focus-visible:border-wz-accent aria-invalid:border-wz-red h-8 rounded-[8px] border px-2.5 text-[13px] outline-0";
+
+/** Lights one row for a moment, after it was created, renamed or moved. */
+const useFlash = () => {
+  const [flash, setFlash] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+      }
+    },
+    []
+  );
   return {
-    all,
-    counts: Object.fromEntries(
-      FLOW_FILTERS.map(({ key }) => [
-        key,
-        all.filter((flow) => matchesFilter(flow, key)).length,
-      ])
-    ) as Record<FlowFilter, number>,
-    visible: all.filter((flow) => matchesFilter(flow, filter)),
+    flash,
+    light: (id: string) => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+      }
+      setFlash(id);
+      timer.current = setTimeout(() => setFlash(null), FLASH_MS);
+    },
   };
 };
 
+const TitleBlock = ({ action }: { action: ReactNode }) => (
+  <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
+      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
+        Flows
+      </h1>
+      <p className="text-wz-fg-3 m-0">
+        Automations that run against a connected store, one item at a time, with
+        a full per-step trace.
+      </p>
+    </div>
+    <div className="flex items-center gap-2">{action}</div>
+  </div>
+);
+
+function NewFlow({
+  onCreated,
+  onOpenChange,
+  open,
+}: {
+  onCreated: (flow: { id: string }) => Promise<void>;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}) {
+  const { organization } = useActiveOrganization();
+  const [name, setName] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const setOpen = onOpenChange;
+
+  if (!open) {
+    return (
+      <Button
+        className="h-8"
+        onClick={() => {
+          setName("");
+          setTried(false);
+          setOpen(true);
+        }}
+      >
+        <Plus aria-hidden="true" />
+        New flow
+      </Button>
+    );
+  }
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setTried(true);
+    if (!(name.trim() && organization) || busy) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data } = await apiClient.flows.create({
+        name: name.trim(),
+        organizationId: organization.id,
+      });
+      await onCreated(data.flow);
+      setOpen(false);
+      setName("");
+    } catch (cause) {
+      toast.error("Couldn't create the flow", {
+        description: getApiErrorMessage(cause, "Try again."),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="wz-up flex items-center gap-1.5" onSubmit={submit}>
+      <input
+        aria-invalid={tried && !name.trim()}
+        aria-label="Name for a new flow"
+        autoFocus
+        className={cn(INPUT, "w-[220px]")}
+        maxLength={120}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+        placeholder="Flow name"
+        value={name}
+      />
+      <Button
+        className="h-8"
+        onClick={() => setOpen(false)}
+        type="button"
+        variant="secondary"
+      >
+        Cancel
+      </Button>
+      <Button aria-busy={busy} className="h-8 min-w-24" type="submit">
+        <span className="wz-swap gap-1.5" key={String(busy)}>
+          {busy ? (
+            <>
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+              Creating…
+            </>
+          ) : (
+            "Create"
+          )}
+        </span>
+      </Button>
+    </form>
+  );
+}
+
+function RenameField({
+  flow,
+  onDone,
+}: {
+  flow: FlowListItem;
+  onDone: (renamed: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const { organization } = useActiveOrganization();
+  const [name, setName] = useState(flow.name);
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const next = name.trim();
+    if (!next || next === flow.name) {
+      onDone(false);
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiClient.flows.update({ flowId: flow.id, name: next });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.flows(organization?.id ?? null),
+      });
+      onDone(true);
+    } catch (cause) {
+      toast.error(`Couldn't rename ${flow.name}`, {
+        description: getApiErrorMessage(cause, "Try again."),
+      });
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="flex items-center gap-1.5 py-3" onSubmit={submit}>
+      <input
+        aria-label="Rename flow"
+        autoFocus
+        className={cn(INPUT, "min-w-0 flex-1")}
+        disabled={busy}
+        maxLength={120}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            onDone(false);
+          }
+        }}
+        value={name}
+      />
+      <Button
+        className="h-[30px] px-2"
+        onClick={() => onDone(false)}
+        type="button"
+        variant="secondary"
+      >
+        Cancel
+      </Button>
+      <Button aria-busy={busy} className="h-[30px] px-2.5" type="submit">
+        Rename
+      </Button>
+    </form>
+  );
+}
+
+const MENU_ITEM = "h-[34px] gap-2.5 rounded-[8px] px-2.5 text-[13px]";
+
+function FlowRow({
+  canManage,
+  flash,
+  flow,
+  onArchive,
+  onRenamed,
+  onRestore,
+}: {
+  canManage: boolean;
+  flash: boolean;
+  flow: FlowListItem;
+  onArchive: () => void;
+  onRenamed: () => void;
+  onRestore: () => void;
+}) {
+  const [renaming, setRenaming] = useState(false);
+  const state = flowState(flow);
+  const pill = STATE_PILLS[state];
+  const last = lastRunLine(flow);
+  const tone = LAST_RUN_TONES[last.tone];
+  return (
+    <div
+      className={cn(
+        GRID,
+        "border-wz-line-1 min-h-[58px] items-center border-t px-4",
+        state === "ARCHIVED" && "opacity-70",
+        flash && "wz-flash"
+      )}
+      data-testid={`flow-row-${flow.id}`}
+    >
+      {renaming ? (
+        <RenameField
+          flow={flow}
+          onDone={(renamed) => {
+            setRenaming(false);
+            if (renamed) {
+              onRenamed();
+            }
+          }}
+        />
+      ) : (
+        <Link
+          className="text-wz-fg hover:bg-wz-hover focus-visible:ring-wz-accent -ml-2 flex min-w-0 items-center gap-3 rounded-[8px] px-2 py-1.5 no-underline outline-none focus-visible:ring-2"
+          href={`/flows/${flow.id}`}
+        >
+          <span className="bg-wz-raised border-wz-border text-wz-accent-3 grid size-[30px] flex-none place-items-center rounded-[8px] border [&_svg]:size-[15px]">
+            {nodeIcon(flow.triggerType ?? "trigger.manual")}
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-medium">{flow.name}</span>
+            <span className="text-wz-fg-4 truncate text-[12.5px]">
+              {triggerLine(flow)} · {stepsLabel(flow)}
+            </span>
+          </span>
+        </Link>
+      )}
+      <span>
+        <span
+          className={cn(
+            "inline-flex h-5 items-center gap-[5px] rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
+            pill.pill
+          )}
+        >
+          <span className={cn("size-1.5 rounded-full", pill.dot)} />
+          {flowStateLabel(flow)}
+        </span>
+      </span>
+      <span
+        className={cn("flex min-w-0 items-center gap-2 text-[13px]", tone.text)}
+      >
+        <span
+          className={cn(
+            "size-[7px] flex-none rounded-full",
+            tone.dot,
+            last.pulse && "wz-pulse"
+          )}
+        />
+        <span className="truncate">{last.text}</span>
+      </span>
+      <span className="text-wz-fg-4 truncate text-[13px]">
+        {updatedLine(flow)}
+      </span>
+      <span className="flex justify-end gap-1.5">
+        <Button
+          aria-label={`Runs of ${flow.name}`}
+          className="h-7 px-2.5 text-[12.5px]"
+          nativeButton={false}
+          render={<Link href={`/flows/${flow.id}/runs`} />}
+          variant="secondary"
+        >
+          Runs
+        </Button>
+        {canManage ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  aria-label={`More actions for ${flow.name}`}
+                  className="size-7 p-0"
+                  variant="ghost"
+                />
+              }
+            >
+              <Ellipsis aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="bg-wz-raised border-wz-border w-[180px] rounded-[12px] border p-1 shadow-[0_16px_40px_color-mix(in_srgb,var(--wz-shadow)_50%,transparent)]"
+            >
+              <DropdownMenuItem
+                className={MENU_ITEM}
+                onClick={() => setRenaming(true)}
+              >
+                <PencilLine aria-hidden="true" />
+                Rename
+              </DropdownMenuItem>
+              {state === "ARCHIVED" ? (
+                <DropdownMenuItem className={MENU_ITEM} onClick={onRestore}>
+                  <RotateCcw aria-hidden="true" />
+                  Restore
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  className={cn(MENU_ITEM, "text-wz-red-3 focus:text-wz-red-3")}
+                  onClick={onArchive}
+                >
+                  <Archive aria-hidden="true" />
+                  Archive
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+const Frame = ({ children }: { children: ReactNode }) => (
+  <div className="min-h-0 flex-1 overflow-auto">
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-5 px-8 pt-7 pb-16">
+      {children}
+    </div>
+  </div>
+);
+
 export function FlowsPanel() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { organization } = useActiveOrganization();
   const { can, isLoading: permissionsLoading } = usePermissions();
   const organizationId = organization?.id ?? null;
   const flows = useFlows(organizationId);
-  const [name, setName] = useState("");
-  const [renaming, setRenaming] = useState<FlowListItem | null>(null);
-  const [filter, setFilter] = useState<FlowFilter>("ALL");
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
-  const nameInput = useRef<HTMLInputElement>(null);
+  const [filter, setFilter] = useState<Filter>("ALL");
+  // "New flow" elsewhere in the app lands here with ?new=1.
+  const [creating, setCreating] = useState(Boolean(searchParams.get("new")));
+  const { flash, light } = useFlash();
   const canManage = can("flows:manage");
-  const canRun = can("flows:run");
-
-  // "New flow" elsewhere in the app lands here with the name field focused.
-  useEffect(() => {
-    if (searchParams.get("new") && canManage) {
-      nameInput.current?.focus();
-    }
-  }, [canManage, searchParams]);
+  const all = flows.data ?? [];
 
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: queryKeys.flows(organizationId),
     });
 
-  const create = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!organizationId) {
-      return;
-    }
-    setCreateError(null);
-    setIsCreating(true);
-    const flowName = name.trim() || "Untitled flow";
-    try {
-      const { data } = await notifyAction(
-        apiClient.flows.create({
-          name: flowName,
-          organizationId,
-        }),
-        {
-          error: "Could not create the flow",
-          loading: "Creating flow…",
-          success: "Flow created",
-        }
-      );
-      router.push(`/flows/${data.flow.id}`);
-    } catch (cause) {
-      setCreateError(getApiErrorMessage(cause, "Could not create the flow."));
-      setIsCreating(false);
-    }
-  };
-
   const setStatus = async (
     flow: FlowListItem,
-    status: "ACTIVE" | "ARCHIVED"
+    status: FlowListItem["status"]
   ) => {
     try {
-      await notifyAction(apiClient.flows.update({ flowId: flow.id, status }), {
-        error: "Could not update the flow",
-        loading: status === "ARCHIVED" ? "Archiving flow…" : "Restoring flow…",
-        success: status === "ARCHIVED" ? "Flow archived" : "Flow restored",
-      });
+      await apiClient.flows.update({ flowId: flow.id, status });
       await refresh();
-    } catch {
-      // The action toast reports the error.
+      return true;
+    } catch (cause) {
+      toast.error(`Couldn't update ${flow.name}`, {
+        description: getApiErrorMessage(cause, "Try again."),
+      });
+      return false;
     }
   };
 
-  const { all, counts, visible } = listState(flows.data, filter);
-  const isLoading = flows.isLoading || permissionsLoading;
+  const archive = async (flow: FlowListItem) => {
+    const previous = flow.status;
+    if (!(await setStatus(flow, "ARCHIVED"))) {
+      return;
+    }
+    const running =
+      flow.lastRun?.status === "RUNNING" || flow.lastRun?.status === "QUEUED";
+    toast(`${flow.name} archived`, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setStatus(flow, previous).catch(() => undefined);
+        },
+      },
+      description: running
+        ? "The run in progress keeps going. No new runs start."
+        : "It no longer runs on any store.",
+    });
+  };
+
+  const restore = async (flow: FlowListItem) => {
+    if (!(await setStatus(flow, "DRAFT"))) {
+      return;
+    }
+    const restored = { ...flow, status: "DRAFT" as const };
+    if (filter !== "ARCHIVED") {
+      light(flow.id);
+      return;
+    }
+    const where = flowState(restored) === "ACTIVE" ? "Active" : "Drafts";
+    toast(`${flow.name} restored`, {
+      action: {
+        label: "Show",
+        onClick: () => {
+          setFilter(where === "Active" ? "ACTIVE" : "DRAFT");
+          light(flow.id);
+        },
+      },
+      description:
+        where === "Active"
+          ? "It's back under Active and runs on its stores again."
+          : "It's a draft again under Drafts. Activate it to run it on a store.",
+    });
+  };
+
+  const counts = Object.fromEntries(
+    FILTERS.map(({ value }) => [
+      value,
+      all.filter((flow) => matches(flow, value)).length,
+    ])
+  ) as Record<Filter, number>;
+  const shown = all.filter((flow) => matches(flow, filter));
+
+  const title = (
+    <TitleBlock
+      action={
+        canManage ? (
+          <NewFlow
+            onCreated={async (created) => {
+              await refresh();
+              if (filter === "ACTIVE" || filter === "ARCHIVED") {
+                setFilter("ALL");
+              }
+              light(created.id);
+            }}
+            onOpenChange={setCreating}
+            open={creating}
+          />
+        ) : null
+      }
+    />
+  );
+
+  if (flows.isError) {
+    return (
+      <Frame>
+        {title}
+        <StateCard
+          actions={
+            <Button onClick={() => flows.refetch()} variant="secondary">
+              Try again
+            </Button>
+          }
+          icon={<TriangleAlert />}
+          title="Couldn't load flows"
+        >
+          {getApiErrorMessage(flows.error, "Running flows are not affected.")}
+        </StateCard>
+      </Frame>
+    );
+  }
+  if (flows.isPending || permissionsLoading) {
+    return (
+      <Frame>
+        {title}
+        <p className="text-wz-fg-4" role="status">
+          Loading flows…
+        </p>
+      </Frame>
+    );
+  }
+  if (all.length === 0) {
+    return (
+      <Frame>
+        {title}
+        <StateCard
+          actions={
+            canManage ? (
+              <Button onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" />
+                Create your first flow
+              </Button>
+            ) : null
+          }
+          icon={<Workflow />}
+          title="No flows yet"
+        >
+          Chain a trigger, data steps and Shopify actions — like tagging every
+          order from a CSV whose total is over 1,000.
+        </StateCard>
+      </Frame>
+    );
+  }
 
   return (
-    <>
-      <PageHeader
-        actions={
-          canManage ? (
-            <form className="flex gap-2" onSubmit={create}>
-              <Input
-                aria-label="Flow name"
-                className="w-[240px]"
-                maxLength={120}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Name for a new flow"
-                ref={nameInput}
-                value={name}
-              />
-              <Button disabled={isCreating} type="submit">
-                <Plus />
-                {isCreating ? "Creating…" : "Create flow"}
-              </Button>
-            </form>
-          ) : null
-        }
-        description="Automations that run against a connected store, one item at a time, with a full per-step trace."
-        title="Flows"
-      />
-
-      {permissionsLoading || canManage ? null : (
-        <FlowsReadOnlyBanner canRun={canRun} />
-      )}
-
-      {createError ? (
-        <ErrorAlert message={createError} title="Couldn't create the flow." />
-      ) : null}
-      {flows.isError ? (
-        <ErrorAlert
-          message="Running flows are not affected."
-          onRetry={() =>
-            notifyAction(flows.refetch({ throwOnError: true }), {
-              error: "Could not load flows",
-              loading: "Refreshing flows…",
-              success: "Flows refreshed",
-            })
-          }
-          title="Couldn't load flows."
-        />
-      ) : null}
-
-      {!(isLoading || flows.isError) && all.length === 0 ? (
-        <FlowsEmpty
-          canManage={canManage}
-          onCreate={() => nameInput.current?.focus()}
-        />
-      ) : null}
-
-      {flows.isError || isLoading || all.length === 0 ? null : (
-        <NavTabs
+    <Frame>
+      {title}
+      <div className="flex items-center gap-3">
+        <SegmentedControl
           aria-label="Flow status"
-          tabs={FLOW_FILTERS.map(({ key, label }) => ({
-            count: counts[key],
-            current: filter === key,
-            key,
+          onValueChange={setFilter}
+          options={FILTERS.map(({ label, value }) => ({
+            count: counts[value],
             label,
-            onSelect: () => setFilter(key),
+            value,
           }))}
+          value={filter}
         />
-      )}
-
-      {flows.isError || (!isLoading && all.length === 0) ? null : (
-        <FlowTable
-          canManage={canManage}
-          flows={visible}
-          isLoading={isLoading}
-          onRename={setRenaming}
-          onSetStatus={setStatus}
-        />
-      )}
-
-      {!isLoading && all.length > 0 && visible.length === 0 ? (
-        <p className="text-muted-foreground py-6 text-center text-sm">
-          No{" "}
-          {FLOW_FILTERS.find(({ key }) => key === filter)?.label.toLowerCase()}{" "}
-          flows.
-        </p>
-      ) : null}
-
-      <RenameDialog
-        flow={renaming}
-        onClose={() => setRenaming(null)}
-        onRenamed={refresh}
-      />
-    </>
+        <span className="flex-1" />
+        <span className="text-wz-fg-4 text-[13px]">
+          Running flows keep running when you archive them.
+        </span>
+      </div>
+      <section
+        aria-label="Flows"
+        className="bg-wz-panel border-wz-line-2 rounded-[12px] border"
+      >
+        <div className={cn(GRID, "text-wz-fg-4 px-4 py-2.5 text-[12px]")}>
+          <span>Flow</span>
+          <span>Status</span>
+          <span>Last run</span>
+          <span>Updated</span>
+          <span />
+        </div>
+        {shown.map((flow) => (
+          <FlowRow
+            canManage={canManage}
+            flash={flash === flow.id}
+            flow={flow}
+            key={flow.id}
+            onArchive={() => {
+              archive(flow).catch(() => undefined);
+            }}
+            onRenamed={() => light(flow.id)}
+            onRestore={() => {
+              restore(flow).catch(() => undefined);
+            }}
+          />
+        ))}
+        {shown.length === 0 ? (
+          <div className="border-wz-line-1 text-wz-fg-4 border-t px-4 py-[18px]">
+            {filter === "ARCHIVED"
+              ? "No archived flows."
+              : "No flows in this view."}
+          </div>
+        ) : null}
+      </section>
+    </Frame>
   );
 }

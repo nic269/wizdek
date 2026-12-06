@@ -1,143 +1,128 @@
 "use client";
 
-import { apiClient } from "@repo/api/client";
+import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   Button,
   cn,
-  ErrorAlert,
   ExternalLink,
-  InlineAlert,
-  notifyAction,
-  StatusBadge,
+  SegmentedControl,
+  X,
 } from "@repo/design-system";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@repo/design-system/components/ui/tabs";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { adminUrl, errorText, itemRow, itemTitle } from "./trace-model";
 import { RUN_POLL_INTERVAL_MS } from "./use-run-polling";
 
 type ItemsPage = Awaited<ReturnType<typeof apiClient.flows.runs.items.list>>;
 type RunItem = ItemsPage["data"][number];
 export type ItemFilter = "ALL" | "UNKNOWN" | "FAILED" | "SUCCEEDED";
+type DataTab = "input" | "output" | "error";
 
 const PAGE_SIZE = 50;
 
-const FILTERS: { label: string; tone: string; value: ItemFilter }[] = [
-  {
-    label: "All",
-    tone: "border-foreground bg-foreground text-white",
-    value: "ALL",
-  },
-  {
-    label: "Unknown",
-    tone: "border-(--status-unknown-bg) bg-(--status-unknown-bg) text-white",
-    value: "UNKNOWN",
-  },
-  {
-    label: "Failed",
-    tone: "border-(--status-danger-dot) bg-(--status-danger-bg) text-(--status-danger-fg)",
-    value: "FAILED",
-  },
-  {
-    label: "Succeeded",
-    tone: "border-(--status-success-dot) bg-(--status-success-bg) text-(--status-success-fg)",
-    value: "SUCCEEDED",
-  },
+const FILTERS: { label: string; value: ItemFilter }[] = [
+  { label: "All", value: "ALL" },
+  { label: "Failed", value: "FAILED" },
+  { label: "Succeeded", value: "SUCCEEDED" },
+  { label: "Unknown", value: "UNKNOWN" },
 ];
 
-const json = (value: unknown, empty: string) =>
-  value === null || value === undefined
-    ? empty
-    : JSON.stringify(value, null, 2);
+const ITEM_DOTS: Record<string, string> = {
+  FAILED: "bg-wz-red",
+  SUCCEEDED: "bg-wz-green",
+  UNKNOWN: "bg-wz-amber",
+};
+
+const json = (value: unknown) =>
+  value === null || value === undefined ? null : JSON.stringify(value, null, 2);
+
+/** What happened to an item, by the step it stopped at. */
+const itemNote = (item: RunItem, stepName: string) => {
+  const where =
+    item.outputHandle && item.outputHandle !== "main"
+      ? `${stepName} → ${item.outputHandle}`
+      : stepName;
+  switch (item.status) {
+    case "FAILED":
+      return `${stepName} failed`;
+    case "UNKNOWN":
+      return "Needs a human check";
+    case "SUCCEEDED":
+      return `Finished at ${where}`;
+    default:
+      return `Waiting at ${stepName}`;
+  }
+};
+
+const dataText = (item: RunItem, tab: DataTab) => {
+  if (tab === "input") {
+    return json(item.input) ?? "No input.";
+  }
+  if (tab === "output") {
+    return json(item.output) ?? "No output. The step did not finish.";
+  }
+  return errorText(item.error) ?? json(item.error) ?? "No error.";
+};
 
 const ItemDetail = ({
   item,
   shopDomain,
-  stepName,
 }: {
   item: RunItem;
   shopDomain: string;
-  stepName: string;
 }) => {
-  const message = errorText(item.error);
+  const [tab, setTab] = useState<DataTab>(
+    item.status === "FAILED" ? "error" : "input"
+  );
   const link = adminUrl(item, shopDomain);
-  const row = itemRow(item);
-  const [tab, setTab] = useState(message ? "error" : "output");
-  useEffect(() => setTab(message ? "error" : "output"), [message]);
+  const message = errorText(item.error);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
-      <div className="flex items-center gap-2">
-        <span className="truncate text-sm leading-none font-semibold tabular-nums">
+    <div className="border-wz-line-1 flex min-h-0 flex-1 flex-col border-t">
+      <div className="flex items-center gap-2 px-3.5 py-2.5">
+        <span className="min-w-0 flex-1 truncate font-semibold">
           {itemTitle(item)}
         </span>
-        <span className="text-muted-foreground text-xs">
-          {row === null ? item.itemKey : `row ${row}`}
-        </span>
-        <span className="flex-1" />
         {link ? (
           <a
-            className="text-accent-ink inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+            className="text-wz-accent-3 inline-flex items-center gap-[5px] text-[12.5px] hover:underline"
             href={link}
             rel="noreferrer"
             target="_blank"
           >
             Open in Shopify
-            <ExternalLink className="size-[13px]" />
+            <ExternalLink className="size-3" />
           </a>
         ) : null}
       </div>
+      <div className="px-3.5 pb-2">
+        <SegmentedControl
+          aria-label="Item data"
+          onValueChange={setTab}
+          options={[
+            { label: "Input", value: "input" },
+            { label: "Output", value: "output" },
+            { label: "Error", value: "error" },
+          ]}
+          value={tab}
+        />
+      </div>
       {item.status === "UNKNOWN" ? (
-        <InlineAlert title="Needs a human check." tone="unknown">
-          {message ?? "The step's call may or may not have reached Shopify."}{" "}
-          Look at it in Shopify before running the flow again — re-running may
-          apply the change twice.
-        </InlineAlert>
+        <p className="text-wz-amber-3 mx-3.5 mt-0 mb-2 rounded-[10px] border border-[color-mix(in_srgb,var(--wz-amber)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-amber)_8%,transparent)] px-3 py-2.5 text-[13px]">
+          Needs a human check.{" "}
+          {message ?? "The call may or may not have reached Shopify."} Check in
+          Shopify before running the flow again, or the change may apply twice.
+        </p>
       ) : null}
-      {item.status === "FAILED" ? (
-        <InlineAlert title={`${stepName} failed.`} tone="danger">
-          {message ?? "No reason was recorded."}
-        </InlineAlert>
-      ) : null}
-      <Tabs onValueChange={(value) => setTab(String(value))} value={tab}>
-        <TabsList
-          className="border-border w-full justify-start gap-0.5 border-b"
-          variant="line"
-        >
-          <TabsTrigger className="flex-none px-2.5 text-sm" value="input">
-            Input
-          </TabsTrigger>
-          <TabsTrigger className="flex-none px-2.5 text-sm" value="output">
-            Output
-          </TabsTrigger>
-          <TabsTrigger className="flex-none px-2.5 text-sm" value="error">
-            Error
-          </TabsTrigger>
-        </TabsList>
-        {(
-          [
-            ["input", json(item.input, "// No input.")],
-            [
-              "output",
-              json(
-                item.output,
-                "// No output — the item did not complete this step."
-              ),
-            ],
-            ["error", json(item.error, "// No error.")],
-          ] as const
-        ).map(([value, text]) => (
-          <TabsContent key={value} value={value}>
-            <pre className="rounded-menu border-border bg-sunken text-foreground-2 m-0 mt-3 overflow-auto border p-3 font-mono text-xs leading-[1.6] whitespace-pre-wrap">
-              {text}
-            </pre>
-          </TabsContent>
-        ))}
-      </Tabs>
+      <pre
+        className={cn(
+          "bg-wz-inset border-wz-line-2 mx-3.5 mt-0 mb-3.5 min-h-0 flex-1 overflow-auto rounded-[10px] border p-3 font-mono text-xs leading-[1.6] whitespace-pre-wrap",
+          tab === "error" && item.status === "FAILED"
+            ? "text-wz-red-5"
+            : "text-wz-fg-2"
+        )}
+      >
+        {dataText(item, tab)}
+      </pre>
     </div>
   );
 };
@@ -147,16 +132,18 @@ export function RunItemsPanel({
   counts,
   filter,
   isRunActive,
+  onClearStep,
   onFilterChange,
   runId,
   selectedStep,
   shopDomain,
   stepNames,
 }: {
-  /** Items in each status, for the filter pills. */
+  /** Items in each status, for the status tabs. */
   counts: Record<string, number>;
   filter: ItemFilter;
   isRunActive: boolean;
+  onClearStep: () => void;
   onFilterChange: (filter: ItemFilter) => void;
   runId: string;
   selectedStep: string | null;
@@ -180,118 +167,118 @@ export function RunItemsPanel({
     refetchInterval: isRunActive ? RUN_POLL_INTERVAL_MS : false,
   });
   const rows = items.data?.pages.flatMap((page) => page.data) ?? [];
-  const selected = rows.find(({ id }) => id === selectedId) ?? rows[0];
-  const stepLabel = (item: RunItem) => {
-    const name = stepNames.get(item.nodeId) ?? item.nodeId;
-    return item.outputHandle && item.outputHandle !== "main"
-      ? `${name} → ${item.outputHandle}`
-      : name;
-  };
+  const selected = rows.find(({ id }) => id === selectedId);
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const countOf = (value: ItemFilter) =>
+    value === "ALL" ? total : (counts[value] ?? 0);
+  const nameOf = (nodeId: string) => stepNames.get(nodeId) ?? nodeId;
 
   return (
     <aside
       aria-label="Items"
-      className="flex min-h-0 flex-col"
+      className="border-wz-line-1 flex min-h-0 w-[400px] flex-none flex-col border-l"
       data-testid="run-items-panel"
     >
-      <div className="border-border flex flex-col gap-2.5 border-b px-3.5 pt-3 pb-2.5">
+      <div className="flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2.5">
         <div className="flex items-center gap-2">
-          <h2 className="flex-1 text-sm leading-none font-semibold">Items</h2>
-          <span className="text-muted-foreground text-xs">
-            {selectedStep
-              ? `in ${stepNames.get(selectedStep) ?? selectedStep} · click the step again to clear`
-              : "all steps"}
+          <span className="font-semibold">Items</span>
+          <span className="text-wz-fg-4 text-xs">
+            {isRunActive
+              ? "Updating live"
+              : `${countOf(filter).toLocaleString("en-US")} shown`}
           </span>
+          <span className="flex-1" />
+          {selectedStep ? (
+            <Button
+              aria-label={`Show items of every step, not only ${nameOf(selectedStep)}`}
+              className="h-6 gap-1 rounded-full px-2 text-xs"
+              onClick={onClearStep}
+              variant="secondary"
+            >
+              Step: {nameOf(selectedStep)}
+              <X className="size-3" />
+            </Button>
+          ) : null}
         </div>
-        <fieldset
+        <SegmentedControl
           aria-label="Item status"
-          className="m-0 flex min-w-0 flex-wrap gap-1 border-0 p-0"
-        >
-          {FILTERS.map((option) => {
-            const active = filter === option.value;
-            const count =
-              option.value === "ALL"
-                ? Object.values(counts).reduce((sum, value) => sum + value, 0)
-                : (counts[option.value] ?? 0);
-            return (
-              <Button
-                aria-pressed={active}
-                className={cn(
-                  "h-[26px] gap-1.5 rounded-full px-[9px] text-xs font-medium",
-                  active
-                    ? option.tone
-                    : "border-input bg-card text-foreground-2"
-                )}
-                key={option.value}
-                onClick={() => onFilterChange(option.value)}
-                variant="outline"
-              >
-                {option.label}
-                <span className="text-xs font-medium tabular-nums opacity-75">
-                  {count.toLocaleString()}
-                </span>
-              </Button>
-            );
-          })}
-        </fieldset>
+          onValueChange={(next) => {
+            setSelectedId(null);
+            onFilterChange(next);
+          }}
+          options={FILTERS.map((option) => ({
+            count: countOf(option.value).toLocaleString("en-US"),
+            label: option.label,
+            value: option.value,
+          }))}
+          value={filter}
+        />
       </div>
-      <div className="border-border max-h-[40%] flex-[0_1_auto] overflow-y-auto border-b">
+      <div className="border-wz-line-1 max-h-[46%] flex-[0_1_auto] overflow-auto border-t">
         {items.isPending ? (
           <p
-            className="text-muted-foreground px-3.5 py-3 text-xs"
+            className="text-wz-fg-4 m-0 px-3.5 py-[18px] text-[13px]"
             role="status"
           >
             Loading items…
           </p>
         ) : null}
         {items.isError ? (
-          <ErrorAlert
-            className="m-3"
-            onRetry={() =>
-              notifyAction(items.refetch({ throwOnError: true }), {
-                error: "Could not load run items",
-                loading: "Refreshing run items…",
-                success: "Run items refreshed",
-              })
-            }
-            title="Couldn't load items."
-          />
+          <div className="flex flex-col items-start gap-2 px-3.5 py-[18px] text-[13px]">
+            <span className="text-wz-red-3">
+              {getApiErrorMessage(items.error, "Couldn't load the items.")}
+            </span>
+            <Button
+              onClick={() => items.refetch()}
+              size="sm"
+              variant="secondary"
+            >
+              Try again
+            </Button>
+          </div>
         ) : null}
         {items.isSuccess && rows.length === 0 ? (
-          <p className="text-muted-foreground px-3.5 py-3 text-xs">
+          <p className="text-wz-fg-4 m-0 px-3.5 py-[18px] text-[13px]">
             No items to show.
           </p>
         ) : null}
-        <ul>
+        <ul className="m-0 list-none p-0">
           {rows.map((item) => {
             const row = itemRow(item);
+            const active = selected?.id === item.id;
             return (
               <li key={item.id}>
-                <Button
-                  aria-pressed={selected?.id === item.id}
+                <button
+                  aria-pressed={active}
                   className={cn(
-                    "border-border h-auto w-full justify-start gap-2.5 rounded-none border-0 border-b px-3.5 py-2 text-left font-normal",
-                    selected?.id === item.id
-                      ? "bg-accent-soft hover:bg-accent-soft"
-                      : ""
+                    "hover:bg-wz-subtle text-wz-fg flex w-full items-center gap-2.5 border-0 px-3.5 py-2.5 text-left",
+                    active
+                      ? "bg-wz-surface hover:bg-wz-surface"
+                      : "bg-transparent"
                   )}
                   onClick={() => setSelectedId(item.id)}
-                  variant="ghost"
+                  type="button"
                 >
-                  <span className="text-faint w-[34px] text-xs font-medium tabular-nums">
-                    {row ?? "—"}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums">
-                    {itemTitle(item)}
-                  </span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {stepLabel(item)}
-                  </span>
-                  <StatusBadge
-                    className="h-5 px-[7px] text-xs"
-                    status={item.status}
+                  <span
+                    className={cn(
+                      "size-[7px] flex-none rounded-full",
+                      ITEM_DOTS[item.status] ?? "bg-wz-accent"
+                    )}
                   />
-                </Button>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium">
+                      {itemTitle(item)}
+                    </span>
+                    <span className="text-wz-fg-4 truncate text-xs">
+                      {itemNote(item, nameOf(item.nodeId))}
+                    </span>
+                  </span>
+                  {row === null ? null : (
+                    <span className="text-wz-fg-3 text-[12.5px] tabular-nums">
+                      Row {row}
+                    </span>
+                  )}
+                </button>
               </li>
             );
           })}
@@ -300,29 +287,18 @@ export function RunItemsPanel({
           <Button
             className="m-2"
             disabled={items.isFetchingNextPage}
-            onClick={() =>
-              notifyAction(items.fetchNextPage({ throwOnError: true }), {
-                error: "Could not load run items",
-                loading: "Loading more run items…",
-                success: "Run items loaded",
-              })
-            }
-            size="xs"
-            variant="outline"
+            onClick={() => items.fetchNextPage()}
+            size="sm"
+            variant="secondary"
           >
             {items.isFetchingNextPage ? "Loading…" : "Load more"}
           </Button>
         ) : null}
       </div>
       {selected ? (
-        <ItemDetail
-          item={selected}
-          key={selected.id}
-          shopDomain={shopDomain}
-          stepName={stepNames.get(selected.nodeId) ?? selected.nodeId}
-        />
+        <ItemDetail item={selected} key={selected.id} shopDomain={shopDomain} />
       ) : (
-        <p className="text-muted-foreground p-3.5 text-sm">
+        <p className="border-wz-line-1 text-wz-fg-4 m-0 border-t px-3.5 py-[18px] text-[13px]">
           Select an item to see its input, output and error.
         </p>
       )}

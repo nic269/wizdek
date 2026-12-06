@@ -27,9 +27,14 @@ import {
   createFlowScheduleJob,
   deactivateFlow,
   type FlowDefinition,
+  FlowServiceError,
+  getFlowVersion,
   listActivations,
+  listFlowRuns,
+  listFlows,
   receiveWebhookDelivery,
   saveFlowVersion,
+  updateFlow,
 } from "../src";
 
 process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY ??=
@@ -274,6 +279,52 @@ describe("webhook-triggered flows", () => {
       triggerType: "webhook",
     });
     expect(server.order(orderId)?.tags).toEqual(["from-trigger"]);
+    // The runs list says which topic started it.
+    const listed = await listFlowRuns(scope, { limit: 5 });
+    expect(listed.items[0]).toMatchObject({
+      startedByName: null,
+      triggerConfig: { topic: "ORDERS_CREATE" },
+      triggerType: "webhook",
+    });
+  });
+
+  it("lists the flow with its trigger, active stores and last editor", async () => {
+    const workspace = await createWorkspace();
+    const jobs = createJobs();
+    const scope = await saveFlow(workspace, webhookFlow());
+    await activateFlow(
+      scope,
+      { actorId: workspace.userId, storeId: workspace.storeId },
+      { jobs }
+    );
+
+    const [listed] = await listFlows(workspace.organizationId);
+
+    expect(listed).toMatchObject({
+      activeStoreCount: 1,
+      id: scope.flowId,
+      lastRun: null,
+      triggerConfig: { topic: "ORDERS_CREATE" },
+      triggerType: "trigger.webhook",
+      updatedByName: "Trigger tester",
+    });
+  });
+
+  it("reads an earlier version with its definition", async () => {
+    const workspace = await createWorkspace();
+    const scope = await saveFlow(workspace, webhookFlow());
+
+    const first = await getFlowVersion(scope, 1);
+    const second = await getFlowVersion(scope, 2);
+
+    expect(first.definition).toMatchObject({ nodes: [] });
+    expect(second.definition).toMatchObject(webhookFlow());
+    await expect(getFlowVersion(scope, 9)).rejects.toBeInstanceOf(
+      FlowServiceError
+    );
+    await expect(
+      getFlowVersion({ flowId: scope.flowId, organizationId: randomUUID() }, 2)
+    ).rejects.toBeInstanceOf(FlowServiceError);
   });
 
   it("answers 401 and writes nothing for a tampered, wrongly signed or misaddressed delivery", async () => {
@@ -339,6 +390,38 @@ describe("webhook-triggered flows", () => {
       )
     ).resolves.toMatchObject({ status: 200 });
     await jobs.waitUntilIdle();
+  });
+
+  it("starts no runs while the flow is archived, and again once restored", async () => {
+    const workspace = await createWorkspace();
+    const jobs = createJobs();
+    const scope = await saveFlow(workspace, webhookFlow());
+    const { id } = await activateFlow(
+      scope,
+      { actorId: workspace.userId, storeId: workspace.storeId },
+      { jobs }
+    );
+    const payload = { admin_graphql_api_id: "gid://shopify/Order/archived" };
+
+    await updateFlow(scope, { status: "ARCHIVED" }, workspace.userId);
+    await expect(
+      receiveWebhookDelivery(delivery(workspace, id, payload), { jobs })
+    ).resolves.toEqual({ duplicate: false, runId: null, status: 200 });
+    await expect(runCount(scope.flowId)).resolves.toBe(0);
+
+    await updateFlow(scope, { status: "DRAFT" }, workspace.userId);
+    const restored = await receiveWebhookDelivery(
+      delivery(workspace, id, payload),
+      { jobs }
+    );
+    expect(restored).toMatchObject({ duplicate: false, status: 200 });
+    await jobs.waitUntilIdle();
+    await expect(runCount(scope.flowId)).resolves.toBe(1);
+    await expect(
+      prisma.auditLog.count({
+        where: { action: "flow.restored", targetId: scope.flowId },
+      })
+    ).resolves.toBe(1);
   });
 
   it("stops starting runs and removes the subscription on deactivation", async () => {

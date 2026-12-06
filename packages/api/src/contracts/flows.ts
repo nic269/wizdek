@@ -106,6 +106,8 @@ export const flowRunListItemSchema = flowRunSchema.extend({
   storeDomain: z.string(),
   storeEnvironment: targetEnvironmentSchema,
   storeName: z.string(),
+  /** The settings of the trigger that started it, such as a webhook topic. */
+  triggerConfig: z.record(z.string(), z.unknown()).nullable(),
 });
 
 export const flowVersionListItemSchema = z.object({
@@ -242,10 +244,16 @@ export const flowsContract = {
       dataEnvelope(
         z.array(
           flowSchema.extend({
+            /** Stores the flow is active on. */
+            activeStoreCount: z.number().int(),
             lastRun: z
               .object({
+                completedAt: z.date().nullable(),
                 createdAt: z.date(),
                 id: z.string(),
+                itemCount: z.number().int(),
+                /** Items of the run in each status, across all nodes. */
+                itemCounts: z.record(z.string(), z.number().int()),
                 number: z.number().int(),
                 status: flowRunStatusSchema,
                 storeName: z.string(),
@@ -253,7 +261,11 @@ export const flowsContract = {
               .nullable(),
             /** Steps in the current version, the trigger included. */
             stepCount: z.number().int(),
+            /** The trigger's settings, for a one-line summary. */
+            triggerConfig: z.record(z.string(), z.unknown()).nullable(),
             triggerType: z.string().nullable(),
+            /** Who last created, renamed, archived, restored or saved it. */
+            updatedByName: z.string().nullable(),
             version: z.number().int().nullable(),
           })
         )
@@ -427,6 +439,15 @@ export const flowsContract = {
     })
     .input(organizationIdInput.extend({ definition: definitionInput }))
     .output(dataEnvelope(flowValidationSchema)),
+  version: apiContract
+    .route({
+      method: "GET",
+      operationId: "flows.version",
+      path: "/api/flows/{flowId}/versions/{version}",
+      summary: "Get one saved version of a flow, with its definition",
+    })
+    .input(flowIdInput.extend({ version: z.coerce.number().int().min(1) }))
+    .output(dataEnvelope(flowVersionSchema)),
   versions: apiContract
     .route({
       method: "GET",

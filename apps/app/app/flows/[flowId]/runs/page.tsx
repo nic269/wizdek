@@ -1,4 +1,3 @@
-import { PageHeader } from "@repo/design-system";
 import type { Metadata } from "next";
 import { AppShellLayout } from "../../../app-shell-layout";
 import { requireFlowAccess } from "../flow-access";
@@ -17,10 +16,6 @@ export default async function FlowRunsPage({
   return (
     <AppShellLayout>
       <RunsHeader flowId={flowId} flowName={flowName} />
-      <PageHeader
-        description={`Every run of ${flowName}, newest first.`}
-        title="Runs"
-      />
       <RunsPanel flowId={flowId} />
     </AppShellLayout>
   );

@@ -39,28 +39,77 @@ export const findFlowById = (flowId: string): Promise<FlowRecord | null> =>
   prisma.flow.findUnique({ where: { id: flowId } });
 
 export interface FlowListItem extends FlowRecord {
+  /** Stores the flow is active on. */
+  activeStoreCount: number;
   lastRun: {
+    completedAt: Date | null;
     createdAt: Date;
     id: string;
+    /** Items of the run in each status, across all nodes. */
+    itemCounts: Record<string, number>;
+    itemCount: number;
     number: number;
     status: string;
     storeName: string;
   } | null;
   /** How many steps the current version has, its trigger included. */
   stepCount: number;
+  /** The current version's trigger settings, for a one-line summary. */
+  triggerConfig: Record<string, unknown> | null;
   /** The current version's trigger node type, or null without one. */
   triggerType: string | null;
+  /** Who last created, renamed, archived, restored or saved the flow. */
+  updatedByName: string | null;
   /** The current version number, or null before the first save. */
   version: number | null;
 }
 
-const triggerOf = (
-  definition: FlowDefinition,
-  registry: NodeRegistry
-): string | null =>
+const triggerOf = (definition: FlowDefinition, registry: NodeRegistry) =>
   definition.nodes.find(
     (node) => registry.get(node.type)?.category === "trigger"
-  )?.type ?? null;
+  );
+
+/** Audit actions that change the flow itself, not its runs. */
+const FLOW_EDITS = [
+  "flow.created",
+  "flow.updated",
+  "flow.archived",
+  "flow.restored",
+  "flow.version_saved",
+];
+
+/** The latest editor of each flow, from the audit log. */
+const lastEditors = async (organizationId: string, flowIds: string[]) => {
+  const edits = await prisma.auditLog.findMany({
+    distinct: ["targetId"],
+    orderBy: [{ targetId: "asc" }, { createdAt: "desc" }],
+    select: { actor: { select: { name: true } }, targetId: true },
+    where: {
+      action: { in: FLOW_EDITS },
+      organizationId,
+      targetId: { in: flowIds },
+      targetType: "Flow",
+    },
+  });
+  return new Map(
+    edits.map((edit) => [edit.targetId, edit.actor?.name ?? null])
+  );
+};
+
+const itemCountsByRun = async (runIds: string[]) => {
+  const groups = await prisma.flowRunItem.groupBy({
+    _count: { _all: true },
+    by: ["runId", "status"],
+    where: { runId: { in: runIds } },
+  });
+  const counts = new Map<string, Record<string, number>>();
+  for (const group of groups) {
+    const entry = counts.get(group.runId) ?? {};
+    entry[group.status] = group._count._all;
+    counts.set(group.runId, entry);
+  }
+  return counts;
+};
 
 export const listFlows = async (
   organizationId: string,
@@ -73,14 +122,17 @@ export const listFlows = async (
   const versionIds = flows
     .map(({ currentVersionId }) => currentVersionId)
     .filter((id): id is string => Boolean(id));
-  const [lastRuns, versions] = await Promise.all([
+  const flowIds = flows.map(({ id }) => id);
+  const [lastRuns, versions, activations, editors] = await Promise.all([
     prisma.flowRun.findMany({
       distinct: ["flowId"],
       orderBy: [{ flowId: "asc" }, { createdAt: "desc" }],
       select: {
+        completedAt: true,
         createdAt: true,
         flowId: true,
         id: true,
+        itemCount: true,
         number: true,
         status: true,
         store: { select: { name: true } },
@@ -91,7 +143,17 @@ export const listFlows = async (
       select: { definition: true, id: true, version: true },
       where: { id: { in: versionIds } },
     }),
+    prisma.flowActivation.groupBy({
+      _count: { _all: true },
+      by: ["flowId"],
+      where: { flowId: { in: flowIds }, status: "ACTIVE" },
+    }),
+    lastEditors(organizationId, flowIds),
   ]);
+  const itemCounts = await itemCountsByRun(lastRuns.map(({ id }) => id));
+  const activeByFlow = new Map(
+    activations.map((group) => [group.flowId, group._count._all])
+  );
   const runByFlow = new Map(lastRuns.map((run) => [run.flowId, run]));
   const versionById = new Map(versions.map((version) => [version.id, version]));
   return flows.map((flow) => {
@@ -103,19 +165,26 @@ export const listFlows = async (
       ? flowDefinitionSchema.safeParse(version.definition)
       : undefined;
     const nodes = definition?.success ? definition.data : undefined;
+    const trigger = nodes ? triggerOf(nodes, registry) : undefined;
     return {
       ...flow,
+      activeStoreCount: activeByFlow.get(flow.id) ?? 0,
       lastRun: run
         ? {
+            completedAt: run.completedAt,
             createdAt: run.createdAt,
             id: run.id,
+            itemCount: run.itemCount,
+            itemCounts: itemCounts.get(run.id) ?? {},
             number: run.number,
             status: run.status,
             storeName: run.store.name,
           }
         : null,
       stepCount: nodes?.nodes.length ?? 0,
-      triggerType: nodes ? triggerOf(nodes, registry) : null,
+      triggerConfig: trigger?.config ?? null,
+      triggerType: trigger?.type ?? null,
+      updatedByName: editors.get(flow.id) ?? null,
       version: version?.version ?? null,
     };
   });
@@ -153,6 +222,23 @@ export const listFlowVersions = async (
     ...version,
     createdByName: createdById ? (names.get(createdById) ?? null) : null,
   }));
+};
+
+/** One saved version of a flow, its definition included. */
+export const getFlowVersion = async (
+  scope: FlowScope,
+  version: number
+): Promise<FlowVersionRecord> => {
+  const found = await prisma.flowVersion.findFirst({
+    where: {
+      flow: { id: scope.flowId, organizationId: scope.organizationId },
+      version,
+    },
+  });
+  if (!found) {
+    throw new FlowServiceError("FLOW_NOT_FOUND", "Flow version not found.");
+  }
+  return found;
 };
 
 export const getFlow = async (scope: FlowScope): Promise<FlowWithVersion> => {
@@ -221,11 +307,12 @@ export const createFlow = (input: {
   });
 
 /** Which audit event a change to a flow is recorded as. */
+/** Leaving the archive, to a draft or straight to active, is a restore. */
 const updateAction = (status: FlowRecord["status"] | undefined) => {
   if (status === "ARCHIVED") {
     return "flow.archived" as const;
   }
-  if (status === "ACTIVE") {
+  if (status === "ACTIVE" || status === "DRAFT") {
     return "flow.restored" as const;
   }
   return "flow.updated" as const;

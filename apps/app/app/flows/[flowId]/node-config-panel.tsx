@@ -1,18 +1,11 @@
 "use client";
 
 import { apiClient } from "@repo/api/client";
-import {
-  Button,
-  CopyAction,
-  InlineAlert,
-  Input,
-  Trash2,
-  X,
-} from "@repo/design-system";
+import { Button, Check, Input, Trash2 } from "@repo/design-system";
 import type { FlowIssue } from "@repo/flows/definition";
 import { type ComponentType, useEffect, useState } from "react";
 import { type ConfigFormProps, Field } from "../../lib/form-parts";
-import { asCategory, CategoryChip } from "../node-visuals";
+import { asCategory, CATEGORY_GROUPS } from "../node-visuals";
 import { AddTagsForm } from "./config-forms/add-tags-form";
 import {
   ExportCsvForm,
@@ -30,6 +23,7 @@ import { TriggerScheduleForm } from "./config-forms/trigger-schedule-form";
 import { TriggerWebhookForm } from "./config-forms/trigger-webhook-form";
 import type { CanvasNode } from "./flow-definition-mapping";
 import { type FlowAction, FUNCTION_ACTION } from "./function-actions";
+import { SidePanel } from "./side-panel";
 import { fieldTemplate, TemplateHelp } from "./template-input";
 import type { NodeType } from "./use-flow-editor";
 import { issueText } from "./validation-panel";
@@ -84,37 +78,47 @@ const useSampleFields = (flowId: string, nodeId: string): string[] => {
   return fields;
 };
 
-const Kbd = ({ children }: { children: string }) => (
-  <kbd className="border-border text-foreground rounded border px-[5px] py-[3px] text-xs leading-none font-medium tabular-nums">
-    {children}
-  </kbd>
-);
-
-/** What the settings panel shows while no step is selected. */
-export function NothingSelected({ canManage }: { canManage: boolean }) {
+/** The settings panel while no step is selected. */
+export function NothingSelected({ onClose }: { onClose: () => void }) {
   return (
-    <div className="text-muted-foreground flex flex-col gap-3 px-5 py-6 text-sm leading-[1.55]">
-      <h2 className="text-foreground text-sm leading-[1.3] font-semibold">
-        Nothing selected
-      </h2>
-      <p>
-        {canManage
-          ? "Select a step to configure it. Add steps from the palette, and connect them by dragging from one handle to another."
-          : "Select a step to see how it is configured."}
+    <SidePanel
+      label="Step settings"
+      onClose={onClose}
+      side="right"
+      subtitle="Nothing selected"
+      title="Step settings"
+    >
+      <p className="text-wz-fg-4 px-4 py-6 text-[13px]">
+        Select a step on the canvas to edit it.
       </p>
-      {canManage ? (
-        <div className="mt-1.5 flex flex-col gap-1.5 text-sm">
-          <span className="flex items-center gap-2">
-            <Kbd>⌘S</Kbd>Save a new version
-          </span>
-          <span className="flex items-center gap-2">
-            <Kbd>⌫</Kbd>Delete selected step
-          </span>
-        </div>
-      ) : null}
-    </div>
+    </SidePanel>
   );
 }
+
+/** A field of an earlier step, copied as a template on click. */
+const FieldChip = ({ field }: { field: string }) => {
+  const [copied, setCopied] = useState(false);
+  const template = fieldTemplate(field);
+  return (
+    <button
+      aria-label={`Copy ${template}`}
+      className="border-wz-border bg-wz-surface hover:border-wz-border-3 inline-flex h-[26px] items-center gap-1.5 rounded-[7px] border px-2 font-mono text-xs"
+      onClick={() => {
+        navigator.clipboard
+          .writeText(template)
+          .then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1400);
+          })
+          .catch(() => undefined);
+      }}
+      type="button"
+    >
+      {copied ? <Check className="text-wz-green-2 size-3" /> : null}
+      {field}
+    </button>
+  );
+};
 
 export function NodeConfigPanel({
   action,
@@ -142,7 +146,7 @@ export function NodeConfigPanel({
 }) {
   const sampleFields = useSampleFields(flowId, node.id);
   const Form = BESPOKE_FORMS[node.data.nodeType];
-  const category = asCategory(nodeType?.category);
+  const category = asCategory(nodeType?.category, node.data.nodeType);
   const formProps: ConfigFormProps = {
     config: node.data.config,
     disabled: !canManage,
@@ -157,37 +161,28 @@ export function NodeConfigPanel({
   }
 
   return (
-    <aside
-      aria-label="Step settings"
-      className="flex min-h-0 flex-1 flex-col"
-      data-testid="node-config-panel"
+    <SidePanel
+      footer={
+        canManage ? (
+          <Button
+            className="text-wz-red-3 hover:text-wz-red-2 px-2"
+            onClick={onRemove}
+            type="button"
+            variant="ghost"
+          >
+            <Trash2 />
+            Delete step
+          </Button>
+        ) : null
+      }
+      label="Step settings"
+      onClose={onClose}
+      side="right"
+      subtitle={`${CATEGORY_GROUPS.find(({ id }) => id === category)?.label ?? ""} · ${nodeType?.label ?? node.data.nodeType}`}
+      testId="node-config-panel"
+      title="Step settings"
     >
-      <div className="border-border flex items-center gap-2.5 border-b px-4 py-3.5">
-        <CategoryChip
-          category={category}
-          nodeType={node.data.nodeType}
-          size={32}
-        />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm leading-[1.25] font-semibold">
-            {node.data.name || nodeType?.label || node.data.nodeType}
-          </h2>
-          <p className="text-muted-foreground line-clamp-2 text-xs leading-[1.3]">
-            {nodeType?.description}
-          </p>
-        </div>
-        <Button
-          aria-label="Close step settings"
-          className="text-muted-foreground"
-          onClick={onClose}
-          size="icon-sm"
-          type="button"
-          variant="ghost"
-        >
-          <X className="size-[15px]" />
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3.5">
         <Field label="Step name">
           <Input
             aria-label="Step name"
@@ -199,62 +194,34 @@ export function NodeConfigPanel({
         </Field>
         {fields}
         {issues.length > 0 ? (
-          <InlineAlert tone="warning">
-            <ul className="flex flex-col gap-0.5">
-              {issues.map((issue) => (
-                <li key={`${issue.code}-${issue.path ?? ""}-${issue.message}`}>
-                  {issueText(issue)}
-                </li>
-              ))}
-            </ul>
-          </InlineAlert>
+          <ul className="text-wz-red-3 flex flex-col gap-0.5 text-xs">
+            {issues.map((issue) => (
+              <li key={`${issue.code}-${issue.path ?? ""}-${issue.message}`}>
+                {issueText(issue)}
+              </li>
+            ))}
+          </ul>
         ) : null}
-        <div className="border-border flex flex-col gap-2 border-t pt-3.5">
-          <div className="flex items-center gap-1.5">
-            <span className="flex-1 text-sm font-medium">
-              Fields from previous steps
-            </span>
-            {sampleFields.length > 0 ? (
-              <span className="text-muted-foreground text-xs">
-                click to copy
-              </span>
-            ) : null}
-          </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-medium">
+            Fields from previous steps
+          </span>
           {sampleFields.length > 0 ? (
-            <div className="flex flex-wrap gap-[5px]">
-              {sampleFields.map((field) => (
-                <span
-                  className="inline-flex items-center gap-1 rounded border px-1.5 text-xs font-medium tabular-nums"
-                  key={field}
-                >
-                  {fieldTemplate(field)}
-                  <CopyAction
-                    iconOnly
-                    label={`Copy ${fieldTemplate(field)}`}
-                    onCopy={() =>
-                      navigator.clipboard.writeText(fieldTemplate(field))
-                    }
-                  />
-                </span>
-              ))}
-            </div>
+            <>
+              <span className="text-wz-fg-4 text-xs">
+                Click to copy a field, then paste it into any input above.
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {sampleFields.map((field) => (
+                  <FieldChip field={field} key={field} />
+                ))}
+              </div>
+            </>
           ) : (
             <TemplateHelp />
           )}
         </div>
-        {canManage ? (
-          <Button
-            className="self-start"
-            onClick={onRemove}
-            size="sm"
-            type="button"
-            variant="destructive"
-          >
-            <Trash2 />
-            Delete step
-          </Button>
-        ) : null}
       </div>
-    </aside>
+    </SidePanel>
   );
 }
