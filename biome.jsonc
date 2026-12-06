@@ -44,10 +44,7 @@
       "linter": { "rules": { "suspicious": { "noImportCycles": "off" } } }
     },
     {
-      "includes": [
-        "apps/app/public/dashboard-welcome.svg",
-        "packages/design-system/src/styles/wizdek-tokens.css"
-      ],
+      "includes": ["packages/design-system/src/styles/wizdek-tokens.css"],
       "linter": { "rules": { "suspicious": { "useBaseline": "off" } } }
     },
     {

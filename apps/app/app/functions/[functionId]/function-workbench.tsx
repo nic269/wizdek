@@ -34,6 +34,7 @@ import {
 import { RUNTIME_LABELS } from "@repo/functions/definition";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   actionOptions,
@@ -319,6 +320,18 @@ export function FunctionWorkbench({
     },
     [openPanel]
   );
+  // `?run=<id>` opens that run's output, as links from the dashboard do.
+  const linkedRunId = useSearchParams().get("run");
+  const { select } = run;
+  const openedLink = useRef<string | null>(null);
+  useEffect(() => {
+    // Once per link, so picking another run in History is not undone.
+    if (linkedRunId && openedLink.current !== linkedRunId) {
+      openedLink.current = linkedRunId;
+      select(linkedRunId);
+      showTab("output");
+    }
+  }, [linkedRunId, select, showTab]);
   const [requestedAction, setRequestedAction] = useState("");
   const [actionValues, setActionValues] = useState(
     () => new Map<string, Record<string, unknown>>()

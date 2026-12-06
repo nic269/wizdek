@@ -854,6 +854,7 @@ model CodeFunctionRun {
 
   @@unique([functionId, number])
   @@index([functionId, createdAt])
+  @@index([organizationId, createdAt])
   @@index([status, createdAt])
   @@map("code_function_run")
 }

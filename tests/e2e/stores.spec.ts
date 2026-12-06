@@ -93,16 +93,15 @@ test("an owner connects, disconnects, reconnects, and permanently deletes a stor
   const organizationName = `Stores Studio ${suffix}`;
   await createOrganization({ name: organizationName, page });
 
+  // A new organization opens on the setup checklist.
   await expect(
-    page.getByRole("heading", { name: "Hello, Stores Owner!" })
+    page.getByRole("heading", { name: "Welcome to Wizdek, Stores" })
   ).toBeVisible();
-  const artwork = page.locator('img[src*="dashboard-welcome"]');
-  await expect(artwork).toBeVisible();
-  await expect
-    .poll(() =>
-      artwork.evaluate((element) => (element as HTMLImageElement).naturalWidth)
-    )
-    .toBeGreaterThan(0);
+  const setup = page.getByRole("region", { name: "Get Wizdek set up" });
+  await expect(setup).toContainText("1 of 4 done");
+  await expect(
+    setup.getByRole("link", { name: "Connect a store" })
+  ).toHaveAttribute("href", "/stores/new");
 
   await page.goto("/stores");
   await expect(page.getByText("No stores connected")).toBeVisible();

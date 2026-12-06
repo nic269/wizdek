@@ -88,6 +88,50 @@ const organizationPageInput = organizationIdInput.extend(
   cursorPaginationInputSchema.shape
 );
 
+/** A function run started on its own (not by a flow), for the dashboard. */
+export const overviewFunctionRunSchema = z.object({
+  createdAt: z.date(),
+  durationMs: z.number().int().nullable(),
+  exitCode: z.number().int().nullable(),
+  functionId: z.string(),
+  functionName: z.string(),
+  id: z.string(),
+  number: z.number().int(),
+  startedAt: z.date().nullable(),
+  status: z.enum([
+    "QUEUED",
+    "RUNNING",
+    "SUCCEEDED",
+    "FAILED",
+    "TIMED_OUT",
+    "CANCELED",
+  ]),
+});
+
+/**
+ * The dashboard's figures. A part the caller may not read is null, so a
+ * Viewer without database access sees no backup count rather than zero.
+ */
+export const organizationOverviewSchema = z.object({
+  backupsThisWeek: z
+    .object({ count: z.number().int(), lastAt: z.date().nullable() })
+    .nullable(),
+  recentFunctionRuns: z.array(overviewFunctionRunSchema).nullable(),
+  runsToday: z
+    .object({
+      /** Flow runs that failed or partly failed, and function runs that failed or timed out. */
+      failed: z.number().int(),
+      total: z.number().int(),
+    })
+    .nullable(),
+  /** The first-run checklist: each step is done once it happened in this organization. */
+  setup: z.object({
+    hasQuery: z.boolean(),
+    hasStore: z.boolean(),
+    hasTeammates: z.boolean(),
+  }),
+});
+
 export const organizationsContract = {
   auditLogs: apiContract
     .route({
@@ -200,6 +244,23 @@ export const organizationsContract = {
       )
       .output(z.void()),
   },
+  overview: apiContract
+    .route({
+      method: "GET",
+      operationId: "organizations.overview",
+      path: "/api/organizations/{organizationId}/overview",
+      summary:
+        "Summarize the organization for the dashboard: setup, today's runs, this week's backups and recent function runs",
+    })
+    .input(
+      organizationIdInput.extend({
+        /** The start of the caller's day, so "today" follows their time zone. */
+        todaySince: z.coerce.date(),
+        /** The start of the caller's week. */
+        weekSince: z.coerce.date(),
+      })
+    )
+    .output(dataEnvelope(organizationOverviewSchema)),
   permissions: apiContract
     .route({
       method: "GET",

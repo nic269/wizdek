@@ -28,6 +28,7 @@ import { requireOrganizationInvitationsEnabled } from "../feature-guards";
 import { API_RATE_LIMITS, requireRateLimit } from "../rate-limit";
 import { requireOrganizationPermission, requireUser } from "./authz";
 import { os } from "./implementer";
+import { organizationOverview } from "./organization-overview";
 
 const invitationErrorStatus = {
   INVITATION_EMAIL_MISMATCH: 403,
@@ -383,6 +384,7 @@ export const organizationsRouter = {
     list: listOrganizationMembers,
     updateRole: updateOrganizationMemberRole,
   },
+  overview: organizationOverview,
   permissions: os.organizations.permissions.handler(
     async ({ context, input }) => {
       const user = await requireUser(context.headers);

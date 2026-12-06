@@ -19,6 +19,7 @@ export const queryKeys = {
     "functions-status",
     organizationId,
   ],
+  overview: (organizationId: string | null) => ["overview", organizationId],
   runs: (organizationId: string | null) => ["org-runs", organizationId],
   stores: (organizationId: string | null) => ["stores", organizationId],
 } as const;
@@ -44,6 +45,10 @@ export type FunctionsStatus = Awaited<
 export type DatabaseBackup = Awaited<
   ReturnType<typeof apiClient.databaseBackups.listForOrganization>
 >["data"][number];
+
+export type OrganizationOverview = Awaited<
+  ReturnType<typeof apiClient.organizations.overview>
+>["data"];
 
 const ACTIVE_RUN_STATUSES = new Set(["QUEUED", "RUNNING"]);
 
@@ -161,4 +166,35 @@ export const useShopifyApps = (organizationId: string | null, enabled = true) =>
         })
       ).data,
     queryKey: ["shopify-apps", organizationId],
+  });
+
+/** Midnight today and the Monday of this week, in the viewer's time zone. */
+const periodStarts = (now: Date) => {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const week = new Date(today);
+  week.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  return { todaySince: today, weekSince: week };
+};
+
+/**
+ * The dashboard figures: setup progress, today's runs, this week's backups
+ * and the newest stand-alone function runs. Polls while a function runs.
+ */
+export const useOrganizationOverview = (organizationId: string | null) =>
+  useQuery({
+    enabled: Boolean(organizationId),
+    queryFn: async () =>
+      (
+        await apiClient.organizations.overview({
+          organizationId: organizationId ?? "",
+          ...periodStarts(new Date()),
+        })
+      ).data,
+    queryKey: queryKeys.overview(organizationId),
+    refetchInterval: (query) =>
+      query.state.data?.recentFunctionRuns?.some(({ status }) =>
+        isRunActive(status)
+      )
+        ? 5000
+        : false,
   });

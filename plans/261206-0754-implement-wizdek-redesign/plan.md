@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`) and 2 done; phase 2 not committed.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`) and 3 done; phase 3 not committed.
 
 ## Outcome
 
@@ -25,7 +25,7 @@ When a board shows a feature the API does not have yet (for example a flow sched
 |---|-------|----------|----------|--------|
 | 1 | Tokens and shell | Tokens, all boards' sidebar, rail, flyout, org switcher, account menu with theme switcher, header | every signed-in page | done — [phase-01](phase-01-tokens-and-shell.md) |
 | 2 | Shared primitives | Actions | button tab group with sliding thumb, dock, drawer, status pill, toasts, confirm | done — [phase-02](phase-02-shared-primitives.md) |
-| 3 | Dashboard | Dashboard | `/dashboard` | pending |
+| 3 | Dashboard | Dashboard | `/dashboard` | done — [phase-03](phase-03-dashboard.md) |
 | 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | pending |
 | 5 | Metafields | Metafields | `/shopify/metafields` | pending |
 | 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | pending |

@@ -8,6 +8,12 @@ import type {
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
+import {
+  attentionItems,
+  attentionLink,
+  isRunFailed,
+  latestRunPerFlow,
+} from "../lib/attention";
 import { usePermissions } from "../lib/permissions";
 import {
   isRunActive,
@@ -19,26 +25,11 @@ import {
 import { environmentShort, type SectionExtras, shellSections } from "./nav";
 
 type Store = NonNullable<ReturnType<typeof useStores>["data"]>[number];
-type Run = NonNullable<ReturnType<typeof useOrganizationRuns>["data"]>[number];
-
 const STORE_DOTS: Record<Store["status"], AppShellTone> = {
   CONNECTED: "green",
   DISCONNECTED: "red",
   PENDING: "neutral",
   RECONNECT_REQUIRED: "amber",
-};
-
-const FAILED = new Set(["FAILED", "PARTIALLY_FAILED"]);
-
-/** The newest run of each flow; runs arrive newest first. */
-const latestRuns = (runs: readonly Run[]) => {
-  const latest = new Map<string, Run>();
-  for (const run of runs) {
-    if (!latest.has(run.flowId)) {
-      latest.set(run.flowId, run);
-    }
-  }
-  return latest;
 };
 
 /**
@@ -61,31 +52,21 @@ export const useSidebarSections = (): AppShellSection[] => {
   ).data;
 
   return useMemo(() => {
-    const latest = latestRuns(runs ?? []);
+    const latest = latestRunPerFlow(runs ?? []);
     const toReconnect = (stores ?? []).filter(
       ({ status }) => status === "RECONNECT_REQUIRED"
     );
     const running = (runs ?? []).filter(({ status }) => isRunActive(status));
-    const failedFlows = [...latest.values()].filter(({ status }) =>
-      FAILED.has(status)
-    );
 
-    const attention: AppShellListItem[] = [
-      ...toReconnect.map((store) => ({
-        dot: "amber" as const,
-        href: `/stores?store=${store.id}`,
-        id: `store-${store.id}`,
-        meta: "Reconnect",
-        name: store.name,
-      })),
-      ...failedFlows.map((run) => ({
-        dot: "red" as const,
-        href: `/flows/${run.flowId}/runs/${run.id}`,
-        id: `run-${run.id}`,
-        meta: "Run failed",
-        name: run.flowName,
-      })),
-    ];
+    const attention: AppShellListItem[] = attentionItems({
+      connections,
+      runs,
+      stores,
+    }).map((item) => ({
+      ...attentionLink(item),
+      dot: item.kind === "store" ? "amber" : "red",
+      id: item.id,
+    }));
 
     const storeItems: AppShellListItem[] = (stores ?? []).map((store) => ({
       current: path === "/stores" && openStore === store.id,
@@ -105,7 +86,7 @@ export const useSidebarSections = (): AppShellSection[] => {
         if (run && isRunActive(run.status)) {
           dot = "accent";
           meta = "Running";
-        } else if (run && FAILED.has(run.status)) {
+        } else if (run && isRunFailed(run.status)) {
           dot = "red";
           meta = "Failed";
         }
