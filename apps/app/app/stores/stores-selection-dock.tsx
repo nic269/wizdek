@@ -17,6 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { plural } from "../lib/format";
+import { OptionSelect } from "../lib/option-select";
 import {
   checkStore,
   describeFailures,
@@ -104,27 +105,20 @@ const VersionPanel = ({
           Queries and flows on these stores call this Admin API version.
         </span>
       </div>
-      <select
-        className="bg-wz-panel border-wz-border text-wz-fg h-9 rounded-[8px] border px-2 font-mono text-[13px]"
+      <OptionSelect
+        className="h-9 font-mono"
         disabled={busy || supported.length === 0}
         id={id}
-        onChange={(event) => setPicked(event.target.value)}
-        value={value}
-      >
-        {supported.length === 0 ? (
-          <option value="">
-            {versions.isLoading
-              ? "Loading versions…"
-              : "No connected store to ask"}
-          </option>
-        ) : null}
-        {supported.map((version) => (
-          <option key={version.handle} value={version.handle}>
-            {version.handle}
-            {version.handle === latest ? " · latest" : ""}
-          </option>
-        ))}
-      </select>
+        onValueChange={setPicked}
+        options={supported.map((version) => ({
+          label: `${version.handle}${version.handle === latest ? " · latest" : ""}`,
+          value: version.handle,
+        }))}
+        placeholder={
+          versions.isLoading ? "Loading versions…" : "No connected store to ask"
+        }
+        value={value || null}
+      />
       {versions.isError ? (
         <span className="text-wz-red-3 text-[12.5px]">
           {getApiErrorMessage(versions.error, "Couldn't load the versions.")}

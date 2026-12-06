@@ -2,7 +2,43 @@ import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { ShellActions } from "./shell-header";
 
-/** Page padding and width: 28px top, 32px sides, 48px bottom, centred. */
+/** The content column every page shares: 1180px wide, centred. */
+export const PAGE_COLUMN =
+  "mx-auto flex w-full max-w-[1180px] flex-col px-8 pt-7";
+
+/**
+ * The scrolling content area of a page, with the shared column inside.
+ * Pages with a floating dock pass `dock` so the last row clears it.
+ */
+export const PageFrame = ({
+  children,
+  className,
+  dock = false,
+}: {
+  children: ReactNode;
+  /** Sets the gap between sections; the column itself does not change. */
+  className?: string | undefined;
+  dock?: boolean | undefined;
+}) => (
+  <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+    <div
+      className={cn(
+        PAGE_COLUMN,
+        "gap-5",
+        dock ? "pb-[110px]" : "pb-16",
+        className
+      )}
+    >
+      {children}
+    </div>
+  </div>
+);
+
+/**
+ * A page inside the shell. `default` puts the page in the shared column;
+ * `full` gives it the whole panel, for the flow builder, the console, the
+ * run trace and pages that lay out their own frame.
+ */
 export const Page = ({
   children,
   className,
@@ -10,20 +46,53 @@ export const Page = ({
 }: {
   children: ReactNode;
   className?: string | undefined;
-  /** `default` is 1400px wide, `narrow` 1180px, `full` fills the panel with no padding. */
-  width?: "default" | "narrow" | "full" | undefined;
+  width?: "default" | "full" | undefined;
+}) =>
+  width === "full" ? (
+    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+      {children}
+    </div>
+  ) : (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageFrame className={className}>{children}</PageFrame>
+    </div>
+  );
+
+/**
+ * The title block at the top of a page: the h1 with optional tags beside
+ * it, a description, extra notes, and the page's actions on the right.
+ */
+export const PageTitle = ({
+  actions,
+  adornment,
+  children,
+  className,
+  description,
+  title,
+}: {
+  actions?: ReactNode | undefined;
+  /** Tags and status chips after the title. */
+  adornment?: ReactNode | undefined;
+  /** Notes under the description, such as a read-only explanation. */
+  children?: ReactNode | undefined;
+  className?: string | undefined;
+  description?: ReactNode | undefined;
+  title: ReactNode;
 }) => (
   <div
-    className={cn(
-      width === "full"
-        ? "flex min-h-0 flex-1 flex-col"
-        : "mx-auto flex w-full flex-col gap-6 pt-6 pr-4 pb-10 pl-5 sm:pt-7",
-      width === "default",
-      width === "narrow" && "max-w-[1280px] gap-[22px]",
-      className
-    )}
+    className={cn("flex flex-wrap items-end justify-between gap-4", className)}
   >
-    {children}
+    <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
+          {title}
+        </h1>
+        {adornment}
+      </div>
+      {description ? <p className="text-wz-fg-3 m-0">{description}</p> : null}
+      {children}
+    </div>
+    {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
   </div>
 );
 

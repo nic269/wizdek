@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_SHOPIFY_ACCESS_TOKEN } from "./support/fake-shopify";
+import { pickOption } from "./support/select";
 import {
   connectStoreWithToken,
   createOrganization,
@@ -53,7 +54,7 @@ test("a developer explores, runs and saves a query in the console", async ({
   await expect(
     page.getByRole("button", { name: "Store, Fake Store" })
   ).toBeVisible();
-  await expect(page.getByLabel("API version")).toHaveValue("2026-07");
+  await expect(page.getByLabel("API version")).toContainText("2026-07");
 
   // The Explorer opens by default; ticking a field rewrites the query.
   const explorer = page.getByRole("region", { name: "Explorer" });
@@ -72,6 +73,15 @@ test("a developer explores, runs and saves a query in the console", async ({
   await expect(
     page.evaluate(() => navigator.clipboard.readText())
   ).resolves.toContain("currencyCode");
+
+  // The variables pane opens and closes as often as needed.
+  const variablesPane = page.getByTestId("variables-pane");
+  const variablesButton = tools.getByRole("button", { name: "Variables" });
+  for (const open of [false, true, false, true]) {
+    await variablesButton.click();
+    await expect(variablesButton).toHaveAttribute("aria-pressed", String(open));
+    await expect(variablesPane).toHaveAttribute("aria-hidden", String(!open));
+  }
 
   // Running the query shows Shopify's response and the run's numbers.
   const response = page.getByRole("region", { name: "Response" });
@@ -154,7 +164,7 @@ test("a developer explores, runs and saves a query in the console", async ({
       (request.postData() ?? "").includes("IntrospectionQuery") &&
       (request.postData() ?? "").includes("2026-04")
   );
-  await page.getByLabel("API version").selectOption("2026-04");
+  await pickOption(page.getByLabel("API version"), "2026-04");
   await schemaReload;
   await expect(queryEditor(page)).toContainText("currencyCode");
 

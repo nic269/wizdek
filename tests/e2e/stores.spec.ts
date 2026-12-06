@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { observeDrawerSlides } from "./support/drawer-motion";
 import { E2E_SHOPIFY_ACCESS_TOKEN } from "./support/fake-shopify";
+import { optionLabels, pickOption } from "./support/select";
 import {
   connectStoreWithToken,
   createOrganization,
@@ -206,10 +207,8 @@ test("an owner edits a store, changes its API version and copies masked credenti
   await drawer
     .getByLabel("Webhook secret", { exact: true })
     .fill("fixture-webhook-secret");
-  await expect(version.locator("option", { hasText: "latest" })).toHaveText(
-    "2026-07 · latest"
-  );
-  await version.selectOption("2026-04");
+  expect(await optionLabels(version)).toContain("2026-07 · latest");
+  await pickOption(version, "2026-04");
   const [saved] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -232,7 +231,7 @@ test("an owner edits a store, changes its API version and copies masked credenti
     .getByRole("button", { name: "Edit EVISU staging" })
     .click();
   await expect(name).toHaveValue("EVISU staging");
-  await expect(version).toHaveValue("2026-04");
+  await expect(version).toContainText("2026-04");
   await expect(save).toBeDisabled();
   await expect(drawer.getByText("Missing", { exact: true })).toHaveCount(0);
 
@@ -377,7 +376,7 @@ test("a manager can discard a draft, then retry all changed settings after a fai
   await token.fill("invalid-fixture-token");
   await drawer.getByRole("button", { name: "Replace webhook secret" }).click();
   await webhook.fill("pending-fixture-webhook");
-  await version.selectOption("2026-04");
+  await pickOption(version, "2026-04");
   await save.click();
   await expect(
     page.locator('[data-sonner-toast][data-type="error"]')
@@ -387,7 +386,7 @@ test("a manager can discard a draft, then retry all changed settings after a fai
   await expect(domainInput).toHaveValue(updatedDomain);
   await expect(token).toHaveValue("invalid-fixture-token");
   await expect(webhook).toHaveValue("pending-fixture-webhook");
-  await expect(version).toHaveValue("2026-04");
+  await expect(version).toContainText("2026-04");
   await expect(page.getByTestId(`store-${domain}`)).toContainText("Fake Store");
 
   await token.fill(E2E_SHOPIFY_ACCESS_TOKEN);
@@ -414,7 +413,7 @@ test("a manager can discard a draft, then retry all changed settings after a fai
   await expect(row).toContainText("Updated credentials");
   await row.getByRole("button", { name: "Edit Updated credentials" }).click();
   await expect(domainInput).toHaveValue(updatedDomain);
-  await expect(version).toHaveValue("2026-04");
+  await expect(version).toContainText("2026-04");
   await expect(staging).toHaveAttribute("aria-selected", "true");
   await expect(
     drawer.getByRole("button", { name: "Copy webhook secret" })

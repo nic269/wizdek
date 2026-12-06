@@ -10,6 +10,7 @@ import {
   TriangleAlert,
   toast,
 } from "@repo/design-system";
+import { Checkbox } from "@repo/design-system/components/ui/checkbox";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -329,21 +330,21 @@ export function RunPopover({
                 "flex items-center gap-2.5 rounded-[8px] px-2.5 py-2",
                 down ? "opacity-50" : "hover:bg-wz-active cursor-pointer"
               )}
+              htmlFor={`run-on-${store.id}`}
               key={store.id}
             >
-              <input
+              <Checkbox
                 aria-label={`Run on ${store.name}`}
                 checked={!down && selectedIds.includes(store.id)}
-                className="accent-wz-accent m-0 size-[15px]"
                 disabled={down}
-                onChange={(event) =>
+                id={`run-on-${store.id}`}
+                onCheckedChange={(checked) =>
                   setStoreIds(
-                    event.target.checked
+                    checked
                       ? [...selectedIds, store.id]
                       : selectedIds.filter((id) => id !== store.id)
                   )
                 }
-                type="checkbox"
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">{store.name}</span>

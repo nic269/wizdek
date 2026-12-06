@@ -6,6 +6,7 @@ import {
   Input,
   LoaderCircle,
   Plus,
+  SegmentedControl,
   TriangleAlert,
   X,
 } from "@repo/design-system";
@@ -20,6 +21,7 @@ import {
 } from "@repo/design-system/components/ui/sheet";
 import { useMemo, useRef, useState } from "react";
 import { plural } from "../../lib/format";
+import { OptionSelect } from "../../lib/option-select";
 import { typeLabel } from "./metafield-types";
 import {
   CREATE,
@@ -30,7 +32,7 @@ import {
   runMutation,
   validateRows,
 } from "./metafields-api";
-import { MetaobjectPicker, NATIVE_SELECT } from "./metaobject-picker";
+import { MetaobjectPicker } from "./metaobject-picker";
 import { needsMetaobject } from "./metaobject-validation";
 
 const GRID =
@@ -350,59 +352,35 @@ function RowEditor({
           spellCheck={false}
           value={row.identifier}
         />
-        <select
+        <OptionSelect
           aria-label={`Row ${number} type`}
-          className={NATIVE_SELECT}
+          className="h-[34px]"
           disabled={busy}
-          onChange={(event) => {
-            const type = event.target.value;
+          onValueChange={(type) =>
             onChange({
               error: "",
               list: row.list && supported.has(`list.${type}`),
               metaobjectIds: [],
               type,
-            });
-          }}
+            })
+          }
+          options={options.map((type) => ({
+            label: typeLabel(type),
+            value: type,
+          }))}
           value={row.type}
-        >
-          {options.map((type) => (
-            <option key={type} value={type}>
-              {typeLabel(type)}
-            </option>
-          ))}
-        </select>
-        <fieldset
+        />
+        <SegmentedControl
           aria-label={`Row ${number} values`}
-          className="border-wz-border bg-wz-inset relative m-0 grid min-w-0 grid-cols-2 rounded-[8px] border p-0.5"
-        >
-          <span
-            aria-hidden="true"
-            className="wz-thumb bg-wz-thumb absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/2)] rounded-[6px] shadow-[inset_0_0_0_1px_var(--wz-thumb-ring)]"
-            style={{ transform: `translateX(${row.list ? 100 : 0}%)` }}
-          />
-          {(
-            [
-              ["One value", false],
-              ["List", true],
-            ] as const
-          ).map(([text, list]) => (
-            <label
-              className="text-wz-fg-4 hover:text-wz-fg has-checked:text-wz-fg has-focus-visible:ring-wz-accent relative grid h-7 place-items-center rounded-[6px] px-1.5 text-[12.5px] whitespace-nowrap has-checked:font-medium has-focus-visible:ring-2 has-disabled:cursor-not-allowed has-disabled:opacity-40"
-              key={text}
-              title={list && !canList ? `${label} can’t be a list` : undefined}
-            >
-              <input
-                checked={row.list === list}
-                className="sr-only"
-                disabled={busy || (list && !canList)}
-                name={`values-${row.id}`}
-                onChange={() => onChange({ list })}
-                type="radio"
-              />
-              {text}
-            </label>
-          ))}
-        </fieldset>
+          className="w-full"
+          onValueChange={(value) => onChange({ list: value === "list" })}
+          options={[
+            { disabled: busy, label: "One value", value: "one" },
+            { disabled: busy || !canList, label: "List", value: "list" },
+          ]}
+          size="sm"
+          value={row.list ? "list" : "one"}
+        />
         <Input
           aria-label={`Row ${number} description`}
           className={FIELD}

@@ -12,6 +12,7 @@ export * from "./components/inline-delete";
 export * from "./components/input";
 export * from "./components/nav-tabs";
 export * from "./components/page-header";
+export * from "./components/search-input";
 export * from "./components/secret-input";
 export * from "./components/segmented-control";
 export * from "./components/shell-header";

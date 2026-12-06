@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "@repo/design-system";
+import { SearchInput } from "@repo/design-system";
 import { useState } from "react";
 import { asCategory, CATEGORY_GROUPS, CategoryChip } from "../node-visuals";
 import {
@@ -72,16 +72,13 @@ export function NodePalette({
       title="Add a step"
     >
       <div className="px-3 pt-2.5 pb-1">
-        <label className="border-wz-border bg-wz-inset text-wz-fg-4 focus-within:border-wz-accent flex h-8 items-center gap-2 rounded-[8px] border px-2.5 [&_svg]:size-3.5">
-          <Search />
-          <input
-            aria-label="Search steps"
-            className="text-wz-fg placeholder:text-wz-fg-5 min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-0"
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search steps"
-            value={query}
-          />
-        </label>
+        <SearchInput
+          aria-label="Search steps"
+          className="h-8"
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search steps"
+          value={query}
+        />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-2 pt-1 pb-3">
         {CATEGORY_GROUPS.map((group) => {

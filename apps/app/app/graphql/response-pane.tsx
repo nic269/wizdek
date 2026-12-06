@@ -2,6 +2,7 @@
 
 import { ResponseEditor, useGraphiQL } from "@graphiql/react";
 import { Button, Check, Copy, cn, toast } from "@repo/design-system";
+import { Switch } from "@repo/design-system/components/ui/switch";
 import { useState } from "react";
 import type { ExecutionOutcome } from "./use-console-fetcher";
 
@@ -262,32 +263,21 @@ export function ResponsePane({
           ))}
         </div>
         <span className="flex-1" />
-        <button
-          aria-checked={costDebug}
-          className="text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent inline-flex h-7 items-center gap-2 self-center rounded-[7px] border-0 bg-transparent px-2 text-[12px] outline-none focus-visible:ring-2"
-          onClick={() => {
-            const next = !costDebug;
-            onCostDebugChange(next);
-            setTab(next ? "cost" : "response");
-          }}
-          role="switch"
-          type="button"
+        <label
+          className="text-wz-fg-3 hover:text-wz-fg inline-flex h-7 cursor-pointer items-center gap-2 self-center rounded-[7px] px-2 text-[12px]"
+          htmlFor="detailed-cost"
         >
-          <span
-            className={cn(
-              "h-4 w-7 rounded-full p-0.5 transition-colors",
-              costDebug ? "bg-wz-accent" : "bg-wz-border-3"
-            )}
-          >
-            <span
-              className={cn(
-                "block size-3 rounded-full bg-white transition-transform",
-                costDebug && "translate-x-3"
-              )}
-            />
-          </span>
+          <Switch
+            checked={costDebug}
+            id="detailed-cost"
+            onCheckedChange={(next) => {
+              onCostDebugChange(next);
+              setTab(next ? "cost" : "response");
+            }}
+            size="sm"
+          />
           Detailed cost
-        </button>
+        </label>
         <button
           aria-label="Copy response"
           className="text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent grid size-7 place-items-center self-center rounded-[7px] border-0 bg-transparent outline-none focus-visible:ring-2 disabled:opacity-40"

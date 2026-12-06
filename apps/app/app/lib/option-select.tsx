@@ -22,6 +22,7 @@ export interface SelectOption<Value extends string = string> {
  * accessible name, so pass `aria-label` or an `id` a label points at.
  */
 export function OptionSelect<Value extends string>({
+  "aria-invalid": ariaInvalid,
   "aria-label": ariaLabel,
   className,
   disabled,
@@ -31,6 +32,7 @@ export function OptionSelect<Value extends string>({
   placeholder,
   value,
 }: {
+  "aria-invalid"?: boolean;
   "aria-label"?: string;
   className?: string;
   disabled?: boolean;
@@ -52,6 +54,7 @@ export function OptionSelect<Value extends string>({
       value={value}
     >
       <SelectTrigger
+        aria-invalid={ariaInvalid}
         aria-label={ariaLabel}
         className={cn("w-full", className)}
         id={id}

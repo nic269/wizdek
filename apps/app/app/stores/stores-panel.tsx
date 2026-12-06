@@ -4,16 +4,17 @@ import {
   Button,
   EmptyState,
   ErrorAlert,
+  PageFrame,
+  PageTitle,
   Plus,
   ReadOnlyBanner,
-  Search,
+  SearchInput,
   SegmentedControl,
   SkeletonRows,
   Store as StoreIcon,
   TriangleAlert,
   toast,
 } from "@repo/design-system";
-import { Input } from "@repo/design-system/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
@@ -75,18 +76,11 @@ const useQueryState = () => {
 };
 
 const TitleBlock = ({ action }: { action: ReactNode }) => (
-  <div className="flex flex-wrap items-end justify-between gap-4">
-    <div className="flex flex-col gap-1.5">
-      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.025em]">
-        Stores
-      </h1>
-      <p className="text-wz-fg-3 m-0 text-[14px]">
-        Shopify stores this organization can reach. Open one to change its
-        credentials, API version or access.
-      </p>
-    </div>
-    {action}
-  </div>
+  <PageTitle
+    actions={action}
+    description="Shopify stores this organization can reach. Open one to change its credentials, API version or access."
+    title="Stores"
+  />
 );
 
 const ReconnectBanner = ({
@@ -265,20 +259,13 @@ const StoresToolbar = ({
   filters: ReturnType<typeof useFilters>;
 }) => (
   <div className="flex flex-wrap items-center gap-2.5">
-    <div className="relative min-w-[200px] flex-[0_1_280px]">
-      <Search
-        aria-hidden="true"
-        className="text-wz-fg-4 pointer-events-none absolute top-[10.5px] left-2.5 size-[15px]"
-      />
-      <Input
-        aria-label="Search stores"
-        className="h-9 pl-8"
-        onChange={(event) => filters.setQuery(event.target.value)}
-        placeholder="Search name or domain"
-        type="search"
-        value={filters.query}
-      />
-    </div>
+    <SearchInput
+      aria-label="Search stores"
+      className="min-w-[200px] flex-[0_1_280px]"
+      onChange={(event) => filters.setQuery(event.target.value)}
+      placeholder="Search name or domain"
+      value={filters.query}
+    />
     <SegmentedControl
       aria-label="Show"
       onValueChange={filters.setFilter}
@@ -402,66 +389,64 @@ export function StoresPanel() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-5 px-8 pt-7 pb-24">
-          <TitleBlock
-            action={
-              canManage ? (
-                <Button className="h-9" onClick={() => openConnect({})}>
-                  <Plus aria-hidden="true" />
-                  Connect store
-                </Button>
-              ) : null
-            }
-          />
-          <StoresTabs
-            appCount={apps.data?.length}
-            current="stores"
-            storeCount={stores.data?.length}
-          />
+      <PageFrame dock>
+        <TitleBlock
+          action={
+            canManage ? (
+              <Button className="h-9" onClick={() => openConnect({})}>
+                <Plus aria-hidden="true" />
+                Connect store
+              </Button>
+            ) : null
+          }
+        />
+        <StoresTabs
+          appCount={apps.data?.length}
+          current="stores"
+          storeCount={stores.data?.length}
+        />
 
-          <StoresNotices
-            failed={stores.isError}
-            onRetry={() => {
-              stores.refetch({ throwOnError: true }).catch(() => {
-                toast.error("Couldn't load stores.");
-              });
-            }}
-            readOnly={!(permissionsLoading || canManage)}
+        <StoresNotices
+          failed={stores.isError}
+          onRetry={() => {
+            stores.refetch({ throwOnError: true }).catch(() => {
+              toast.error("Couldn't load stores.");
+            });
+          }}
+          readOnly={!(permissionsLoading || canManage)}
+        />
+        <ReconnectBanner canManage={canManage} stores={toReconnect} />
+
+        {showTable ? <StoresToolbar filters={filters} /> : null}
+
+        {isEmpty ? (
+          <EmptyStores
+            canManage={canManage}
+            onConnect={() => openConnect({})}
           />
-          <ReconnectBanner canManage={canManage} stores={toReconnect} />
-
-          {showTable ? <StoresToolbar filters={filters} /> : null}
-
-          {isEmpty ? (
-            <EmptyStores
-              canManage={canManage}
-              onConnect={() => openConnect({})}
-            />
-          ) : null}
-          {showTable && isLoading ? (
-            <SkeletonRows
-              columns="18px minmax(220px,2.4fr) 120px 180px 100px minmax(140px,1fr) 196px"
-              label="Loading stores"
-            />
-          ) : null}
-          {showTable && !isLoading ? (
-            <StoresTable
-              canManage={canManage}
-              emptyMessage={filters.emptyMessage}
-              freshIds={freshIds}
-              onClearFilters={filters.clear}
-              onConnectAgain={(store) => openConnect(presetFor(store))}
-              onOpen={setOpen}
-              onReconnected={refresh}
-              onToggle={selection.toggle}
-              onToggleAll={() => selection.toggleAll(filters.rows)}
-              rows={filters.rows}
-              selected={selection.ids}
-            />
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+        {showTable && isLoading ? (
+          <SkeletonRows
+            columns="18px minmax(220px,2.4fr) 120px 180px 100px minmax(140px,1fr) 196px"
+            label="Loading stores"
+          />
+        ) : null}
+        {showTable && !isLoading ? (
+          <StoresTable
+            canManage={canManage}
+            emptyMessage={filters.emptyMessage}
+            freshIds={freshIds}
+            onClearFilters={filters.clear}
+            onConnectAgain={(store) => openConnect(presetFor(store))}
+            onOpen={setOpen}
+            onReconnected={refresh}
+            onToggle={selection.toggle}
+            onToggleAll={() => selection.toggleAll(filters.rows)}
+            rows={filters.rows}
+            selected={selection.ids}
+          />
+        ) : null}
+      </PageFrame>
 
       {canManage && selection.stores.length > 0 ? (
         <StoresSelectionDock

@@ -10,10 +10,10 @@ interface AppShellLayoutProps {
   requiresOrganization?: boolean;
   signInCallback?: string;
   /**
-   * `default` and `narrow` pad and centre the page; `full` gives the page the
-   * whole panel, for the flow builder, the console and the run trace.
+   * `default` puts the page in the shared content column; `full` gives the
+   * page the whole panel, for pages that lay out their own frame.
    */
-  width?: "default" | "narrow" | "full";
+  width?: "default" | "full";
 }
 
 export async function AppShellLayout({

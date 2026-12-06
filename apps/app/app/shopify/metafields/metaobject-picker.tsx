@@ -3,11 +3,9 @@
 import { Button } from "@repo/design-system";
 import { Checkbox } from "@repo/design-system/components/ui/checkbox";
 import { useQuery } from "@tanstack/react-query";
+import { OptionSelect } from "../../lib/option-select";
 import { listMetaobjects } from "./metaobject-api";
 import { isMixed } from "./metaobject-validation";
-
-export const NATIVE_SELECT =
-  "bg-wz-panel border-wz-border text-wz-fg focus-visible:border-wz-accent aria-invalid:border-wz-red h-[34px] w-full min-w-0 rounded-[8px] border px-2 text-[13px] outline-none disabled:opacity-45";
 
 export const metaobjectsKey = (storeId: string) => [
   "metaobject-definitions",
@@ -74,23 +72,19 @@ export function MetaobjectPicker({
   }
   if (!isMixed(type)) {
     return (
-      <select
+      <OptionSelect
         aria-invalid={invalid}
         aria-label={label}
-        className={`${NATIVE_SELECT} max-w-[320px]`}
+        className="h-[34px] max-w-[320px]"
         disabled={disabled}
-        onChange={(event) =>
-          onChange(event.target.value ? [event.target.value] : [])
-        }
-        value={ids[0] ?? ""}
-      >
-        <option value="">Choose a metaobject…</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name}
-          </option>
-        ))}
-      </select>
+        onValueChange={(next) => onChange([next])}
+        options={options.map((option) => ({
+          label: option.name,
+          value: option.id,
+        }))}
+        placeholder="Choose a metaobject…"
+        value={ids[0] ?? null}
+      />
     );
   }
   return (

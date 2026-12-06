@@ -29,7 +29,7 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | done — [phase-04](phase-04-stores.md) |
 | 5 | Metafields | Metafields | `/shopify/metafields` | done — [phase-05](phase-05-metafields.md) |
 | 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | done `21dd523` — [phase-06](phase-06-graphql-console.md) |
-| 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | built, verified, not committed — [phase-07](phase-07-flows.md) |
+| 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | done `1416b24` — [phase-07](phase-07-flows.md) |
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | pending |
 | 9 | Database | Database | `/database/*` | pending |
 | 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | pending |
@@ -56,3 +56,5 @@ Phases 3–12 depend on 1 and 2 and are independent of each other.
 - Build the backend for features the boards need instead of listing them as gaps.
 - The e2e suite may point the dev server at the fake Shopify server.
 - Deleting a metafield definition lets the person choose, in the confirm, whether its stored values are deleted too.
+- Every page sits in the shared `PageFrame` column (1180px) and opens with the shared `PageTitle`; the old `PageHeader` is deleted once the last page that uses it (settings, members, access, database, functions, OMS, store OAuth callback) is redesigned. (User decision, 2026-12-06.)
+- Form controls come from the design system: `Input`, `SearchInput`, `OptionSelect` (shadcn Select), `Checkbox`, `RadioGroup`, `Switch`, `SegmentedControl`, `InputGroup`; never a native `<select>`, `<input>` or hand-drawn check box. Header store pickers use the shared `StorePicker`. (User decision, 2026-12-06.)

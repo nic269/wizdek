@@ -14,7 +14,7 @@ export default async function FlowRunsPage({
   const { flowName } = await requireFlowAccess(flowId);
 
   return (
-    <AppShellLayout>
+    <AppShellLayout width="full">
       <RunsHeader flowId={flowId} flowName={flowName} />
       <RunsPanel flowId={flowId} />
     </AppShellLayout>

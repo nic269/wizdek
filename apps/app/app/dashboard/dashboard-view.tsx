@@ -9,6 +9,7 @@ import {
   CircleCheck,
   cn,
   Database,
+  PageFrame,
   Plus,
   ShellActions,
   SquareCode,
@@ -880,12 +881,12 @@ export const DashboardView = ({ firstName }: { firstName: string }) => {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
+    <>
       {data.can("stores:manage") ? <ConnectStoreAction /> : null}
-      <div className="mx-auto flex max-w-[1120px] flex-col gap-7 px-8 pt-8 pb-16">
+      <PageFrame className="gap-7">
         <Greeting subline={subline} title={title} />
         {content}
-      </div>
-    </div>
+      </PageFrame>
+    </>
   );
 };

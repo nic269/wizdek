@@ -5,6 +5,7 @@ import {
   Check,
   ChevronsUpDown,
   cn,
+  Input,
   LoaderCircle,
   Plus,
   RAIL_BUTTON,
@@ -91,11 +92,11 @@ const CreateForm = ({
     <div className="wz-up flex flex-col gap-2 px-1.5 pt-1.5 pb-1">
       <label className="flex flex-col gap-1.5">
         <span className="text-[12.5px] font-medium">New organization</span>
-        <input
+        <Input
           aria-invalid={error ? true : undefined}
           aria-label="Organization name"
           autoFocus
-          className="border-wz-border bg-wz-panel text-wz-fg focus:border-wz-accent aria-invalid:border-wz-red h-8 rounded-[8px] border px-2.5 text-[13px] outline-0 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wz-accent)_18%,transparent)]"
+          className="h-8"
           onChange={(event) => {
             setName(event.target.value);
             clearError();

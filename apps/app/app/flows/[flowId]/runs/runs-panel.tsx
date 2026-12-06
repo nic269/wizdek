@@ -6,6 +6,8 @@ import {
   cn,
   History,
   NavTabs,
+  PageFrame,
+  PageTitle,
   ShellHeader,
   StateCard,
   TriangleAlert,
@@ -141,18 +143,9 @@ const Frame = ({
   children: ReactNode;
   flowId: string;
 }) => (
-  <div className="min-h-0 flex-1 overflow-auto">
-    <div className="mx-auto flex max-w-[1180px] flex-col gap-5 px-8 pt-7 pb-16">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
-          <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
-            Runs
-          </h1>
-          <p className="text-wz-fg-3 m-0">
-            Every run of this flow, with its per-step trace. Runs in progress
-            keep going when you leave this page.
-          </p>
-        </div>
+  <PageFrame>
+    <PageTitle
+      actions={
         <Button
           nativeButton={false}
           render={<Link href={`/flows/${flowId}`} />}
@@ -161,10 +154,12 @@ const Frame = ({
           <Workflow />
           Open the flow
         </Button>
-      </div>
-      {children}
-    </div>
-  </div>
+      }
+      description="Every run of this flow, with its per-step trace. Runs in progress keep going when you leave this page."
+      title="Runs"
+    />
+    {children}
+  </PageFrame>
 );
 
 export function RunsPanel({ flowId }: { flowId: string }) {

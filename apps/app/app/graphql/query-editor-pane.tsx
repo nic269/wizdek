@@ -17,6 +17,7 @@ import {
   Dock,
   DockSeparator,
   History,
+  Input,
   ListTree,
   LoaderCircle,
   Merge,
@@ -288,10 +289,10 @@ function SavePopover({
           Everyone in {organizationName} can open it from Saved queries.
         </span>
       </div>
-      <input
+      <Input
         aria-label="Name the current query"
         autoFocus
-        className="border-wz-border bg-wz-inset text-wz-fg focus-visible:border-wz-accent placeholder:text-wz-fg-5 h-[34px] rounded-[8px] border px-2.5 text-[13px] outline-0"
+        className="h-[34px]"
         disabled={busy}
         maxLength={120}
         onChange={(event) => setName(event.target.value)}
@@ -450,16 +451,27 @@ export function QueryEditorPane({
       <div className="graphql-editor min-h-0 flex-1">
         <QueryEditor />
       </div>
-      {variablesOpen ? (
-        <div className="border-wz-line-1 bg-wz-inset flex h-44 flex-none flex-col border-t">
-          <div className="flex h-[34px] flex-none items-center px-4 text-[12px] font-medium">
-            Variables
-          </div>
-          <div className="graphql-editor graphql-variables min-h-0 flex-1">
-            <VariableEditor />
-          </div>
+      {/*
+        The variables editor stays mounted while hidden: GraphiQL keeps one
+        Monaco editor per pane, and unmounting it leaves GraphiQL holding a
+        disposed editor that crashes the next time the pane opens.
+      */}
+      <div
+        aria-hidden={!variablesOpen}
+        className={cn(
+          "border-wz-line-1 bg-wz-inset flex flex-none flex-col overflow-hidden",
+          variablesOpen ? "h-44 border-t" : "h-0"
+        )}
+        data-testid="variables-pane"
+        inert={!variablesOpen}
+      >
+        <div className="flex h-[34px] flex-none items-center px-4 text-[12px] font-medium">
+          Variables
         </div>
-      ) : null}
+        <div className="graphql-editor graphql-variables min-h-0 flex-1">
+          <VariableEditor />
+        </div>
+      </div>
       <div
         className="absolute inset-x-0 z-10 mx-auto flex w-max max-w-[calc(100%-24px)] flex-col items-center gap-2"
         style={{ bottom: variablesOpen ? 192 : 16 }}

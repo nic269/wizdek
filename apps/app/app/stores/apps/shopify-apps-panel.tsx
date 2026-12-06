@@ -12,6 +12,8 @@ import {
   KeyRound,
   LoaderCircle,
   Lock,
+  PageFrame,
+  PageTitle,
   Plus,
   ReadOnlyBanner,
   Shimmer,
@@ -715,25 +717,20 @@ export function ShopifyAppsPanel() {
   const register = () => setDrawer({ app: null });
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-5 px-8 pt-7 pb-16">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
-            <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
-              Shopify apps
-            </h1>
-            <p className="text-wz-fg-3 m-0">
-              Apps from the Shopify Dev Dashboard that Wizdek connects stores
-              through. Used by the App credentials and OAuth methods.
-            </p>
-          </div>
-          {canManage ? (
-            <Button onClick={register}>
-              <Plus aria-hidden="true" />
-              Register app
-            </Button>
-          ) : null}
-        </div>
+    <>
+      <PageFrame>
+        <PageTitle
+          actions={
+            canManage ? (
+              <Button onClick={register}>
+                <Plus aria-hidden="true" />
+                Register app
+              </Button>
+            ) : null
+          }
+          description="Apps from the Shopify Dev Dashboard that Wizdek connects stores through. Used by the App credentials and OAuth methods."
+          title="Shopify apps"
+        />
         <StoresTabs appCount={apps.data?.length} current="apps" />
         {permissionsLoading || canManage ? null : (
           <ReadOnlyBanner>
@@ -771,7 +768,7 @@ export function ShopifyAppsPanel() {
             organizationId={organizationId}
           />
         ) : null}
-      </div>
+      </PageFrame>
       <AppDrawer
         editing={drawer?.app ?? null}
         onClose={() => setDrawer(null)}
@@ -779,6 +776,6 @@ export function ShopifyAppsPanel() {
         open={canManage && drawer !== null}
         organizationId={organizationId}
       />
-    </div>
+    </>
   );
 }

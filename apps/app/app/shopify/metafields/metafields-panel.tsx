@@ -8,9 +8,11 @@ import {
   DockConfirm,
   DockSeparator,
   Lock,
+  PageFrame,
+  PageTitle,
   Plus,
   RefreshCw,
-  Search,
+  SearchInput,
   SelectionDock,
   ShellHeader,
   StateCard,
@@ -41,7 +43,7 @@ import {
   TYPES,
   UPDATE,
 } from "./metafields-api";
-import { ResourcePicker, StorePicker } from "./metafields-header";
+import { HeaderStorePicker, ResourcePicker } from "./metafields-header";
 import { listMetaobjects } from "./metaobject-api";
 import { metaobjectsKey } from "./metaobject-picker";
 import { needsMetaobject } from "./metaobject-validation";
@@ -71,11 +73,7 @@ const Frame = ({
   overlay?: ReactNode;
 }) => (
   <div className="relative flex min-h-0 flex-1 flex-col">
-    <div className="min-h-0 flex-1 overflow-auto">
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-5 px-8 pt-7 pb-[110px]">
-        {children}
-      </div>
-    </div>
+    <PageFrame dock>{children}</PageFrame>
     {overlay}
   </div>
 );
@@ -204,7 +202,7 @@ function Workspace({
     <ShellHeader
       context={
         store ? (
-          <StorePicker onPick={pickStore} store={store} stores={stores} />
+          <HeaderStorePicker onPick={pickStore} store={store} stores={stores} />
         ) : null
       }
       crumbs={
@@ -322,24 +320,18 @@ const TitleBlock = ({
   children: ReactNode;
   resource: Resource;
 }) => (
-  <div className="flex flex-wrap items-end justify-between gap-4">
-    <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
-      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
-        {resource.label} definitions
-      </h1>
-      <p className="text-wz-fg-3 m-0">
-        Manage definitions for one store. Create several fields in one pass,
-        without opening a separate form for each.
+  <PageTitle
+    actions={children}
+    description="Manage definitions for one store. Create several fields in one pass, without opening a separate form for each."
+    title={`${resource.label} definitions`}
+  >
+    {canMutate ? null : (
+      <p className="text-wz-fg-4 m-0 text-[12.5px]">
+        Read-only: creating, editing and deleting needs the graphql:mutate
+        permission.
       </p>
-      {canMutate ? null : (
-        <p className="text-wz-fg-4 m-0 text-[12.5px]">
-          Read-only: creating, editing and deleting needs the graphql:mutate
-          permission.
-        </p>
-      )}
-    </div>
-    <div className="flex items-center gap-2">{children}</div>
-  </div>
+    )}
+  </PageTitle>
 );
 
 const Toolbar = ({
@@ -356,17 +348,13 @@ const Toolbar = ({
   search: string;
 }) => (
   <div className="flex items-center gap-2">
-    <label className="bg-wz-panel border-wz-border text-wz-fg-4 focus-within:border-wz-accent flex h-[34px] w-[320px] max-w-full items-center gap-2 rounded-[8px] border px-2.5">
-      <Search aria-hidden="true" className="size-[15px] flex-none" />
-      <input
-        aria-label="Search definitions"
-        className="text-wz-fg placeholder:text-wz-fg-5 min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-0"
-        onChange={(event) => onSearch(event.target.value)}
-        placeholder="Search name or namespace.key"
-        type="search"
-        value={search}
-      />
-    </label>
+    <SearchInput
+      aria-label="Search definitions"
+      className="h-[34px] w-[320px] max-w-full"
+      onChange={(event) => onSearch(event.target.value)}
+      placeholder="Search name or namespace.key"
+      value={search}
+    />
     <Button
       aria-label="Refresh definitions"
       className="wz-tip size-[34px] p-0"

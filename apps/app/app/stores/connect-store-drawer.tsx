@@ -15,6 +15,12 @@ import {
   LoaderCircle,
 } from "@repo/design-system";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@repo/design-system/components/ui/input-group";
+import {
   Sheet,
   SheetBody,
   SheetContent,
@@ -27,6 +33,7 @@ import { Textarea } from "@repo/design-system/components/ui/textarea";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
+import { OptionSelect } from "../lib/option-select";
 import { useShopifyApps } from "../lib/queries";
 import {
   type ConnectMethod,
@@ -219,21 +226,20 @@ const AppSelect = ({
           first.
         </p>
       ) : (
-        <select
-          className="bg-wz-panel border-wz-border text-wz-fg focus-visible:border-wz-accent h-9 w-full rounded-[8px] border px-2.5 outline-none"
+        <OptionSelect
+          className="h-9"
           id={id}
-          onChange={(event) => onChange(event.target.value)}
-          value={appId}
-        >
-          {apps.map((app) => (
-            <option key={app.id} value={app.id}>
-              {app.name} ·{" "}
-              {app.tokenMode === "EXPIRING"
+          onValueChange={onChange}
+          options={apps.map((app) => ({
+            label: `${app.name} · ${
+              app.tokenMode === "EXPIRING"
                 ? "expiring tokens"
-                : "non-expiring tokens"}
-            </option>
-          ))}
-        </select>
+                : "non-expiring tokens"
+            }`,
+            value: app.id,
+          }))}
+          value={appId || null}
+        />
       )}
     </div>
   );
@@ -252,26 +258,23 @@ const DomainField = ({
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Shop domain</Label>
-      <div
-        className={cn(
-          "bg-wz-panel border-wz-border focus-within:border-wz-accent flex h-9 items-center overflow-hidden rounded-[8px] border focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wz-accent)_18%,transparent)]",
-          error && "border-wz-red"
-        )}
-      >
-        <input
+      <InputGroup className="h-9">
+        <InputGroupInput
           aria-invalid={Boolean(error)}
           autoComplete="off"
-          className="text-wz-fg h-full min-w-0 flex-1 border-0 bg-transparent px-2.5 font-mono text-[13px] outline-none"
+          className="font-mono text-[13px]"
           id={id}
           onChange={(event) => onChange(event.target.value)}
           placeholder="your-store"
           spellCheck={false}
           value={value}
         />
-        <span className="border-wz-active bg-wz-subtle text-wz-fg-4 flex h-full items-center border-l px-2.5 font-mono text-[13px]">
-          {SHOPIFY_SUFFIX}
-        </span>
-      </div>
+        <InputGroupAddon align="inline-end">
+          <InputGroupText className="font-mono text-[13px]">
+            {SHOPIFY_SUFFIX}
+          </InputGroupText>
+        </InputGroupAddon>
+      </InputGroup>
       <FieldError>{error}</FieldError>
     </div>
   );

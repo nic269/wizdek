@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Flows" };
 
 export default function FlowsPage() {
   return (
-    <AppShellLayout>
+    <AppShellLayout width="full">
       <Suspense>
         <FlowsPanel />
       </Suspense>

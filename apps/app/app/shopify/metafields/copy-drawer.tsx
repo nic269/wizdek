@@ -2,6 +2,10 @@
 
 import { Button, cn, EnvPill, LoaderCircle, toast } from "@repo/design-system";
 import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@repo/design-system/components/ui/radio-group";
+import {
   Sheet,
   SheetBody,
   SheetContent,
@@ -14,6 +18,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { plural } from "../../lib/format";
+import { OptionSelect } from "../../lib/option-select";
 import type { Store } from "../../lib/queries";
 import {
   buildCopyInput,
@@ -32,7 +37,6 @@ import {
   runMutation,
 } from "./metafields-api";
 import { listMetaobjects, type MetaobjectDefinition } from "./metaobject-api";
-import { NATIVE_SELECT } from "./metaobject-picker";
 import { needsMetaobject } from "./metaobject-validation";
 import { resourceCountsKey } from "./resources";
 
@@ -143,61 +147,54 @@ function CopyForm({
               Connect another store to copy definitions to it.
             </span>
           )}
-          {destinations.map((store, index) => {
-            const query = existing[index];
-            const connected = store.status === "CONNECTED";
-            const chosen = store.id === targetId;
-            let note = "Checking…";
-            if (!connected) {
-              note = "Reconnect this store first";
-            } else if (query?.error) {
-              note = "Couldn't check this store";
-            } else if (query?.data) {
-              const matches = query.data.filter((item) =>
-                keys.has(definitionKey(item))
-              ).length;
-              note = matches
-                ? `${plural(matches, "matching definition")} already there`
-                : "No matching definitions";
-            }
-            return (
-              <label
-                className={cn(
-                  "bg-wz-panel border-wz-border text-wz-fg has-focus-visible:ring-wz-accent flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2.5 has-focus-visible:ring-2 has-disabled:cursor-not-allowed has-disabled:opacity-50",
-                  chosen &&
-                    "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]"
-                )}
-                key={store.id}
-              >
-                <input
-                  checked={chosen}
-                  className="sr-only"
-                  disabled={!connected || phase === "busy"}
-                  name="copy-destination"
-                  onChange={() => {
-                    setTargetId(store.id);
-                    setPhase("idle");
-                  }}
-                  type="radio"
-                  value={store.id}
-                />
-                <span
-                  aria-hidden="true"
+          <RadioGroup
+            className="gap-2"
+            onValueChange={(next) => {
+              setTargetId(String(next));
+              setPhase("idle");
+            }}
+            value={targetId}
+          >
+            {destinations.map((store, index) => {
+              const query = existing[index];
+              const connected = store.status === "CONNECTED";
+              const chosen = store.id === targetId;
+              let note = "Checking…";
+              if (!connected) {
+                note = "Reconnect this store first";
+              } else if (query?.error) {
+                note = "Couldn't check this store";
+              } else if (query?.data) {
+                const matches = query.data.filter((item) =>
+                  keys.has(definitionKey(item))
+                ).length;
+                note = matches
+                  ? `${plural(matches, "matching definition")} already there`
+                  : "No matching definitions";
+              }
+              return (
+                // biome-ignore lint/a11y/noLabelWithoutControl: the RadioGroupItem inside is the control; the whole card selects it.
+                <label
                   className={cn(
-                    "size-4 flex-none rounded-full",
-                    chosen
-                      ? "shadow-[inset_0_0_0_5px_var(--wz-pri)]"
-                      : "shadow-[inset_0_0_0_1px_var(--wz-faint)]"
+                    "bg-wz-panel border-wz-border text-wz-fg has-focus-visible:ring-wz-accent flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2.5 has-focus-visible:ring-2 has-disabled:cursor-not-allowed has-disabled:opacity-50",
+                    chosen &&
+                      "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]"
                   )}
-                />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium">{store.name}</span>
-                  <span className="text-wz-fg-4 text-[12px]">{note}</span>
-                </span>
-                <EnvPill environment={store.environment} short />
-              </label>
-            );
-          })}
+                  key={store.id}
+                >
+                  <RadioGroupItem
+                    disabled={!connected || phase === "busy"}
+                    value={store.id}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-medium">{store.name}</span>
+                    <span className="text-wz-fg-4 text-[12px]">{note}</span>
+                  </span>
+                  <EnvPill environment={store.environment} short />
+                </label>
+              );
+            })}
+          </RadioGroup>
         </fieldset>
         {target ? (
           <CopyPreview
@@ -551,31 +548,29 @@ function CopyPreview({
                         (item) => item.id === key || item.type === key
                       )?.name ?? key;
                     return (
-                      <select
+                      <OptionSelect
                         aria-invalid={!mappings[key]}
                         aria-label={
                           keys.length === 1
                             ? `Destination metaobject for ${definition.name}`
                             : `Destination for ${sourceType} in ${definition.name}`
                         }
-                        className={cn(NATIVE_SELECT, "h-8 text-[12.5px]")}
+                        className="h-8 text-[12.5px]"
                         disabled={phase === "busy"}
                         key={key}
-                        onChange={(event) =>
+                        onValueChange={(next) =>
                           setOverrides((current) => ({
                             ...current,
-                            [key]: event.target.value,
+                            [key]: next,
                           }))
                         }
-                        value={mappings[key] ?? ""}
-                      >
-                        <option value="">Choose a metaobject…</option>
-                        {data.targetMeta.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={data.targetMeta.map((item) => ({
+                          label: item.name,
+                          value: item.id,
+                        }))}
+                        placeholder="Choose a metaobject…"
+                        value={mappings[key] || null}
+                      />
                     );
                   })}
                 </span>

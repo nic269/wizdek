@@ -30,6 +30,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { plural } from "../lib/format";
+import { OptionSelect } from "../lib/option-select";
 import { checkStore } from "./store-actions";
 import { type StoreEditDraft, useStoreEditDraft } from "./store-edit-draft";
 import {
@@ -356,28 +357,22 @@ const ApiVersionField = ({
       <label className="text-[13px] font-medium" htmlFor={id}>
         API version
       </label>
-      <select
-        className="bg-wz-panel border-wz-border text-wz-fg focus-visible:border-wz-accent h-9 w-full min-w-0 rounded-[8px] border px-2 text-[13px] outline-none disabled:opacity-60"
+      <OptionSelect
+        className="h-9"
         disabled={disabled || !draft.canEditVersion}
         id={id}
-        onChange={(event) => draft.change("apiVersion", event.target.value)}
-        value={value}
-      >
-        {options.map((option) => {
+        onValueChange={(next) => draft.change("apiVersion", next)}
+        options={options.map((option) => {
           let note = "";
           if (option.handle === newest) {
             note = " · latest";
           } else if (!option.supported) {
             note = " · unsupported";
           }
-          return (
-            <option key={option.handle} value={option.handle}>
-              {option.handle}
-              {note}
-            </option>
-          );
+          return { label: `${option.handle}${note}`, value: option.handle };
         })}
-      </select>
+        value={value}
+      />
     </div>
   );
 };

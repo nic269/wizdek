@@ -9,6 +9,9 @@ import {
   cn,
   Download,
   EnvPill,
+  PAGE_COLUMN,
+  PageFrame,
+  PageTitle,
   RotateCcw,
   SegmentedControl,
   Shimmer,
@@ -111,7 +114,7 @@ const startedBy = (detail: RunDetail, definition: FlowDefinitionValue) => {
 };
 
 const TraceSkeleton = () => (
-  <div className="flex flex-1 flex-col gap-3 px-7 py-6" role="status">
+  <div className={cn(PAGE_COLUMN, "gap-3")} role="status">
     <span className="sr-only">Loading run</span>
     <Shimmer className="w-48" />
     <Shimmer className="h-16 w-full max-w-[840px]" />
@@ -413,7 +416,7 @@ const TraceError = ({
   flowId: string;
   onRetry: () => void;
 }) => (
-  <div className="mx-auto w-full max-w-[900px] px-7 py-6">
+  <div className={PAGE_COLUMN}>
     <StateCard
       actions={
         <>
@@ -491,21 +494,21 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
   return (
     <RunOverlayContext.Provider value={overlays}>
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-auto">
-          <div className="mx-auto flex max-w-[900px] flex-col gap-[18px] px-7 pt-[22px] pb-12">
-            <Button
-              className="h-auto self-start p-0 text-[13px]"
-              nativeButton={false}
-              render={<Link href={`/flows/${flowId}/runs`} />}
-              variant="link"
-            >
-              <ArrowLeft />
-              All runs
-            </Button>
-            <div className="flex items-center gap-3">
-              <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
-                Run #{run.number}
-              </h1>
+        <PageFrame>
+          <Button
+            className="h-auto self-start p-0 text-[13px]"
+            nativeButton={false}
+            render={<Link href={`/flows/${flowId}/runs`} />}
+            variant="link"
+          >
+            <ArrowLeft />
+            All runs
+          </Button>
+          <PageTitle
+            actions={
+              <RunActions canRun={canRun} detail={detail} runId={runId} />
+            }
+            adornment={
               <span
                 className={cn(
                   "inline-flex h-5 items-center gap-[5px] rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
@@ -522,52 +525,52 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
                 />
                 {tone.short}
               </span>
-              <span className="flex-1" />
-              <RunActions canRun={canRun} detail={detail} runId={runId} />
+            }
+            className="items-center"
+            title={`Run #${run.number}`}
+          />
+          <TraceMeta definition={canvas.definition} detail={detail} />
+          <SummaryBar
+            onSeeErrors={() => {
+              setFilter("FAILED");
+              setSelectedStep(null);
+            }}
+            totals={totals}
+          />
+          <StopNote detail={detail} />
+          <RunOutputs detail={detail} runId={runId} />
+          <section
+            aria-label="Steps"
+            className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border"
+          >
+            <div className="flex items-center gap-2.5 py-2.5 pr-3 pl-4">
+              <h2 className="m-0 flex-1 text-[15px] font-semibold">Steps</h2>
+              <SegmentedControl
+                aria-label="View"
+                onValueChange={setView}
+                options={[
+                  { label: "Timeline", value: "timeline" },
+                  { label: "On canvas", value: "canvas" },
+                ]}
+                value={view}
+              />
             </div>
-            <TraceMeta definition={canvas.definition} detail={detail} />
-            <SummaryBar
-              onSeeErrors={() => {
-                setFilter("FAILED");
-                setSelectedStep(null);
-              }}
-              totals={totals}
-            />
-            <StopNote detail={detail} />
-            <RunOutputs detail={detail} runId={runId} />
-            <section
-              aria-label="Steps"
-              className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border"
-            >
-              <div className="flex items-center gap-2.5 py-2.5 pr-3 pl-4">
-                <h2 className="m-0 flex-1 text-[15px] font-semibold">Steps</h2>
-                <SegmentedControl
-                  aria-label="View"
-                  onValueChange={setView}
-                  options={[
-                    { label: "Timeline", value: "timeline" },
-                    { label: "On canvas", value: "canvas" },
-                  ]}
-                  value={view}
-                />
-              </div>
-              {view === "timeline" ? (
-                <RunTimeline
-                  nodes={detail.nodes}
-                  onSelectStep={setSelectedStep}
-                  selectedStep={selectedStep}
-                  steps={steps}
-                />
-              ) : (
-                <TraceCanvas
-                  canvas={canvas}
-                  onSelectStep={setSelectedStep}
-                  selectedStep={selectedStep}
-                />
-              )}
-            </section>
-          </div>
-        </div>
+            {view === "timeline" ? (
+              <RunTimeline
+                nodes={detail.nodes}
+                onSelectStep={setSelectedStep}
+                selectedStep={selectedStep}
+                steps={steps}
+              />
+            ) : (
+              <TraceCanvas
+                canvas={canvas}
+                onSelectStep={setSelectedStep}
+                selectedStep={selectedStep}
+              />
+            )}
+          </section>
+        </PageFrame>
         <RunItemsPanel
           counts={scopedCounts}
           filter={filter}

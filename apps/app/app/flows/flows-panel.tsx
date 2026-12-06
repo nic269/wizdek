@@ -6,7 +6,10 @@ import {
   Button,
   cn,
   Ellipsis,
+  Input,
   LoaderCircle,
+  PageFrame,
+  PageTitle,
   PencilLine,
   Plus,
   RotateCcw,
@@ -83,9 +86,6 @@ const LAST_RUN_TONES: Record<LastRunTone, { dot: string; text: string }> = {
   red: { dot: "bg-wz-red", text: "text-wz-red-3" },
 };
 
-const INPUT =
-  "border-wz-border bg-wz-inset text-wz-fg placeholder:text-wz-fg-5 focus-visible:border-wz-accent aria-invalid:border-wz-red h-8 rounded-[8px] border px-2.5 text-[13px] outline-0";
-
 /** Lights one row for a moment, after it was created, renamed or moved. */
 const useFlash = () => {
   const [flash, setFlash] = useState<string | null>(null);
@@ -111,18 +111,11 @@ const useFlash = () => {
 };
 
 const TitleBlock = ({ action }: { action: ReactNode }) => (
-  <div className="flex flex-wrap items-end justify-between gap-4">
-    <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
-      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
-        Flows
-      </h1>
-      <p className="text-wz-fg-3 m-0">
-        Automations that run against a connected store, one item at a time, with
-        a full per-step trace.
-      </p>
-    </div>
-    <div className="flex items-center gap-2">{action}</div>
-  </div>
+  <PageTitle
+    actions={action}
+    description="Automations that run against a connected store, one item at a time, with a full per-step trace."
+    title="Flows"
+  />
 );
 
 function NewFlow({
@@ -180,11 +173,11 @@ function NewFlow({
   };
   return (
     <form className="wz-up flex items-center gap-1.5" onSubmit={submit}>
-      <input
+      <Input
         aria-invalid={tried && !name.trim()}
         aria-label="Name for a new flow"
         autoFocus
-        className={cn(INPUT, "w-[220px]")}
+        className="h-8 w-[220px]"
         maxLength={120}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {
@@ -253,10 +246,10 @@ function RenameField({
   };
   return (
     <form className="flex items-center gap-1.5 py-3" onSubmit={submit}>
-      <input
+      <Input
         aria-label="Rename flow"
         autoFocus
-        className={cn(INPUT, "min-w-0 flex-1")}
+        className="h-8 min-w-0 flex-1"
         disabled={busy}
         maxLength={120}
         onChange={(event) => setName(event.target.value)}
@@ -423,11 +416,7 @@ function FlowRow({
 }
 
 const Frame = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-auto">
-    <div className="mx-auto flex max-w-[1180px] flex-col gap-5 px-8 pt-7 pb-16">
-      {children}
-    </div>
-  </div>
+  <PageFrame>{children}</PageFrame>
 );
 
 export function FlowsPanel() {

@@ -3,6 +3,7 @@
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import { Button, cn, LoaderCircle, toast } from "@repo/design-system";
 import { useEffect, useState } from "react";
+import { OptionSelect } from "../../lib/option-select";
 import { useStores } from "../../lib/queries";
 
 export type Activation = Awaited<
@@ -156,22 +157,18 @@ export function ActivationPopover({
         {startsByItself && canManage ? (
           <>
             <div className="flex gap-2">
-              <select
+              <OptionSelect
                 aria-label="Store to activate on"
-                className="border-wz-border bg-wz-panel text-wz-fg focus:border-wz-accent h-8 min-w-0 flex-1 rounded-[8px] border px-2 text-[13px] outline-0"
+                className="h-8 min-w-0 flex-1"
                 disabled={options.length === 0}
-                onChange={(event) => setStoreId(event.target.value)}
-                value={chosen?.id ?? ""}
-              >
-                {options.length === 0 ? (
-                  <option value="">No other connected store</option>
-                ) : null}
-                {options.map((store) => (
-                  <option key={store.id} value={store.id}>
-                    {store.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setStoreId}
+                options={options.map((store) => ({
+                  label: store.name,
+                  value: store.id,
+                }))}
+                placeholder="No other connected store"
+                value={chosen?.id ?? null}
+              />
               <Button
                 aria-busy={busy === `activate-${chosen?.id}`}
                 className="min-w-[104px]"

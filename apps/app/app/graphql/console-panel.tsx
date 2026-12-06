@@ -2,14 +2,14 @@
 
 import { useGraphiQL, useOperationsEditorState } from "@graphiql/react";
 import {
-  Check,
   ChevronDown,
   ChevronRight,
   cn,
-  Search,
+  SearchInput,
   Star,
   X,
 } from "@repo/design-system";
+import { Checkbox } from "@repo/design-system/components/ui/checkbox";
 import {
   type GraphQLArgument,
   type GraphQLField,
@@ -169,27 +169,24 @@ function DocsView({ schema }: { schema: GraphQLSchema | null }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-3.5 pt-3 pb-5">
-      <label className="border-wz-border bg-wz-panel text-wz-fg-4 focus-within:border-wz-accent flex h-8 items-center gap-2 rounded-[8px] border px-2.5">
-        <Search aria-hidden="true" className="size-3.5 flex-none" />
-        <input
-          aria-label="Search the schema"
-          className="text-wz-fg min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-0"
-          onChange={(event) => {
-            const { value } = event.target;
-            setSearch(value);
-            // Searching from a field searches the type it belongs to.
-            if (top?.kind === "field") {
-              setPath((current) => current.slice(0, -1));
-            } else if (!top && schema?.getQueryType()) {
-              setPath([
-                { kind: "type", name: schema.getQueryType()?.name ?? "" },
-              ]);
-            }
-          }}
-          placeholder={`Search ${scope}…`}
-          value={search}
-        />
-      </label>
+      <SearchInput
+        aria-label="Search the schema"
+        className="h-8 flex-none"
+        onChange={(event) => {
+          const { value } = event.target;
+          setSearch(value);
+          // Searching from a field searches the type it belongs to.
+          if (top?.kind === "field") {
+            setPath((current) => current.slice(0, -1));
+          } else if (!top && schema?.getQueryType()) {
+            setPath([
+              { kind: "type", name: schema.getQueryType()?.name ?? "" },
+            ]);
+          }
+        }}
+        placeholder={`Search ${scope}…`}
+        value={search}
+      />
       <nav
         aria-label="Schema path"
         className="flex flex-wrap items-center gap-1 text-[12px]"
@@ -429,31 +426,17 @@ function ExplorerRow({
   const pad = { paddingLeft: `${8 + depth * 14}px` };
   if (field.leaf) {
     return (
-      // biome-ignore lint/a11y/useSemanticElements: A tree row drawn as the board's check box; it stays a button for the row's hover and focus.
-      <button
-        aria-checked={selected}
-        className={cn(TREE_ROW, "gap-2")}
-        onClick={onToggle}
-        role="checkbox"
-        style={pad}
-        type="button"
-      >
-        <span
-          className={cn(
-            "grid size-3.5 flex-none place-items-center rounded-[4px]",
-            selected
-              ? "bg-wz-accent text-white"
-              : "shadow-[inset_0_0_0_1.5px_var(--wz-faint)]"
-          )}
-        >
-          {selected ? (
-            <Check aria-hidden="true" className="size-2.5 stroke-[3]" />
-          ) : null}
-        </span>
+      <label className={cn(TREE_ROW, "cursor-pointer gap-2")} style={pad}>
+        <Checkbox
+          aria-label={field.name}
+          checked={selected}
+          className="size-3.5 rounded-[4px]"
+          onCheckedChange={onToggle}
+        />
         <span className={selected ? "text-wz-fg" : "text-wz-fg-4"}>
           {field.name}
         </span>
-      </button>
+      </label>
     );
   }
   const Chevron = expanded ? ChevronDown : ChevronRight;
