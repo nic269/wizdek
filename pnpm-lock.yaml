@@ -135,9 +135,6 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1063.0
         version: 3.1063.0
-      '@graphiql/plugin-explorer':
-        specifier: ^5.1.5
-        version: 5.1.5(@graphiql/react@0.39.1(@types/node@26.1.0)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(graphql@16.14.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@graphiql/react':
         specifier: 0.39.1
         version: 0.39.1(@types/node@26.1.0)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7))
@@ -1680,14 +1677,6 @@ packages:
     peerDependencies:
       '@graphiql/react': ^0.39.0
       graphql: ^15.5.0 || ^16.0.0 || ^17.0.0
-      react: ^18 || ^19
-      react-dom: ^18 || ^19
-
-  '@graphiql/plugin-explorer@5.1.5':
-    resolution: {integrity: sha512-JzidX414tKvujkBj1q+laOOfV6H2D77SOYutNjFWMfpX2mEn0Be5iguqlBZrgZFTNfd1F9FKmK8Jc0ehOIKtiw==}
-    peerDependencies:
-      '@graphiql/react': ^0.39.0
-      graphql: ^15.5.0 || ^16.0.0 || ^17.0.0-alpha.2
       react: ^18 || ^19
       react-dom: ^18 || ^19
 
@@ -4342,13 +4331,6 @@ packages:
   grammex@3.1.12:
     resolution: {integrity: sha512-6ufJOsSA7LcQehIJNCO7HIBykfM7DXQual0Ny780/DEcJIpBlHRvcqEBWGPYd7hrXL2GJ3oJI1MIhaXjWmLQOQ==}
 
-  graphiql-explorer@0.9.0:
-    resolution: {integrity: sha512-fZC/wsuatqiQDO2otchxriFO0LaWIo/ovF/CQJ1yOudmY0P7pzDiP+l9CEHUiWbizk3e99x6DQG4XG1VxA+d6A==}
-    peerDependencies:
-      graphql: ^0.6.0 || ^0.7.0 || ^0.8.0-b || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0
-      react: ^15.6.0 || ^16.0.0
-      react-dom: ^15.6.0 || ^16.0.0
-
   graphiql@5.4.0:
     resolution: {integrity: sha512-8wmv8T1KqvKWm77ws3hkncio/dSkWlgrslee6GBgiN2h/x0LQNDn4jgG2OGPWiss/Gl5GHyH74kfeqDjcCXWRg==}
     peerDependencies:
@@ -6517,14 +6499,6 @@ snapshots:
       - '@types/react'
       - immer
       - use-sync-external-store
-
-  '@graphiql/plugin-explorer@5.1.5(@graphiql/react@0.39.1(@types/node@26.1.0)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(graphql@16.14.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
-    dependencies:
-      '@graphiql/react': 0.39.1(@types/node@26.1.0)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7))
-      graphiql-explorer: 0.9.0(graphql@16.14.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      graphql: 16.14.2
-      react: 19.2.7
-      react-dom: 19.2.7(react@19.2.7)
 
   '@graphiql/plugin-history@0.4.4(@graphiql/react@0.39.1(@types/node@26.1.0)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(@types/node@26.1.0)(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7))':
     dependencies:
@@ -8927,12 +8901,6 @@ snapshots:
   graceful-fs@4.2.11: {}
 
   grammex@3.1.12: {}
-
-  graphiql-explorer@0.9.0(graphql@16.14.2)(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
-    dependencies:
-      graphql: 16.14.2
-      react: 19.2.7
-      react-dom: 19.2.7(react@19.2.7)
 
   graphiql@5.4.0(@types/node@26.1.0)(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(graphql@16.14.2)(immer@11.1.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)):
     dependencies:

@@ -2,187 +2,304 @@
 
 import "graphiql/setup-workers/webpack";
 import "graphiql/style.css";
-import "@graphiql/plugin-explorer/style.css";
 import "./graphql-console.css";
-import { explorerPlugin } from "@graphiql/plugin-explorer";
 import {
-  KEY_MAP,
-  ToolbarButton,
+  GraphiQLProvider,
   useGraphiQL,
   useGraphiQLActions,
   useOperationsEditorState,
+  useTheme,
 } from "@graphiql/react";
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
-  Bookmark,
   Braces,
   Button,
-  buttonVariants,
-  CopyAction,
-  EmptyState,
-  ErrorAlert,
-  IdentityChip,
-  notifyAction,
-  Shimmer,
+  ShellHeader,
+  StateCard,
   TriangleAlert,
+  toast,
 } from "@repo/design-system";
-import {
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/design-system/components/ui/alert-dialog";
-import { GraphiQL, type GraphiQLProps, HISTORY_PLUGIN } from "graphiql";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  type ComponentProps,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
 import { GRAPHQL_EDITOR_THEMES } from "../lib/editor-themes";
-import { useStores } from "../lib/queries";
+import { type Store, useStores } from "../lib/queries";
 import { useAppTheme } from "../lib/use-app-theme";
-import type { Store } from "../stores/store-labels";
+import { sortVersions } from "../stores/store-labels";
+import { setConsoleBridge } from "./console-bridge";
+import { type ApiVersion, ConsoleHeader } from "./console-header";
+import { type HistoryEntry, useConsoleHistory } from "./console-history";
+import {
+  ConsolePanel,
+  DocsPanel,
+  ExplorerPanel,
+  HistoryPanel,
+  type PanelId,
+} from "./console-panel";
 import { createConsoleStorage } from "./console-storage";
-import { type ApiVersion, ConsoleToolbar } from "./console-toolbar";
 import { WizdekEditorTheme } from "./editor-theme";
-import { type OperationKind, operationOf } from "./operation-kind";
-import { ResponseStatusBar } from "./response-status-bar";
-import { createSavedQueriesPlugin } from "./saved-queries-plugin";
+import { operationOf } from "./operation-kind";
+import { QueryEditorPane, type RunPhase } from "./query-editor-pane";
+import { ResponsePane, type TabOutcome } from "./response-pane";
+import {
+  type SavedQuery,
+  savedQueriesKey,
+  useSavedQueries,
+} from "./saved-queries";
 import {
   type ExecutionOutcome,
+  type SentRun,
   useConsoleFetcher,
 } from "./use-console-fetcher";
 
-type Plugin = NonNullable<GraphiQLProps["plugins"]>[number];
-
 const SELECTED_STORE_KEY = "selected-store";
 const COST_DEBUG_KEY = "cost-debug";
-const DEFAULT_QUERY = `# Pick fields in the Explorer on the left, or write a query here.
-query ShopName {
+const PANEL_KEY = "panel";
+const VARIABLES_KEY = "variables-open";
+const SIDEBAR_COLLAPSED_KEY = "wizdek.sidebar-collapsed";
+const CRUMBS = [{ label: "Shopify" }, { label: "GraphQL console" }];
+const DEFAULT_QUERY = `query ShopName {
   shop {
     name
   }
 }
 `;
-
-/** Reads the operation about to run, so the Run button can show its risk. */
-function RunToneWatcher({
-  onChange,
-}: {
-  onChange: (kind: OperationKind) => void;
-}) {
-  const [query] = useOperationsEditorState();
-  const operationName = useGraphiQL((state) => state.operationName);
-  const { kind } = operationOf(query, operationName);
-  useEffect(() => onChange(kind), [kind, onChange]);
-  return null;
-}
-
-function StatusFooter(
-  props: Omit<ComponentProps<typeof ResponseStatusBar>, "running">
-) {
-  const running = useGraphiQL((state) => state.isFetching);
-  return <ResponseStatusBar {...props} running={running} />;
-}
-
-/** Opens the Saved queries panel, where the current query is saved. */
-function SaveQueryButton({ plugin }: { plugin: Plugin }) {
-  const { setVisiblePlugin } = useGraphiQLActions();
-  return (
-    <ToolbarButton label="Save query" onClick={() => setVisiblePlugin(plugin)}>
-      <Bookmark aria-hidden="true" className="graphiql-toolbar-icon" />
-    </ToolbarButton>
-  );
-}
-
-function CopyQueryButton() {
-  const queryEditor = useGraphiQL((state) => state.queryEditor);
-  return (
-    <CopyAction
-      disabled={!queryEditor}
-      iconOnly
-      label={`Copy query (${KEY_MAP.copyQuery.key})`}
-      onCopy={() =>
-        navigator.clipboard.writeText(queryEditor?.getValue() ?? "")
-      }
-    />
-  );
-}
+/** How long the Run button shows the last result before it reads Run again. */
+const RESULT_MS = 2200;
+const FLASH_MS = 700;
+const FRESH_MS = 2200;
+const PANELS: readonly PanelId[] = ["docs", "explorer", "history"];
 
 interface PendingConfirmation {
   operationName: string | null;
   resolve: (confirmed: boolean) => void;
 }
 
-const MutationConfirm = ({
-  onAnswer,
-  pending,
-  store,
-}: {
-  onAnswer: (confirmed: boolean) => void;
-  pending: PendingConfirmation | null;
-  store: Store | undefined;
-}) => (
-  <AlertDialog
-    onOpenChange={(open) => {
-      if (!open) {
-        onAnswer(false);
+type Storage = ReturnType<typeof createConsoleStorage>;
+
+const readPanel = (storage: Storage): PanelId | null => {
+  const stored = storage.getItem(PANEL_KEY);
+  if (stored === "none") {
+    return null;
+  }
+  return PANELS.find((panel) => panel === stored) ?? "explorer";
+};
+
+const sidebarCollapsed = () => {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const sameText = (a: string, b: string) => a.trim() === b.trim();
+
+/** The Run button's face after a run: its time, or how many errors. */
+const phaseOf = (outcome: ExecutionOutcome): RunPhase => {
+  if (outcome.kind === "refused") {
+    return outcome.canceled ? { kind: "idle" } : { errors: 1, kind: "error" };
+  }
+  const { graphqlErrorCount, httpStatus } = outcome.result;
+  const failed = httpStatus < 200 || httpStatus >= 300;
+  if (graphqlErrorCount > 0 || failed) {
+    return { errors: Math.max(1, graphqlErrorCount), kind: "error" };
+  }
+  return { kind: "ok", time: `${outcome.durationMs} ms` };
+};
+
+/** Keeps GraphiQL's light or dark editor in step with the app's theme. */
+function ThemeSync({ mode }: { mode: "dark" | "light" }) {
+  const { setTheme } = useTheme();
+  useEffect(() => setTheme(mode), [mode, setTheme]);
+  return <WizdekEditorTheme mode={mode} />;
+}
+
+/**
+ * Opens a query in a tab: the tab that already holds the same text, or a new
+ * one. A new tab starts from GraphiQL's default, so the text is written in
+ * once it is active.
+ */
+const useOpenInTab = () => {
+  const tabs = useGraphiQL((state) => state.tabs);
+  const queryEditor = useGraphiQL((state) => state.queryEditor);
+  const variableEditor = useGraphiQL((state) => state.variableEditor);
+  const { addTab, changeTab } = useGraphiQLActions();
+  return useCallback(
+    ({ query, variables }: { query: string; variables: string }) => {
+      const index = tabs.findIndex((tab) => sameText(tab.query ?? "", query));
+      if (index >= 0) {
+        changeTab(index);
+        return;
       }
-    }}
-    open={pending !== null}
-  >
-    <AlertDialogContent>
-      <AlertDialogHeader className="border-b-0 pb-0">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-lg bg-(--status-danger-bg) text-(--status-danger-fg)">
-            <TriangleAlert className="size-4" />
-          </span>
-          <AlertDialogTitle>Run mutation on production?</AlertDialogTitle>
-        </div>
-        <AlertDialogDescription className="text-sm">
-          <span className="text-foreground tabular-nums">
-            {pending?.operationName ?? "This mutation"}
-          </span>{" "}
-          will write to live data. This can't be undone from wizdek.
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      {store ? (
-        <AlertDialogBody className="pt-3">
-          <div className="rounded-menu flex items-center gap-2.5 border border-(--alert-danger-border) bg-[#fdf6f5] px-3 py-2.5">
-            <IdentityChip id={store.id} name={store.name} size={26} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm leading-[1.3] font-semibold">
-                {store.name}
-              </span>
-              <span className="text-muted-foreground block truncate text-xs leading-[1.3] tabular-nums">
-                {store.shopDomain}
-              </span>
-            </span>
-            <span className="rounded-[3px] bg-(--status-danger-fg) px-[5px] py-[3px] text-xs leading-none font-semibold tracking-[0.06em] text-white tabular-nums">
-              PROD
-            </span>
-          </div>
-        </AlertDialogBody>
+      addTab();
+      queryEditor?.setValue(query);
+      variableEditor?.setValue(variables);
+    },
+    [addTab, changeTab, queryEditor, tabs, variableEditor]
+  );
+};
+
+function Workspace({
+  activeTabRef,
+  apiVersion,
+  confirming,
+  costDebug,
+  history,
+  onAnswerConfirm,
+  onCostDebugChange,
+  outcomes,
+  phase,
+  savedQueries,
+  onSave,
+  storage,
+  organizationName,
+  store,
+  flash,
+}: {
+  activeTabRef: RefObject<string | null>;
+  apiVersion: string;
+  confirming: PendingConfirmation | null;
+  costDebug: boolean;
+  flash: boolean;
+  history: ReturnType<typeof useConsoleHistory>;
+  onAnswerConfirm: (confirmed: boolean) => void;
+  onCostDebugChange: (next: boolean) => void;
+  onSave: (input: {
+    name: string;
+    query: string;
+    variables: string;
+  }) => Promise<boolean>;
+  organizationName: string;
+  outcomes: Readonly<Record<string, TabOutcome>>;
+  phase: RunPhase;
+  savedQueries: readonly SavedQuery[] | undefined;
+  storage: Storage;
+  store: Store;
+}) {
+  const [panel, setPanel] = useState<PanelId | null>(() => readPanel(storage));
+  const [variablesOpen, setVariablesOpen] = useState(
+    () => storage.getItem(VARIABLES_KEY) !== "0"
+  );
+  const tab = useGraphiQL((state) => state.tabs[state.activeTabIndex]);
+  const fetching = useGraphiQL((state) => state.isFetching);
+  const operationName = useGraphiQL((state) => state.operationName);
+  const queryEditor = useGraphiQL((state) => state.queryEditor);
+  const variableEditor = useGraphiQL((state) => state.variableEditor);
+  const { run } = useGraphiQLActions();
+  const [query] = useOperationsEditorState();
+  const openInTab = useOpenInTab();
+  const router = useRouter();
+  const params = useSearchParams();
+  const savedParam = params.get("saved");
+  const operation = operationOf(query, operationName);
+  const danger = operation.kind === "mutation" && store.environment === "PROD";
+
+  useEffect(() => {
+    activeTabRef.current = tab?.id ?? null;
+  }, [activeTabRef, tab?.id]);
+
+  // A saved query opened from the sidebar arrives as ?saved=<id>. It opens
+  // once, even though the effect runs again until the URL drops the id.
+  const openedParam = useRef<string | null>(null);
+  useEffect(() => {
+    if (!savedParam) {
+      openedParam.current = null;
+      return;
+    }
+    if (!(savedQueries && queryEditor) || openedParam.current === savedParam) {
+      return;
+    }
+    openedParam.current = savedParam;
+    const saved = savedQueries.find(({ id }) => id === savedParam);
+    if (saved) {
+      openInTab({ query: saved.query, variables: saved.variables ?? "" });
+    } else {
+      toast.error("That saved query no longer exists");
+    }
+    router.replace("/graphql");
+  }, [openInTab, queryEditor, router, savedParam, savedQueries]);
+
+  // The sidebar marks the saved query the open tab holds.
+  const activeSavedId =
+    savedQueries?.find((saved) => sameText(saved.query, query))?.id ?? null;
+  useEffect(() => {
+    setConsoleBridge({ activeSavedId });
+  }, [activeSavedId]);
+  useEffect(
+    () => () => setConsoleBridge({ activeSavedId: null, freshSavedId: null }),
+    []
+  );
+
+  const choosePanel = (next: PanelId | null) => {
+    setPanel(next);
+    storage.setItem(PANEL_KEY, next ?? "none");
+  };
+  const toggleVariables = (open: boolean) => {
+    setVariablesOpen(open);
+    storage.setItem(VARIABLES_KEY, open ? "1" : "0");
+  };
+  const openHistory = (entry: HistoryEntry) =>
+    openInTab({ query: entry.query, variables: entry.variables });
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      {panel ? (
+        <ConsolePanel onClose={() => choosePanel(null)} panel={panel}>
+          {panel === "docs" ? <DocsPanel /> : null}
+          {panel === "explorer" ? <ExplorerPanel /> : null}
+          {panel === "history" ? (
+            <HistoryPanel
+              entries={history.entries}
+              onOpen={openHistory}
+              onToggleFavorite={history.toggleFavorite}
+            />
+          ) : null}
+        </ConsolePanel>
       ) : null}
-      <AlertDialogFooter>
-        <Button onClick={() => onAnswer(false)} variant="outline">
-          Cancel
-        </Button>
-        <Button onClick={() => onAnswer(true)} variant="danger">
-          Run on {store?.name ?? "this store"}
-        </Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
-);
+      <QueryEditorPane
+        confirming={confirming}
+        danger={danger}
+        onAnswerConfirm={onAnswerConfirm}
+        onPanel={choosePanel}
+        onRun={run}
+        onSave={(name) =>
+          onSave({
+            name,
+            query: queryEditor?.getValue() ?? query,
+            variables: variableEditor?.getValue() ?? "",
+          })
+        }
+        onVariablesOpenChange={toggleVariables}
+        organizationName={organizationName}
+        panel={panel}
+        phase={fetching && !confirming ? { kind: "running" } : phase}
+        storeName={store.name}
+        variablesOpen={variablesOpen}
+      />
+      <ResponsePane
+        apiVersion={apiVersion}
+        costDebug={costDebug}
+        flash={flash}
+        onCostDebugChange={onCostDebugChange}
+        onRun={run}
+        operationKind={operation.kind}
+        outcome={tab ? outcomes[tab.id] : undefined}
+        shopDomain={store.shopDomain}
+      />
+    </div>
+  );
+}
 
 function Console({
   organizationId,
@@ -199,6 +316,10 @@ function Console({
     () => createConsoleStorage(userId, organizationId),
     [organizationId, userId]
   );
+  const queryClient = useQueryClient();
+  const theme = useAppTheme();
+  const history = useConsoleHistory(storage);
+  const savedQueries = useSavedQueries(organizationId).data;
   const connected = stores.filter(({ status }) => status === "CONNECTED");
   const [storeId, setStoreId] = useState(() => {
     const remembered = storage.getItem(SELECTED_STORE_KEY);
@@ -208,17 +329,35 @@ function Console({
       ""
     );
   });
+  const store = stores.find(({ id }) => id === storeId) ?? connected[0];
   const [versions, setVersions] = useState<ApiVersion[]>([]);
   const [apiVersion, setApiVersion] = useState<string | undefined>();
   const [costDebug, setCostDebug] = useState(
     () => storage.getItem(COST_DEBUG_KEY) === "true"
   );
-  const [outcome, setOutcome] = useState<ExecutionOutcome | null>(null);
-  const [tone, setTone] = useState<OperationKind>("query");
+  const [outcomes, setOutcomes] = useState<Record<string, TabOutcome>>({});
+  const [phase, setPhase] = useState<RunPhase>({ kind: "idle" });
+  const [flash, setFlash] = useState(false);
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
-  const theme = useAppTheme();
-  const store = stores.find(({ id }) => id === storeId);
+  const activeTabRef = useRef<string | null>(null);
+  const sentRef = useRef<{ costDebug: boolean; tabId: string | null }>({
+    costDebug: false,
+    tabId: null,
+  });
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const prod = store?.environment === "PROD";
+
+  useEffect(
+    () => () => {
+      for (const timer of timers.current) {
+        clearTimeout(timer);
+      }
+    },
+    []
+  );
+  const later = (callback: () => void, ms: number) => {
+    timers.current.push(setTimeout(callback, ms));
+  };
 
   useEffect(() => {
     if (!store) {
@@ -238,7 +377,7 @@ function Console({
       .versions({ storeId: store.id })
       .then(({ data }) => {
         if (isCurrent && data.versions.length > 0) {
-          setVersions(data.versions);
+          setVersions(sortVersions(data.versions));
         }
       })
       .catch(() => {
@@ -251,106 +390,166 @@ function Console({
 
   // Only a production mutation waits for a confirmation.
   const confirmMutation = useCallback(
-    (operationName: string | null) =>
-      prod
-        ? new Promise<boolean>((resolve) =>
-            setPending({ operationName, resolve })
-          )
-        : Promise.resolve(true),
+    (operationName: string | null) => {
+      if (!prod) {
+        return Promise.resolve(true);
+      }
+      // A canceled run never reaches onRun; its note belongs to this tab.
+      sentRef.current = { costDebug: false, tabId: activeTabRef.current };
+      return new Promise<boolean>((resolve) =>
+        setPending({ operationName, resolve })
+      );
+    },
     [prod]
   );
   const answer = (confirmed: boolean) => {
     pending?.resolve(confirmed);
     setPending(null);
   };
+
+  const onRun = useCallback(
+    (run: SentRun) => {
+      sentRef.current = {
+        costDebug: run.costDebug,
+        tabId: activeTabRef.current,
+      };
+      history.record({
+        operationName: run.operationName,
+        query: run.query,
+        variables: run.variables,
+      });
+    },
+    [history.record]
+  );
+  const onOutcome = useCallback((outcome: ExecutionOutcome) => {
+    const { costDebug: sentCostDebug, tabId } = sentRef.current;
+    if (outcome.kind === "refused" && !outcome.canceled) {
+      toast.error("The query wasn't sent", { description: outcome.message });
+    }
+    if (tabId) {
+      setOutcomes((current) => ({
+        ...current,
+        [tabId]: { ...outcome, costDebug: sentCostDebug },
+      }));
+    }
+    const next = phaseOf(outcome);
+    setPhase(next);
+    if (next.kind === "ok") {
+      setFlash(true);
+      timers.current.push(setTimeout(() => setFlash(false), FLASH_MS));
+    }
+    timers.current.push(
+      setTimeout(() => setPhase({ kind: "idle" }), RESULT_MS)
+    );
+  }, []);
+
   const fetcher = useConsoleFetcher({
     apiVersion,
     confirmMutation,
     costDebug,
-    onOutcome: setOutcome,
-    storeId,
+    onOutcome,
+    onRun,
+    storeId: store?.id ?? "",
   });
-  const savedQueries = useMemo(
-    () =>
-      createSavedQueriesPlugin({ organizationId, organizationName, userId }),
-    [organizationId, organizationName, userId]
-  );
-  const plugins = useMemo(
-    () => [savedQueries, HISTORY_PLUGIN, explorerPlugin()],
-    [savedQueries]
-  );
 
-  const changeStore = useCallback(
-    (nextStoreId: string) => {
-      storage.setItem(SELECTED_STORE_KEY, nextStoreId);
-      setStoreId(nextStoreId);
-      setOutcome(null);
-    },
-    [storage]
-  );
-  const changeCostDebug = useCallback(
-    (next: boolean) => {
-      storage.setItem(COST_DEBUG_KEY, String(next));
-      setCostDebug(next);
-    },
-    [storage]
-  );
-  let runTone = "query";
-  if (tone === "mutation") {
-    runTone = prod ? "mutation-prod" : "mutation";
+  const changeStore = (next: Store) => {
+    storage.setItem(SELECTED_STORE_KEY, next.id);
+    setStoreId(next.id);
+    setOutcomes({});
+    setPhase({ kind: "idle" });
+  };
+  const changeCostDebug = (next: boolean) => {
+    storage.setItem(COST_DEBUG_KEY, String(next));
+    setCostDebug(next);
+  };
+
+  const save = async ({
+    name,
+    query,
+    variables,
+  }: {
+    name: string;
+    query: string;
+    variables: string;
+  }) => {
+    try {
+      const { data } = await apiClient.savedQueries.create({
+        name,
+        organizationId,
+        query,
+        ...(variables.trim() ? { variables } : {}),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: savedQueriesKey(organizationId),
+      });
+      setConsoleBridge({ freshSavedId: data.id });
+      later(() => setConsoleBridge({ freshSavedId: null }), FRESH_MS);
+      // With the sidebar open, the new row is the confirmation.
+      if (sidebarCollapsed()) {
+        toast.success("Query saved", {
+          description: `${name} is in Saved queries, under Mine.`,
+        });
+      }
+      return true;
+    } catch (cause) {
+      toast.error("Couldn't save the query", {
+        description: getApiErrorMessage(cause, "Try again."),
+      });
+      return false;
+    }
+  };
+
+  if (!store) {
+    return null;
   }
-
   return (
-    <div className="flex min-h-[620px] flex-1 flex-col">
-      <ConsoleToolbar
-        apiVersion={apiVersion ?? ""}
-        costDebug={costDebug}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ConsoleHeader
+        apiVersion={apiVersion ?? store.apiVersion}
         onApiVersionChange={setApiVersion}
-        onCostDebugChange={changeCostDebug}
         onStoreChange={changeStore}
-        organizationName={organizationName}
         store={store}
         stores={stores}
         versions={versions}
       />
-      <div className="graphql-console min-h-0 flex-1" data-run-tone={runTone}>
-        <GraphiQL
-          defaultQuery={DEFAULT_QUERY}
-          editorTheme={GRAPHQL_EDITOR_THEMES}
-          fetcher={fetcher}
-          forcedTheme={theme}
-          isHeadersEditorEnabled={false}
-          plugins={plugins}
-          storage={storage}
-        >
-          <GraphiQL.Toolbar>
-            {({ merge, prettify }) => (
-              <>
-                {prettify}
-                <CopyQueryButton />
-                {merge}
-                <SaveQueryButton plugin={savedQueries} />
-              </>
-            )}
-          </GraphiQL.Toolbar>
-          <GraphiQL.Footer>
-            <RunToneWatcher onChange={setTone} />
-            <WizdekEditorTheme mode={theme} />
-            <StatusFooter
-              apiVersion={apiVersion ?? ""}
-              outcome={outcome}
-              shopDomain={store?.shopDomain ?? ""}
-            />
-          </GraphiQL.Footer>
-        </GraphiQL>
-      </div>
-      <MutationConfirm onAnswer={answer} pending={pending} store={store} />
+      <GraphiQLProvider
+        defaultQuery={DEFAULT_QUERY}
+        editorTheme={GRAPHQL_EDITOR_THEMES}
+        fetcher={fetcher}
+        storage={storage}
+      >
+        <ThemeSync mode={theme} />
+        <div className="graphql-console flex min-h-0 flex-1 flex-col">
+          <Workspace
+            activeTabRef={activeTabRef}
+            apiVersion={apiVersion ?? store.apiVersion}
+            confirming={pending}
+            costDebug={costDebug}
+            flash={flash}
+            history={history}
+            onAnswerConfirm={answer}
+            onCostDebugChange={changeCostDebug}
+            onSave={save}
+            organizationName={organizationName}
+            outcomes={outcomes}
+            phase={phase}
+            savedQueries={savedQueries}
+            storage={storage}
+            store={store}
+          />
+        </div>
+      </GraphiQLProvider>
     </div>
   );
 }
 
-const ConsoleState = ({ children }: { children: ReactNode }) => (
-  <div className="grid flex-1 place-items-center px-6 py-10">{children}</div>
+const StateFrame = ({ children }: { children: ReactNode }) => (
+  <div className="flex min-h-0 flex-1 flex-col">
+    <ShellHeader crumbs={CRUMBS} />
+    <div className="mx-auto flex w-full max-w-[720px] flex-col px-8 pt-10">
+      {children}
+    </div>
+  </div>
 );
 
 export function GraphqlConsole({ userId }: { userId: string }) {
@@ -360,45 +559,46 @@ export function GraphqlConsole({ userId }: { userId: string }) {
 
   if (stores.isError) {
     return (
-      <div className="p-8">
-        <ErrorAlert
-          message={getApiErrorMessage(stores.error, "Could not load stores.")}
-          onRetry={() =>
-            notifyAction(stores.refetch({ throwOnError: true }), {
-              error: "Could not load stores",
-              loading: "Loading stores…",
-              success: "Stores loaded",
-            }).catch(() => undefined)
+      <StateFrame>
+        <StateCard
+          actions={
+            <Button onClick={() => stores.refetch()} variant="secondary">
+              Try again
+            </Button>
           }
-          title="Couldn't load stores."
-        />
-      </div>
+          icon={<TriangleAlert />}
+          title="Couldn't load stores"
+        >
+          {getApiErrorMessage(stores.error, "The stores didn't load.")}
+        </StateCard>
+      </StateFrame>
     );
   }
   if (!(organization && stores.data)) {
     return (
-      <div className="flex flex-1 flex-col gap-3 p-4" role="status">
-        <span className="sr-only">Loading console</span>
-        <Shimmer className="h-9 w-80" />
-        <Shimmer className="h-full min-h-[480px] w-full" />
-      </div>
+      <StateFrame>
+        <p className="text-wz-fg-4" role="status">
+          Loading console…
+        </p>
+      </StateFrame>
     );
   }
   if (!stores.data.some(({ status }) => status === "CONNECTED")) {
     return (
-      <ConsoleState>
-        <EmptyState
-          action={
-            <Link className={buttonVariants()} href="/stores/new">
+      <StateFrame>
+        <StateCard
+          actions={
+            <Button nativeButton={false} render={<Link href="/stores/new" />}>
               Connect store
-            </Link>
+            </Button>
           }
-          className="w-full max-w-[520px]"
-          description="The console runs Admin GraphQL against a connected store. Connect one, then come back."
           icon={<Braces />}
           title="No connected store"
-        />
-      </ConsoleState>
+        >
+          The console runs Admin GraphQL against a connected store. Connect one,
+          then come back.
+        </StateCard>
+      </StateFrame>
     );
   }
 

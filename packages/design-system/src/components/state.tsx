@@ -209,3 +209,25 @@ export const SkeletonRows = ({
     </div>
   );
 };
+
+/** A centred card for a state with nothing to show yet: icon, title, text, actions. */
+export const StateCard = ({
+  actions,
+  children,
+  icon,
+  title,
+}: {
+  actions?: ReactNode;
+  children: ReactNode;
+  icon: ReactNode;
+  title: string;
+}) => (
+  <section className="bg-wz-panel border-wz-line-2 flex flex-col items-center gap-2.5 rounded-[12px] border px-6 py-12 text-center">
+    <span className="bg-wz-raised border-wz-border text-wz-fg-2 grid size-10 place-items-center rounded-[10px] border [&_svg]:size-[18px] [&_svg]:stroke-[1.75]">
+      {icon}
+    </span>
+    <h2 className="mt-1 text-[16px] font-semibold">{title}</h2>
+    <p className="text-wz-fg-3 m-0 max-w-[440px]">{children}</p>
+    {actions ? <div className="mt-1.5 flex gap-2">{actions}</div> : null}
+  </section>
+);

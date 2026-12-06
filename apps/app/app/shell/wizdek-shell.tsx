@@ -53,12 +53,12 @@ export function WizdekShell({
 }: {
   children: ReactNode;
   requiresOrganization?: boolean;
-  user: { email: string; name: string };
+  user: { email: string; id: string; name: string };
 }) {
   const { isLoading, organization, organizations } = useActiveOrganization();
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const sections = useSidebarSections();
+  const sections = useSidebarSections(user.id);
 
   useEffect(() => setCollapsed(readCollapsed()), []);
 

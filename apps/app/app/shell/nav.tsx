@@ -85,6 +85,7 @@ const flatten = (items: readonly ShellNavItem[]): ShellNavItem[] =>
 export interface SectionExtras {
   badges?: Record<string, AppShellSection["pages"][number]["badge"]>;
   dot?: AppShellTone | null;
+  emptyNote?: string | undefined;
   groups?: AppShellSection["groups"];
   listTitle?: string;
   pulse?: boolean;
@@ -107,6 +108,7 @@ export const shellSections = (
       icon: section.icon,
       id: section.id,
       label: section.label,
+      emptyNote: extra.emptyNote,
       listTitle: extra.listTitle,
       pages: flatten(group.items).map((item) => ({
         badge: extra.badges?.[item.href] ?? null,

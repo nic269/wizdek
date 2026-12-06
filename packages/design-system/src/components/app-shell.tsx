@@ -10,6 +10,7 @@ import {
   ShellHeaderProvider,
   useShellHeaderState,
 } from "./shell-header";
+import { Button } from "./ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,6 +59,14 @@ export interface AppShellListAction {
   danger?: boolean | undefined;
   label: string;
   onSelect: () => void;
+  /** Turns the row into a name field; submitting calls the item's `onRename`. */
+  rename?: boolean | undefined;
+}
+
+/** A short type tag before the name, such as Q or M for a saved query. */
+export interface AppShellListKind {
+  label: string;
+  tone: "accent" | "amber";
 }
 
 /** One entry of a section's contextual list, such as a store or a flow. */
@@ -66,10 +75,15 @@ export interface AppShellListItem {
   /** Marks the entry the page is showing. */
   current?: boolean | undefined;
   dot?: AppShellTone | undefined;
+  /** Lights the row for a moment, such as an entry just added. */
+  flash?: boolean | undefined;
   href: string;
   id: string;
+  kind?: AppShellListKind | undefined;
   meta?: string | undefined;
   name: string;
+  /** Saves a new name; resolves false to keep the field open. */
+  onRename?: ((name: string) => Promise<boolean>) | undefined;
   pulse?: boolean | undefined;
 }
 
@@ -81,6 +95,8 @@ export interface AppShellListGroup {
 /** A tab of the sidebar: its pages and the list that belongs to it. */
 export interface AppShellSection {
   dot?: AppShellTone | null | undefined;
+  /** Shown in place of the list while it has no entries. */
+  emptyNote?: string | undefined;
   groups?: readonly AppShellListGroup[] | undefined;
   icon: ReactNode;
   id: string;
@@ -251,7 +267,13 @@ const PageLinks = ({
   </nav>
 );
 
-const ListItemActions = ({ item }: { item: AppShellListItem }) => (
+const ListItemActions = ({
+  item,
+  onRename,
+}: {
+  item: AppShellListItem;
+  onRename: () => void;
+}) => (
   <DropdownMenu>
     <DropdownMenuTrigger
       aria-label={`More actions for ${item.name}`}
@@ -271,7 +293,7 @@ const ListItemActions = ({ item }: { item: AppShellListItem }) => (
             action.danger ? "text-wz-red-2 focus:text-wz-red-2" : "text-wz-fg"
           )}
           key={action.label}
-          onClick={action.onSelect}
+          onClick={action.rename ? onRename : action.onSelect}
         >
           {action.label}
         </DropdownMenuItem>
@@ -280,7 +302,70 @@ const ListItemActions = ({ item }: { item: AppShellListItem }) => (
   </DropdownMenu>
 );
 
-/** One entry of a list: dot, name, meta, and a "more" menu on hover. */
+const KIND_CLASSES: Record<AppShellListKind["tone"], string> = {
+  accent:
+    "text-wz-accent-3 bg-[color-mix(in_srgb,var(--wz-accent)_16%,transparent)]",
+  amber:
+    "text-wz-amber-2 bg-[color-mix(in_srgb,var(--wz-amber)_14%,transparent)]",
+};
+
+/** The row's name field while it is being renamed. */
+const RenameRow = ({
+  item,
+  onDone,
+}: {
+  item: AppShellListItem;
+  onDone: () => void;
+}) => {
+  const [name, setName] = useState(item.name);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const next = name.trim();
+    if (!next || next === item.name) {
+      onDone();
+      return;
+    }
+    setBusy(true);
+    const saved = await (item.onRename?.(next) ?? Promise.resolve(true));
+    setBusy(false);
+    if (saved) {
+      onDone();
+    }
+  };
+  return (
+    <form
+      className="flex min-w-0 flex-1 gap-1.5 py-0.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <input
+        aria-label="New name"
+        autoFocus
+        className="border-wz-border bg-wz-inset text-wz-fg focus-visible:border-wz-accent h-7 min-w-0 flex-1 rounded-[6px] border px-2 text-[13px] outline-0"
+        disabled={busy}
+        maxLength={120}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            onDone();
+          }
+        }}
+        value={name}
+      />
+      <Button
+        className="h-7 rounded-[6px] px-2.5 text-[12px]"
+        disabled={busy}
+        type="submit"
+      >
+        Rename
+      </Button>
+    </form>
+  );
+};
+
+/** One entry of a list: dot or kind, name, meta, and a "more" menu on hover. */
 const ListRow = ({
   item,
   linkComponent: Link,
@@ -290,14 +375,23 @@ const ListRow = ({
   linkComponent: ComponentType<AppShellLinkProps>;
   onNavigate?: (() => void) | undefined;
 }) => {
+  const [renaming, setRenaming] = useState(false);
   const withActions = (item.actions?.length ?? 0) > 0;
+  if (renaming) {
+    return (
+      <div className="relative flex min-h-[30px] items-center rounded-[7px]">
+        <RenameRow item={item} onDone={() => setRenaming(false)} />
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
-        "group/li relative flex min-h-[30px] items-center rounded-[7px]",
-        item.current
-          ? "bg-wz-raised text-wz-fg"
-          : "text-wz-fg-3 hover:bg-wz-subtle"
+        "group/li relative flex min-h-[30px] items-center rounded-[7px] transition-colors duration-500",
+        item.current && !item.flash && "bg-wz-raised text-wz-fg",
+        item.flash &&
+          "text-wz-fg bg-[color-mix(in_srgb,var(--wz-accent)_12%,transparent)]",
+        !(item.current || item.flash) && "text-wz-fg-3 hover:bg-wz-subtle"
       )}
     >
       <Link
@@ -306,6 +400,16 @@ const ListRow = ({
         href={item.href}
         onClick={onNavigate}
       >
+        {item.kind ? (
+          <span
+            className={cn(
+              "flex-none rounded-[4px] px-1 font-mono text-[10px] leading-[15px] font-semibold",
+              KIND_CLASSES[item.kind.tone]
+            )}
+          >
+            {item.kind.label}
+          </span>
+        ) : null}
         {item.dot ? (
           <Dot
             className="size-[7px] flex-none"
@@ -325,7 +429,9 @@ const ListRow = ({
           </span>
         ) : null}
       </Link>
-      {withActions ? <ListItemActions item={item} /> : null}
+      {withActions ? (
+        <ListItemActions item={item} onRename={() => setRenaming(true)} />
+      ) : null}
     </div>
   );
 };
@@ -370,6 +476,11 @@ const ListGroups = ({
           </div>
         ) : null
       )}
+      {total === 0 && section.emptyNote ? (
+        <span className="text-wz-fg-4 px-2.5 py-1.5 text-[12px]">
+          {section.emptyNote}
+        </span>
+      ) : null}
       {total > 0 && shown === 0 ? (
         <span className="text-wz-fg-4 px-2.5 py-1.5 text-[12px]">
           Nothing matches.

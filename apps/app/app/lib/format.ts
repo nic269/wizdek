@@ -41,6 +41,34 @@ export const formatRelative = (value: DateInput, now = new Date()): string => {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 
+/** The short age a sidebar row shows: "Just now", "12 min", "3 h", "Yesterday", "5 d", then "Oct 12". */
+export const formatAge = (value: DateInput, now = new Date()): string => {
+  const date = toDate(value);
+  if (!date) {
+    return "";
+  }
+  const elapsed = now.getTime() - date.getTime();
+  if (elapsed < MINUTE) {
+    return "Just now";
+  }
+  if (elapsed < HOUR) {
+    return `${Math.floor(elapsed / MINUTE)} min`;
+  }
+  if (sameDay(date, now)) {
+    return `${Math.floor(elapsed / HOUR)} h`;
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) {
+    return "Yesterday";
+  }
+  const days = Math.floor(elapsed / (24 * HOUR));
+  if (days < 7) {
+    return `${Math.max(days, 2)} d`;
+  }
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+};
+
 /** "Today 4:00 PM", "Yesterday 11:40 PM" or "Oct 12, 4:00 PM". */
 export const formatWhen = (value: DateInput, now = new Date()): string => {
   const date = toDate(value);

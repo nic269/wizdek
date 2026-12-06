@@ -1,10 +1,12 @@
 "use client";
 
-import { buttonVariants, Lock, Shimmer } from "@repo/design-system";
+import { Button, Lock, ShellHeader, StateCard } from "@repo/design-system";
 import Link from "next/link";
 import { useActiveOrganization } from "../lib/active-organization";
 import { usePermissions } from "../lib/permissions";
 import { ConsoleLoader } from "./console-loader";
+
+const CRUMBS = [{ label: "Shopify" }, { label: "GraphQL console" }];
 
 /** The console needs `graphql:query`; without it a locked state says why. */
 export function ConsoleGate({ userId }: { userId: string }) {
@@ -12,42 +14,36 @@ export function ConsoleGate({ userId }: { userId: string }) {
   const { can, isLoading } = usePermissions();
   if (isLoading || !organization) {
     return (
-      <div className="flex flex-1 flex-col gap-3 p-4" role="status">
-        <span className="sr-only">Loading console</span>
-        <Shimmer className="h-9 w-80" />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ShellHeader crumbs={CRUMBS} />
+        <p className="text-wz-fg-4 px-8 pt-10" role="status">
+          Loading console…
+        </p>
       </div>
     );
   }
   if (!can("graphql:query")) {
     return (
-      <div className="grid flex-1 place-items-center px-6 py-10">
-        <div className="flex max-w-[440px] flex-col items-center gap-3 text-center">
-          <div className="border-border bg-sunken text-muted-foreground grid size-12 place-items-center rounded-[12px] border">
-            <Lock className="size-[21px]" />
-          </div>
-          <h1 className="text-xl leading-[1.25] font-semibold tracking-[-0.01em]">
-            The GraphQL console isn't available to{" "}
-            {organization.role ? `${organization.role}s` : "your role"}
-          </h1>
-          <p className="text-muted-foreground text-sm leading-[1.55] text-pretty">
-            Running queries needs the{" "}
-            <span className="bg-sunken text-foreground-2 rounded px-[5px] py-0.5 text-sm font-medium tabular-nums">
-              graphql:query
-            </span>{" "}
-            permission. Ask an Owner or Admin in {organization.name} to change
-            your role.
-          </p>
-          <div className="mt-1.5 flex gap-2">
-            <Link
-              className={buttonVariants({ variant: "outline" })}
-              href="/settings/access"
-            >
-              See roles
-            </Link>
-            <Link className={buttonVariants()} href="/dashboard">
-              Back to dashboard
-            </Link>
-          </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ShellHeader crumbs={CRUMBS} />
+        <div className="mx-auto flex w-full max-w-[720px] flex-col px-8 pt-10">
+          <StateCard
+            actions={
+              <Button
+                nativeButton={false}
+                render={<Link href="/settings/access" />}
+                variant="secondary"
+              >
+                Open Access
+              </Button>
+            }
+            icon={<Lock />}
+            title="You can't run queries yet"
+          >
+            The console needs the graphql:query permission. Ask an Owner or
+            Admin in {organization.name} to give your role access in
+            Organization › Access.
+          </StateCard>
         </div>
       </div>
     );

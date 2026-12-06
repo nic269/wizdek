@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`) and 4 (`369cbcb`) done; phase 5 built and verified, not committed.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`) and 5 (`ab9e683`) done; phase 6 done; phase 7 in progress.
 
 ## Outcome
 
@@ -27,8 +27,8 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 2 | Shared primitives | Actions | button tab group with sliding thumb, dock, drawer, status pill, toasts, confirm | done — [phase-02](phase-02-shared-primitives.md) |
 | 3 | Dashboard | Dashboard | `/dashboard` | done — [phase-03](phase-03-dashboard.md) |
 | 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | done — [phase-04](phase-04-stores.md) |
-| 5 | Metafields | Metafields | `/shopify/metafields` | built, verified, not committed — [phase-05](phase-05-metafields.md) |
-| 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | pending |
+| 5 | Metafields | Metafields | `/shopify/metafields` | done — [phase-05](phase-05-metafields.md) |
+| 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | built, verified, not committed — [phase-06](phase-06-graphql-console.md) |
 | 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | pending |
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | pending |
 | 9 | Database | Database | `/database/*` | pending |

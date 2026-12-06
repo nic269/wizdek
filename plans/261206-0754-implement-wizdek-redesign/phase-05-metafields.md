@@ -24,6 +24,8 @@
 - The create drawer title follows the board's wording ("Create products definitions").
 - No API changes: the page uses the existing audited GraphQL proxy.
 
+The user confirmed the "Stores a list of values, in order." note, the disabled read-only actions and the remembered store per organization (2026-12-06).
+
 ## Fixes outside this page
 
 - Right drawers ignored their own width (the sheet's `data-[side=right]:w-[500px]` won over a plain `w-*`), so every drawer was 500px. The store, app, metafields create (860px), copy (560px) and edit (480px) drawers now set the width with the same variant. Database and OMS drawers still use the plain class; they belong to their own phases.

@@ -7,6 +7,7 @@ import type {
 } from "@repo/design-system";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
+import { useSavedQueryGroups } from "../graphql/saved-queries-sidebar";
 import { useActiveOrganization } from "../lib/active-organization";
 import {
   attentionItems,
@@ -43,7 +44,7 @@ const STORE_DOTS: Record<Store["status"], AppShellTone> = {
  * reconnect and runs in progress, and each section's list (needs attention,
  * stores, flows, database connections).
  */
-export const useSidebarSections = (): AppShellSection[] => {
+export const useSidebarSections = (userId: string): AppShellSection[] => {
   const { organization } = useActiveOrganization();
   const { can } = usePermissions();
   const organizationId = organization?.id ?? null;
@@ -55,6 +56,15 @@ export const useSidebarSections = (): AppShellSection[] => {
   const metafieldsStore =
     onMetafields && can("graphql:query") ? openStore : null;
   const resourceCounts = useResourceCounts(metafieldsStore).data;
+  // On the console, the Shopify list is the organization's saved queries.
+  const onConsole = path === "/graphql" && can("graphql:query");
+  const savedQueryGroups = useSavedQueryGroups({
+    canManage: can("stores:manage"),
+    enabled: onConsole,
+    organizationId,
+    organizationName: organization?.name ?? "",
+    userId,
+  });
   const stores = useStores(organizationId, can("stores:read")).data;
   const runs = useOrganizationRuns(organizationId, can("flows:read")).data;
   const flows = useFlows(organizationId, can("flows:read")).data;
@@ -147,6 +157,29 @@ export const useSidebarSections = (): AppShellSection[] => {
       label: group.label,
     }));
 
+    const shopifyList = (): Pick<
+      SectionExtras,
+      "emptyNote" | "groups" | "listTitle"
+    > => {
+      if (onConsole) {
+        return {
+          // Only once the list has loaded, so it doesn't flash while loading.
+          emptyNote: savedQueryGroups.length
+            ? `Save a query to share it with ${organization?.name ?? "your organization"}.`
+            : undefined,
+          groups: savedQueryGroups,
+          listTitle: "Saved queries",
+        };
+      }
+      if (metafieldsStore) {
+        return { groups: resourceGroups, listTitle: "Resources" };
+      }
+      return {
+        groups: [{ items: storeItems, label: "Stores" }],
+        listTitle: "Stores",
+      };
+    };
+
     const extras: Record<string, SectionExtras> = {
       automation: {
         badges: running.length
@@ -175,10 +208,7 @@ export const useSidebarSections = (): AppShellSection[] => {
             }
           : {},
         dot: toReconnect.length ? "amber" : null,
-        groups: metafieldsStore
-          ? resourceGroups
-          : [{ items: storeItems, label: "Stores" }],
-        listTitle: metafieldsStore ? "Resources" : "Stores",
+        ...shopifyList(),
       },
     };
     return shellSections(extras);
@@ -186,11 +216,14 @@ export const useSidebarSections = (): AppShellSection[] => {
     connections,
     flows,
     metafieldsStore,
+    onConsole,
     openResource,
+    organization?.name,
     openStore,
     path,
     resourceCounts,
     runs,
+    savedQueryGroups,
     stores,
   ]);
 };

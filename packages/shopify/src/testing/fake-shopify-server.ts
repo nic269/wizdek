@@ -473,7 +473,17 @@ export const startFakeShopifyServer = async (
     }
 
     const cost = costDebug
-      ? { ...COST, fields: [{ path: ["shop"], requestedTotalCost: 1 }] }
+      ? {
+          ...COST,
+          fields: [
+            {
+              definedCost: 1,
+              path: ["shop"],
+              requestedChildrenCost: 0,
+              requestedTotalCost: 1,
+            },
+          ],
+        }
       : COST;
     if (latency > 0) {
       await new Promise((resolve) => setTimeout(resolve, latency));

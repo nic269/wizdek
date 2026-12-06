@@ -19,7 +19,6 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1063.0",
-    "@graphiql/plugin-explorer": "^5.1.5",
     "@graphiql/react": "0.39.1",
     "@repo/access-control": "workspace:*",
     "@repo/api": "workspace:*",

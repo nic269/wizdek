@@ -1,8 +1,7 @@
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { notifyAction } from "@repo/design-system";
 import type { GraphiQLProps } from "graphiql";
 import { useEffect, useMemo, useRef } from "react";
-import { type OperationKind, operationOf } from "./operation-kind";
+import { operationOf } from "./operation-kind";
 
 type Fetcher = GraphiQLProps["fetcher"];
 
@@ -12,34 +11,37 @@ export type ExecutionResult = Awaited<
 
 type Outcome =
   | { kind: "response"; result: ExecutionResult }
-  | { kind: "refused"; message: string };
+  | { canceled: boolean; kind: "refused"; message: string };
 
 export type ExecutionOutcome = Outcome & { durationMs: number };
+
+export interface SentRun {
+  costDebug: boolean;
+  operationName: string | null;
+  query: string;
+  variables: string;
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const checkExecutionResult = (result: ExecutionResult): void => {
-  const { graphqlErrorCount, httpStatus, userErrorCount } = result;
-  if (httpStatus < 200 || httpStatus >= 300) {
-    throw new Error(`Shopify returned HTTP ${httpStatus}.`);
-  }
-  if (graphqlErrorCount || userErrorCount) {
-    throw new Error("Shopify reported errors. See the response for details.");
-  }
-};
+const variablesText = (variables: Record<string, unknown> | null) =>
+  variables ? JSON.stringify(variables, null, 2) : "";
 
-const showExecutionFeedback = (
-  request: Promise<ExecutionResult>,
-  kind: OperationKind
+/** Sends a run through the API proxy and reports how it went. */
+const send = async (
+  input: Parameters<typeof apiClient.shopifyGraphql.execute>[0],
+  report: (outcome: Outcome) => void
 ) => {
-  const label = kind === "mutation" ? "Mutation" : "Query";
-  // A Shopify response with errors still belongs in the response editor.
-  notifyAction(request.then(checkExecutionResult), {
-    error: `${label} failed`,
-    loading: `Running ${label.toLowerCase()}…`,
-    success: `${label} completed`,
-  }).catch(() => undefined);
+  try {
+    const { data: result } = await apiClient.shopifyGraphql.execute(input);
+    report({ kind: "response", result });
+    return result.body as Record<string, unknown>;
+  } catch (cause) {
+    const message = getApiErrorMessage(cause, "The request could not be sent.");
+    report({ canceled: false, kind: "refused", message });
+    return { errors: [{ message }] };
+  }
 };
 
 /**
@@ -53,6 +55,7 @@ export const useConsoleFetcher = ({
   confirmMutation,
   costDebug,
   onOutcome,
+  onRun,
   storeId,
 }: {
   apiVersion: string | undefined;
@@ -60,14 +63,16 @@ export const useConsoleFetcher = ({
   confirmMutation: (operationName: string | null) => Promise<boolean>;
   costDebug: boolean;
   onOutcome: (outcome: ExecutionOutcome) => void;
+  /** Called when a run is sent to Shopify, after any confirmation. */
+  onRun: (run: SentRun) => void;
   storeId: string;
 }): Fetcher => {
   // Read at call time so toggling cost or replacing the callbacks does not
   // rebuild the fetcher and trigger a schema reload.
-  const latest = useRef({ confirmMutation, costDebug, onOutcome });
+  const latest = useRef({ confirmMutation, costDebug, onOutcome, onRun });
   useEffect(() => {
-    latest.current = { confirmMutation, costDebug, onOutcome };
-  }, [confirmMutation, costDebug, onOutcome]);
+    latest.current = { confirmMutation, costDebug, onOutcome, onRun };
+  }, [confirmMutation, costDebug, onOutcome, onRun]);
 
   return useMemo<Fetcher>(
     () => async (params, options) => {
@@ -89,34 +94,31 @@ export const useConsoleFetcher = ({
         !(await latest.current.confirmMutation(operation.name))
       ) {
         const message = "Canceled. The mutation was not sent.";
-        report({ kind: "refused", message });
+        report({ canceled: true, kind: "refused", message });
         return { errors: [{ message }] };
       }
-      try {
-        const request = apiClient.shopifyGraphql
-          .execute({
-            ...(apiVersion ? { apiVersion } : {}),
-            costDebug: isRun && latest.current.costDebug,
-            operationName: params.operationName ?? null,
-            query: params.query,
-            storeId,
-            variables: isRecord(params.variables) ? params.variables : null,
-          })
-          .then(({ data }) => data);
-        if (isRun) {
-          showExecutionFeedback(request, operation.kind);
-        }
-        const result = await request;
-        report({ kind: "response", result });
-        return result.body as Record<string, unknown>;
-      } catch (cause) {
-        const message = getApiErrorMessage(
-          cause,
-          "The request could not be sent."
-        );
-        report({ kind: "refused", message });
-        return { errors: [{ message }] };
+      const costDebugRun = isRun && latest.current.costDebug;
+      const operationName = params.operationName ?? null;
+      const variables = isRecord(params.variables) ? params.variables : null;
+      if (isRun) {
+        latest.current.onRun({
+          costDebug: costDebugRun,
+          operationName,
+          query: params.query,
+          variables: variablesText(variables),
+        });
       }
+      return send(
+        {
+          ...(apiVersion ? { apiVersion } : {}),
+          costDebug: costDebugRun,
+          operationName,
+          query: params.query,
+          storeId,
+          variables,
+        },
+        report
+      );
     },
     [apiVersion, storeId]
   );

@@ -35,7 +35,11 @@ export async function AppShellLayout({
   return (
     <WizdekShell
       requiresOrganization={requiresOrganization}
-      user={{ email: session.user.email, name: session.user.name }}
+      user={{
+        email: session.user.email,
+        id: session.user.id,
+        name: session.user.name,
+      }}
     >
       <Page width={width}>{children}</Page>
     </WizdekShell>
