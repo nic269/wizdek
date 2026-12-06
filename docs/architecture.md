@@ -98,7 +98,13 @@ In the app, `app/lib/active-organization.tsx` provides the active organization t
 
 Stores and database connections carry an `environment` (`PROD`, `STAGING` or `DEV`, default `DEV`), chosen when connecting and changed with `shopifyStores.update` (audited as `shopify.store.environment_changed`) or the connection edit. Production targets get a red tag, a red band and a mutation confirmation in the console, and a red primary button in the run and backup dialogs. User-facing steps are in [Connecting Shopify stores](./stores.md).
 
-Browser tests run against the in-process fake Shopify server: `playwright.config.ts` starts it and passes its URL to the API as `SHOPIFY_ADMIN_BASE_URL_OVERRIDE`.
+Browser tests run against the in-process fake Shopify server: `playwright.config.ts` starts it and passes its URL to the API as `SHOPIFY_ADMIN_BASE_URL_OVERRIDE`. Playwright reuses servers that are already running, so a `pnpm dev` started by hand must get the same overrides, or store connections fail with "StoreHealthCheck failed: Not Found":
+
+```bash
+SHOPIFY_ADMIN_BASE_URL_OVERRIDE=http://127.0.0.1:3999 FUNCTIONS_RUNNER_URL=http://127.0.0.1:3998 FUNCTIONS_RUNNER_TOKEN=e2e-runner-token-at-least-32-characters pnpm dev
+```
+
+Playwright then starts the fake Shopify server (port 3999) and the fake runner (port 3998) itself. Set `PLAYWRIGHT_REUSE_SERVER=false` to have it start every server.
 
 ## GraphQL console
 

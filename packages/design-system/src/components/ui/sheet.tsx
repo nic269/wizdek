@@ -59,7 +59,13 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Popup
         className={cn(
-          "bg-popover text-popover-foreground data-[side=right]:rounded-panel fixed z-50 flex flex-col gap-4 bg-clip-padding text-sm shadow-lg transition duration-250 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-auto data-[side=right]:w-3/4 data-[side=right]:shadow-[0_24px_60px_-16px_rgba(0,0,0,.3)] data-[side=right]:data-ending-style:translate-x-[calc(100%+1rem)] data-[side=right]:data-starting-style:translate-x-[calc(100%+1rem)] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full motion-reduce:transition-none data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+          "bg-wz-surface text-wz-fg fixed z-50 flex flex-col bg-clip-padding text-[14px] transition duration-250 ease-[cubic-bezier(.2,.8,.2,1)] data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+          // Bottom, top and left sheets are the mobile menus.
+          "data-[side=bottom]:border-wz-border data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full",
+          "data-[side=top]:border-wz-border data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full",
+          "data-[side=left]:border-wz-border data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=left]:sm:max-w-sm",
+          // The right sheet is the drawer: a floating panel 8px off the edges.
+          "data-[side=right]:border-wz-fill data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-auto data-[side=right]:w-[min(500px,calc(100%-16px))] data-[side=right]:overflow-hidden data-[side=right]:rounded-[14px] data-[side=right]:border data-[side=right]:shadow-[0_24px_60px_-16px_color-mix(in_srgb,var(--wz-shadow)_65%,transparent)] data-[side=right]:data-ending-style:translate-x-6 data-[side=right]:data-starting-style:translate-x-6",
           className
         )}
         data-side={side}
@@ -72,7 +78,7 @@ function SheetContent({
             data-slot="sheet-close"
             render={
               <Button
-                className="absolute top-3 right-3"
+                className="absolute top-3.5 right-3.5 size-[30px]"
                 size="icon-sm"
                 variant="ghost"
               />
@@ -90,8 +96,25 @@ function SheetContent({
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-0.5 p-4", className)}
+      className={cn(
+        "border-wz-line-2 flex shrink-0 flex-col gap-1 border-b px-[18px] pt-[18px] pr-[60px] pb-3.5",
+        className
+      )}
       data-slot="sheet-header"
+      {...props}
+    />
+  );
+}
+
+/** The scrolling middle of a drawer, between its header and footer. */
+function SheetBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto p-[18px]",
+        className
+      )}
+      data-slot="sheet-body"
       {...props}
     />
   );
@@ -101,7 +124,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "border-border bg-sunken mt-auto flex flex-col gap-2 border-t p-4",
+        "border-wz-line-2 mt-auto flex shrink-0 items-center justify-end gap-2 border-t px-[18px] py-3.5",
         className
       )}
       data-slot="sheet-footer"
@@ -114,7 +137,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       className={cn(
-        "text-foreground text-sm font-semibold tracking-[-0.01em]",
+        "text-wz-fg m-0 text-[16px] leading-[1.3] font-semibold",
         className
       )}
       data-slot="sheet-title"
@@ -129,7 +152,7 @@ function SheetDescription({
 }: SheetPrimitive.Description.Props) {
   return (
     <SheetPrimitive.Description
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-wz-fg-3 m-0 text-[13px]", className)}
       data-slot="sheet-description"
       {...props}
     />
@@ -138,6 +161,7 @@ function SheetDescription({
 
 export {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,

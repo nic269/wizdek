@@ -75,6 +75,56 @@
   animation: wz-swap 0.22s ease-out;
 }
 
+/* A confirm that reverts on its own: the bar empties over its delay. */
+.wz-fuse {
+  transform-origin: left;
+  animation: wz-fuse var(--wz-fuse, 3s) linear forwards;
+}
+
+/* Dock and toolbar icon: still on hover, a soft tile underneath. */
+.wz-dk {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--wz-fg-3);
+  outline: none;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.wz-dk:hover {
+  color: var(--wz-fg);
+  background: var(--wz-fill);
+}
+
+.wz-dk:focus-visible {
+  outline: 2px solid var(--wz-accent);
+  outline-offset: 2px;
+}
+
+.wz-dk:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.wz-dk-red:hover {
+  color: var(--wz-red-2);
+  background: color-mix(in srgb, var(--wz-red) 16%, transparent);
+}
+
+@keyframes wz-fuse {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes wz-up {
   from {
     opacity: 0;
@@ -99,11 +149,13 @@
 @media (prefers-reduced-motion: reduce) {
   .wz-up,
   .wz-pulse,
-  .wz-swap {
+  .wz-swap,
+  .wz-fuse {
     animation: none;
   }
 
-  .wz-thumb {
+  .wz-thumb,
+  .wz-dk {
     transition: none;
   }
 }

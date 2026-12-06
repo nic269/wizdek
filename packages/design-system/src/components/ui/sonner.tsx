@@ -2,14 +2,18 @@
 
 import {
   CircleCheckIcon,
+  CircleXIcon,
   InfoIcon,
   Loader2Icon,
-  OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+/**
+ * The toast stack from the Actions board: bottom right, 360px, icon, title,
+ * description and an optional action under them, with a dismiss button.
+ */
 const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
   const { theme } = useTheme();
   const resolvedTheme =
@@ -20,35 +24,35 @@ const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
 
   return (
     <Sonner
-      className="toaster group pointer-events-none!"
+      closeButton
+      duration={5000}
       icons={{
-        error: <OctagonXIcon className="size-4 text-(--toast-error)" />,
-        info: <InfoIcon className="size-4 text-(--toast-info)" />,
+        error: <CircleXIcon className="text-wz-red-2 size-[18px]" />,
+        info: <InfoIcon className="text-wz-accent-2 size-[18px]" />,
         loading: (
-          <Loader2Icon className="size-4 animate-spin text-(--toast-info)" />
+          <Loader2Icon className="text-wz-accent-2 size-[18px] animate-spin" />
         ),
-        success: <CircleCheckIcon className="size-4 text-(--toast-success)" />,
-        warning: (
-          <TriangleAlertIcon className="size-4 text-(--toast-warning)" />
-        ),
+        success: <CircleCheckIcon className="text-wz-green-2 size-[18px]" />,
+        warning: <TriangleAlertIcon className="text-wz-amber size-[18px]" />,
       }}
-      position="top-center"
-      style={
-        {
-          "--border-radius": "10px",
-          "--normal-bg": "var(--toast-bg)",
-          "--normal-border": "var(--toast-border)",
-          "--normal-text": "var(--toast-fg)",
-        } as React.CSSProperties
-      }
+      offset={20}
+      position="bottom-right"
+      style={{ "--width": "360px" } as React.CSSProperties}
       theme={resolvedTheme}
       toastOptions={{
         classNames: {
-          description: "!text-(--toast-muted)",
-          title: "!font-semibold",
+          actionButton:
+            "col-start-2 row-start-2 mt-2 justify-self-start h-7 rounded-[7px] border border-wz-border bg-wz-surface px-2.5 text-[13px] text-wz-fg hover:bg-wz-hover hover:border-wz-border-3",
+          closeButton:
+            "col-start-3 row-start-1 !static !grid !size-6 place-items-center !rounded-[5px] !border-0 !bg-transparent !text-wz-fg-3 !transform-none hover:!bg-wz-hover hover:!text-wz-fg [&_svg]:size-3.5",
+          content: "col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5",
+          description: "text-[13px] text-wz-fg-3",
+          icon: "relative col-start-1 row-start-1 mt-px !m-0 !size-[18px]",
+          title: "font-medium text-wz-fg",
           toast:
-            "cn-toast pointer-events-none! [&_button]:pointer-events-auto! [&_a]:pointer-events-auto! !px-3.5 !py-3 !font-sans !text-sm !leading-[1.45] !shadow-toast",
+            "grid grid-cols-[18px_minmax(0,1fr)_24px] items-start gap-x-3 rounded-[12px] border border-wz-border bg-wz-raised py-3.5 pr-3 pl-3.5 font-sans text-[14px] leading-[1.45] text-wz-fg shadow-[0_16px_40px_color-mix(in_srgb,var(--wz-shadow)_55%,transparent)]",
         },
+        unstyled: true,
       }}
       {...props}
     />

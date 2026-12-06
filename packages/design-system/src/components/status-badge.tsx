@@ -46,7 +46,7 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   danger:
     "bg-(--status-danger-bg) text-(--status-danger-fg) [--dot:var(--status-danger-dot)]",
   draft:
-    "border border-input bg-card text-(--status-neutral-fg) [--dot:var(--status-neutral-dot)]",
+    "bg-(--status-neutral-bg) text-(--status-neutral-fg) [--dot:var(--status-neutral-dot)]",
   info: "bg-(--status-info-bg) text-(--status-info-fg) [--dot:var(--status-info-dot)]",
   neutral:
     "bg-(--status-neutral-bg) text-(--status-neutral-fg) [--dot:var(--status-neutral-dot)]",
@@ -88,7 +88,7 @@ export const StatusBadge = ({
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs leading-none font-medium whitespace-nowrap",
+        "inline-flex h-5 shrink-0 items-center gap-[5px] rounded-full px-[7px] text-[11px] leading-none font-medium whitespace-nowrap",
         TONE_CLASSES[resolvedTone],
         className
       )}
@@ -99,7 +99,7 @@ export const StatusBadge = ({
         aria-hidden="true"
         className={cn(
           "size-1.5 shrink-0 rounded-full bg-(--dot)",
-          running && "animate-[wz-pulse_1.4s_ease_infinite]"
+          running && "wz-pulse"
         )}
       />
       {children ?? described?.label}

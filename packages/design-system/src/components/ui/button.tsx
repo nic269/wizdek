@@ -4,12 +4,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "#lib/utils";
 
 const buttonVariants = cva(
-  "group/button focus-visible:border-ring focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-destructive/20 inline-flex shrink-0 items-center justify-center rounded-lg border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[15px]",
+  "group/button focus-visible:outline-wz-accent aria-invalid:border-wz-red inline-flex shrink-0 items-center justify-center rounded-[8px] border bg-clip-padding text-[13px] font-medium whitespace-nowrap outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:not-aria-busy:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[15px]",
   {
-    // Filled buttons are a pixel wider each side than outlined ones.
-    compoundVariants: [
-      { class: "px-[13px]", size: "default", variant: ["default", "danger"] },
-    ],
     defaultVariants: {
       size: "default",
       variant: "default",
@@ -20,28 +16,32 @@ const buttonVariants = cva(
         default: "h-8 gap-1.5 px-3",
         icon: "size-8",
         "icon-lg": "size-9",
-        "icon-sm": "size-7",
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-[38px] gap-[7px] px-4",
+        "icon-sm": "size-7 rounded-[7px]",
+        "icon-xs":
+          "size-6 rounded-[6px] [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-9 gap-2 px-3.5",
         // Toolbars and table rows.
-        sm: "h-7 gap-1.5 px-2.5 [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-7 gap-1.5 px-2.5 text-[12.5px] [&_svg:not([class*='size-'])]:size-3.5",
         // Compact controls.
-        xs: "h-7 gap-1 px-2.5 [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-6 gap-1 rounded-[7px] px-2 text-[12px] [&_svg:not([class*='size-'])]:size-3.5",
       },
       variant: {
-        danger:
-          "border-(--danger-solid) bg-(--danger-solid) text-white hover:bg-(--danger-solid)/90 focus-visible:ring-(--status-danger-bg)",
-        default:
-          "border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(22,23,26,0.2),inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-[#2a2c31] hover:bg-[#2a2c31]",
+        // A destructive action that still needs a confirm: red text on the secondary button.
         destructive:
-          "bg-card focus-visible:border-destructive/40 focus-visible:ring-destructive/20 border-(--danger-outline) text-(--status-danger-fg) hover:bg-(--alert-danger-bg)",
+          "border-wz-border bg-wz-surface text-wz-red-3 hover:border-wz-border-3 hover:bg-wz-hover",
+        // The confirm of a destructive action.
+        danger:
+          "border-wz-red-btn-border bg-wz-red-btn hover:bg-wz-red-btn-hover text-white",
+        // The one primary action of a view: white in dark, ink in light.
+        default:
+          "border-wz-pri bg-wz-pri text-wz-on-pri hover:border-wz-pri-hover hover:bg-wz-pri-hover",
         ghost:
-          "text-foreground-2 hover:bg-hover hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground border-transparent",
-        link: "text-accent-ink h-auto border-transparent px-0 underline-offset-4 hover:underline",
+          "text-wz-fg-3 hover:bg-wz-hover hover:text-wz-fg aria-expanded:bg-wz-hover aria-expanded:text-wz-fg border-transparent bg-transparent",
+        link: "text-wz-accent-2 hover:text-wz-accent-3 h-auto border-transparent bg-transparent px-0",
         outline:
-          "border-input bg-card text-foreground hover:bg-sunken aria-expanded:bg-hover shadow-[0_1px_1px_rgba(22,23,26,0.04)]",
+          "border-wz-border bg-wz-surface text-wz-fg hover:border-wz-border-3 hover:bg-wz-hover aria-expanded:bg-wz-hover",
         secondary:
-          "border-input bg-card text-foreground hover:bg-hover aria-expanded:bg-hover",
+          "border-wz-border bg-wz-surface text-wz-fg hover:border-wz-border-3 hover:bg-wz-hover aria-expanded:bg-wz-hover",
       },
     },
   }

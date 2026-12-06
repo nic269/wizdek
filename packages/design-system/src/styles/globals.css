@@ -2,7 +2,6 @@
 @import "./theme-contract.css";
 @import "./wizdek-tokens.css";
 @import "./wizdek-ui.css";
-@import "./copy-action.css";
 
 /* Match the OMS scale across Tailwind text utilities. */
 @theme {

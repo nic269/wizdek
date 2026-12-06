@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { TAB_BUTTON, TAB_TRACK, TabThumb } from "./segmented-control";
 
 export interface NavTab {
   count?: number | string | undefined;
@@ -18,48 +19,42 @@ type TabLink = ComponentType<{
   href: string;
 }>;
 
-const VARIANTS = {
-  /** Underline tabs inside the 52px shell header. */
-  header: {
-    list: "flex h-full items-stretch gap-[18px] self-stretch",
-    tab: "inline-flex h-full items-center gap-1.5 whitespace-nowrap text-sm font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] outline-none hover:text-foreground focus-visible:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]",
-  },
-  /** Underline tabs at the top of a page section. */
-  page: {
-    list: "flex gap-5 overflow-x-auto border-border border-b",
-    tab: "inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap text-sm font-medium text-muted-foreground shadow-[inset_0_-2px_0_transparent] outline-none hover:text-foreground focus-visible:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--foreground)]",
-  },
-  /** A segmented track for a sub-section switch. */
-  segmented: {
-    list: "inline-flex gap-0.5 self-start rounded-lg bg-hover p-0.5",
-    tab: "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.06)]",
-  },
-} as const;
+const TAB = cn(TAB_BUTTON, "h-[30px] px-3.5 text-[13px]");
 
 /**
  * Navigation between sibling views (sections of a tool, sub-pages of a
- * page). Each tab is a link, or a button when the caller guards navigation.
+ * page), as a button tab group whose thumb sits on the current view. Each
+ * tab is a link, or a button when the caller guards navigation.
  */
 export const NavTabs = ({
   "aria-label": ariaLabel,
   className,
   linkComponent: Link,
   tabs,
-  variant = "page",
 }: {
   "aria-label": string;
   className?: string | undefined;
   linkComponent?: TabLink | undefined;
   tabs: readonly NavTab[];
-  variant?: keyof typeof VARIANTS;
+  /** Kept for callers; every variant is the same tab group now. */
+  variant?: "header" | "page" | "segmented";
 }) => (
-  <nav aria-label={ariaLabel} className={cn(VARIANTS[variant].list, className)}>
+  <nav
+    aria-label={ariaLabel}
+    className={cn(TAB_TRACK, "self-start", className)}
+  >
+    <TabThumb
+      count={tabs.length}
+      index={tabs.findIndex((tab) => tab.current)}
+    />
     {tabs.map((tab) => {
       const content = (
         <>
           {tab.label}
           {tab.count === undefined ? null : (
-            <span className="text-faint text-xs tabular-nums">{tab.count}</span>
+            <span className="text-wz-fg-4 text-[12px] font-normal tabular-nums">
+              {tab.count}
+            </span>
           )}
         </>
       );
@@ -68,7 +63,7 @@ export const NavTabs = ({
         return Link ? (
           <Link
             aria-current={current}
-            className={VARIANTS[variant].tab}
+            className={TAB}
             href={tab.href}
             key={tab.key}
           >
@@ -77,7 +72,7 @@ export const NavTabs = ({
         ) : (
           <a
             aria-current={current}
-            className={VARIANTS[variant].tab}
+            className={TAB}
             href={tab.href}
             key={tab.key}
           >
@@ -88,7 +83,7 @@ export const NavTabs = ({
       return (
         <button
           aria-current={current}
-          className={VARIANTS[variant].tab}
+          className={TAB}
           key={tab.key}
           onClick={tab.onSelect}
           type="button"

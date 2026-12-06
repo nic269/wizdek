@@ -1,8 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "../lib/cn";
-import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 
 export interface SegmentedOption<Value extends string> {
   /** A count shown after the label. */
@@ -13,9 +12,57 @@ export interface SegmentedOption<Value extends string> {
   value: Value;
 }
 
+/** The sunken track every button tab group sits in. */
+export const TAB_TRACK =
+  "border-wz-border bg-wz-inset relative inline-grid shrink-0 auto-cols-fr grid-flow-col rounded-[10px] border p-[3px]";
+
+/** The thumb under the chosen tab; the caller sets its width and offset. */
+export const TabThumb = ({
+  count,
+  index,
+}: {
+  count: number;
+  /** -1 hides the thumb. */
+  index: number;
+}) => (
+  <span
+    aria-hidden="true"
+    className="wz-thumb bg-wz-thumb absolute top-[3px] bottom-[3px] left-[3px] rounded-[7px] shadow-[inset_0_0_0_1px_var(--wz-thumb-ring)]"
+    style={{
+      opacity: index < 0 ? 0 : 1,
+      transform: `translateX(${Math.max(index, 0) * 100}%)`,
+      width: `calc((100% - 6px) / ${Math.max(count, 1)})`,
+    }}
+  />
+);
+
+/** One tab of a button tab group: grey, white and medium once chosen. */
+export const TAB_BUTTON =
+  "text-wz-fg-4 hover:text-wz-fg focus-visible:ring-wz-accent aria-selected:text-wz-fg aria-[current=page]:text-wz-fg relative inline-flex items-center justify-center gap-1.5 rounded-[7px] border-0 bg-transparent whitespace-nowrap no-underline outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 aria-selected:font-medium aria-[current=page]:font-medium [&_svg:not([class*='size-'])]:size-3.5";
+
+const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
+  const keys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+  const step = keys[event.key];
+  if (step === undefined) {
+    return;
+  }
+  const tabs = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      "[role=tab]:not(:disabled)"
+    )
+  );
+  const at = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  const next = tabs[(at + step + tabs.length) % tabs.length];
+  if (next) {
+    event.preventDefault();
+    next.focus();
+    next.click();
+  }
+};
+
 /**
- * A single-choice segmented control: a sunken track with the chosen segment
- * raised in white. Built on the shadcn ToggleGroup.
+ * A button tab group: equal tabs in a sunken track, with a thumb that slides
+ * to the chosen one. Used for filters and view switches.
  */
 export const SegmentedControl = <Value extends string>({
   options,
@@ -29,39 +76,44 @@ export const SegmentedControl = <Value extends string>({
   value: Value;
   onValueChange: (value: Value) => void;
   className?: string | undefined;
-  /** `default` segments are 26px tall, `sm` 22px. */
+  /** `default` tabs are 26px tall, `sm` 22px. */
   size?: "default" | "sm";
   "aria-label": string;
-}) => (
-  <ToggleGroup
-    aria-label={ariaLabel}
-    className={cn("bg-hover gap-0.5 rounded-lg p-0.5", className)}
-    onValueChange={([picked]) => {
-      if (picked !== undefined) {
-        onValueChange(picked as Value);
-      }
-    }}
-    spacing={0}
-    value={[value]}
-  >
-    {options.map((option) => (
-      <ToggleGroupItem
-        className={cn(
-          "text-muted-foreground hover:text-foreground data-pressed:bg-card data-pressed:text-foreground h-[26px] min-w-0 gap-1.5 rounded-md! px-2.5! text-sm font-medium hover:bg-transparent data-pressed:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,.06)] [&_svg:not([class*='size-'])]:size-3.5",
-          size === "sm" && "h-[22px] px-2! text-xs"
-        )}
-        disabled={option.disabled}
-        key={option.value}
-        value={option.value}
-      >
-        {option.icon}
-        {option.label}
-        {option.count === undefined ? null : (
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {option.count}
-          </span>
-        )}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
-);
+}) => {
+  const index = options.findIndex((option) => option.value === value);
+  return (
+    <div
+      aria-label={ariaLabel}
+      className={cn(TAB_TRACK, className)}
+      onKeyDown={moveFocus}
+      role="tablist"
+    >
+      <TabThumb count={options.length} index={index} />
+      {options.map((option, position) => (
+        <button
+          aria-selected={position === index}
+          className={cn(
+            TAB_BUTTON,
+            size === "sm"
+              ? "h-[22px] px-2 text-[12px]"
+              : "h-[26px] px-2.5 text-[13px]"
+          )}
+          disabled={option.disabled}
+          key={option.value}
+          onClick={() => onValueChange(option.value)}
+          role="tab"
+          tabIndex={position === Math.max(index, 0) ? 0 : -1}
+          type="button"
+        >
+          {option.icon}
+          {option.label}
+          {option.count === undefined ? null : (
+            <span className="text-wz-fg-4 text-[12px] font-normal tabular-nums">
+              {option.count}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+};

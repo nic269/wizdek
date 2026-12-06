@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phase 1 done, not committed.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`) and 2 done; phase 2 not committed.
 
 ## Outcome
 
@@ -15,16 +15,16 @@ Every screen of the app matches its board on the Wizdek redesign canvas (https:/
 - Success toasts are used sparingly; failures always toast (see the Actions board).
 - Each phase ends with lint, typecheck, unit tests and a check in the running app in dark and light.
 
-## Non-goals
+## Backend gaps
 
-- Backend features the boards show but the API does not have yet. List them as gaps in the phase report instead of faking them.
+When a board shows a feature the API does not have yet (for example a flow schedule such as "daily 02:00"), build the backend for it in that page's phase: schema, API route, permissions and tests. Never fake it in the UI. (User decision, 2026-12-06.)
 
 ## Phases
 
 | # | Phase | Board(s) | Route(s) | Status |
 |---|-------|----------|----------|--------|
 | 1 | Tokens and shell | Tokens, all boards' sidebar, rail, flyout, org switcher, account menu with theme switcher, header | every signed-in page | done — [phase-01](phase-01-tokens-and-shell.md) |
-| 2 | Shared primitives | Actions | button tab group with sliding thumb, dock, drawer, status pill, toasts, confirm | pending |
+| 2 | Shared primitives | Actions | button tab group with sliding thumb, dock, drawer, status pill, toasts, confirm | done — [phase-02](phase-02-shared-primitives.md) |
 | 3 | Dashboard | Dashboard | `/dashboard` | pending |
 | 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | pending |
 | 5 | Metafields | Metafields | `/shopify/metafields` | pending |
@@ -53,3 +53,5 @@ Phases 3–12 depend on 1 and 2 and are independent of each other.
 - Drawers (Sheet with overlay) instead of new pages for create and edit flows.
 - Section tabs are button tab groups with a sliding thumb; editor file tabs stay editor tabs.
 - Tooltips stay dark in light mode.
+- Build the backend for features the boards need instead of listing them as gaps.
+- The e2e suite may point the dev server at the fake Shopify server.

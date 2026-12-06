@@ -184,7 +184,7 @@ test("a member runs the CSV flow and reads the failed row in the trace", async (
   await expect(items.getByRole("listitem")).toHaveCount(5);
 
   // The same run on the canvas shows each step's counts.
-  await page.getByRole("button", { name: "On canvas" }).click();
+  await page.getByRole("tab", { name: "On canvas" }).click();
   await expect(page.getByTestId("flow-node-find")).toContainText("5 ✓");
   await expect(page.getByTestId("flow-node-find")).toContainText("1 ✗");
 

@@ -41,10 +41,10 @@ test("drawers slide in and out on their opening edge", async ({
     const slides = await observeDrawerSlides(page);
     await page.getByRole("button", { name: "Open navigation" }).click();
     await expect.poll(() => slides.jsonValue()).toContain("open");
-    await page
-      .getByRole("dialog")
-      .getByRole("link", { exact: true, name: "Dashboard" })
-      .click();
+    const menu = page.getByRole("dialog");
+    // The menu opens on the current page's section; Home holds the dashboard.
+    await menu.getByRole("tab", { exact: true, name: "Home" }).click();
+    await menu.getByRole("link", { exact: true, name: "Dashboard" }).click();
     await expect.poll(() => slides.jsonValue()).toContain("close");
     await expect(page).toHaveURL(DASHBOARD_URL_PATTERN);
   }

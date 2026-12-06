@@ -57,7 +57,9 @@ test("a developer explores, runs and saves a query in the console", async ({
   await expect(page.locator(".graphiql-container")).toBeVisible({
     timeout: 60_000,
   });
-  await expect(page.getByLabel("Store")).toContainText("Fake Store");
+  await expect(
+    page.getByRole("button", { exact: true, name: "Store" })
+  ).toContainText("Fake Store");
   await expect(page.getByLabel("API version")).toContainText("2026-07");
 
   // The Explorer lists the schema's queries.

@@ -17,16 +17,16 @@ export function observeDrawerSlides(page: Page) {
         const direction = panel.hasAttribute("data-ending-style")
           ? "close"
           : "open";
+        // Mid-transition the panel is still shifted toward the edge it
+        // opens from: the right drawer by up to 24px, the menu by its width.
         const sample = () => {
           if (!panel.isConnected) {
             return;
           }
-          const rect = panel.getBoundingClientRect();
-          const outside =
-            panel.dataset.side === "left"
-              ? -rect.left / rect.width
-              : (rect.right - window.innerWidth) / rect.width;
-          if (outside > 0.1 && outside < 0.9) {
+          // The layout position ignores the translate; the box does not.
+          const offset = panel.getBoundingClientRect().left - panel.offsetLeft;
+          const towardEdge = panel.dataset.side === "left" ? -offset : offset;
+          if (towardEdge > 2) {
             observed.push(direction);
           } else if (panel.getAnimations().length) {
             requestAnimationFrame(sample);

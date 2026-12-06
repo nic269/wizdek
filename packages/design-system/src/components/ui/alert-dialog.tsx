@@ -49,7 +49,7 @@ function AlertDialogContent({
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Popup
         className={cn(
-          "group/alert-dialog-content data-open:fade-in-0 data-open:slide-in-from-bottom-2 data-closed:fade-out-0 data-closed:slide-out-to-bottom-2 rounded-panel bg-popover text-popover-foreground shadow-dialog data-closed:animate-out data-open:animate-in fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden text-sm duration-150 outline-none data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-[460px]",
+          "group/alert-dialog-content data-open:fade-in-0 data-open:slide-in-from-bottom-2 data-closed:fade-out-0 data-closed:slide-out-to-bottom-2 border-wz-border bg-wz-surface text-wz-fg data-closed:animate-out data-open:animate-in fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[14px] border text-[14px] shadow-[0_18px_44px_color-mix(in_srgb,var(--wz-shadow)_55%,transparent)] duration-150 outline-none data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-[420px]",
           className
         )}
         data-size={size}
@@ -67,7 +67,7 @@ function AlertDialogHeader({
   return (
     <div
       className={cn(
-        "border-border grid grid-rows-[auto_1fr] place-items-start gap-1 border-b px-[22px] py-[18px] text-left has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-4 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
+        "grid grid-rows-[auto_1fr] place-items-start gap-0.5 px-4 pt-4 text-left has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-4 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
         className
       )}
       data-slot="alert-dialog-header"
@@ -83,7 +83,7 @@ function AlertDialogFooter({
   return (
     <div
       className={cn(
-        "border-border bg-sunken flex flex-col-reverse gap-2 border-t px-[22px] py-3 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-2 px-4 pt-3 pb-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
         className
       )}
       data-slot="alert-dialog-footer"
@@ -96,7 +96,7 @@ function AlertDialogFooter({
 function AlertDialogBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-3.5 px-[22px] py-[18px]", className)}
+      className={cn("flex flex-col gap-3 px-4 pt-3", className)}
       data-slot="alert-dialog-body"
       {...props}
     />
@@ -110,7 +110,7 @@ function AlertDialogMedia({
   return (
     <div
       className={cn(
-        "bg-muted mb-2 inline-flex size-10 items-center justify-center rounded-md sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-6",
+        "bg-wz-raised mb-2 inline-flex size-10 items-center justify-center rounded-md sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-6",
         className
       )}
       data-slot="alert-dialog-media"
@@ -126,7 +126,7 @@ function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       className={cn(
-        "text-base leading-[1.3] font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
+        "text-[14px] leading-[1.35] font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
         className
       )}
       data-slot="alert-dialog-title"
@@ -142,7 +142,7 @@ function AlertDialogDescription({
   return (
     <AlertDialogPrimitive.Description
       className={cn(
-        "text-muted-foreground *:[a]:hover:text-foreground text-sm leading-[1.45] text-pretty *:[a]:underline *:[a]:underline-offset-3",
+        "text-wz-fg-3 *:[a]:hover:text-wz-fg text-[13px] leading-[1.45] text-pretty *:[a]:underline *:[a]:underline-offset-3",
         className
       )}
       data-slot="alert-dialog-description"

@@ -288,10 +288,18 @@ test("an owner edits a store, changes its API version and copies masked credenti
     { times: 1 }
   );
   await copyToken.click();
-  await expect(copyToken.getByRole("status")).toHaveText("Copy failed");
+  // A failed copy resets the control and says why in a toast.
   await expect(
-    page.locator('[data-sonner-toast][data-type="error"]')
-  ).toHaveCount(0);
+    page
+      .locator('[data-sonner-toast][data-type="error"]')
+      .filter({ hasText: "Couldn't copy" })
+  ).toHaveCount(1);
+  await expect(copyToken.getByRole("status")).toHaveText("");
+  // Error toasts stay until dismissed.
+  await page
+    .locator('[data-sonner-toast][data-type="error"]')
+    .getByRole("button", { name: "Close toast" })
+    .click();
 
   const drawerDelete = drawer
     .locator("footer")
@@ -326,17 +334,19 @@ test("an owner edits a store, changes its API version and copies masked credenti
     await expect
       .poll(() =>
         loading.evaluate((element) => {
-          const { top, left, width } = element.getBoundingClientRect();
+          // Toasts stack 20px from the bottom-right corner (16px on phones).
+          const { bottom, right } = element.getBoundingClientRect();
+          const gap = window.innerWidth - right;
           return (
-            top >= 0 &&
-            top < window.innerHeight / 4 &&
-            Math.abs(left + width / 2 - window.innerWidth / 2) <= 2
+            (Math.abs(gap - 20) <= 2 || Math.abs(gap - 16) <= 2) &&
+            bottom <= window.innerHeight - 14 &&
+            bottom > (window.innerHeight * 3) / 4
           );
         })
       )
       .toBe(true);
-    await expect(toaster).toHaveAttribute("data-x-position", "center");
-    await expect(toaster).toHaveAttribute("data-y-position", "top");
+    await expect(toaster).toHaveAttribute("data-x-position", "right");
+    await expect(toaster).toHaveAttribute("data-y-position", "bottom");
   } finally {
     pendingRequest.resolve();
   }
@@ -383,7 +393,7 @@ test("a manager can revert and discard a draft, then retry all changed settings 
     name: "API version",
   });
   const environment = drawer.getByLabel("Environment", { exact: true });
-  const staging = environment.getByRole("button", {
+  const staging = environment.getByRole("tab", {
     exact: true,
     name: "Staging",
   });
@@ -401,7 +411,7 @@ test("a manager can revert and discard a draft, then retry all changed settings 
   await edit.click();
   await expect(domainInput).toHaveValue(domain);
   await expect(token).toHaveValue("");
-  await expect(staging).toHaveAttribute("aria-pressed", "false");
+  await expect(staging).toHaveAttribute("aria-selected", "false");
   await expect(save).toBeDisabled();
 
   const footerPosition = () =>
@@ -461,7 +471,7 @@ test("a manager can revert and discard a draft, then retry all changed settings 
   await row.getByRole("button", { name: "Edit Updated credentials" }).click();
   await expect(domainInput).toHaveValue(updatedDomain);
   await expect(version).toHaveValue("2026-04");
-  await expect(staging).toHaveAttribute("aria-pressed", "true");
+  await expect(staging).toHaveAttribute("aria-selected", "true");
   await expect(
     drawer.getByRole("button", { name: "Copy webhook secret" })
   ).toBeVisible();
