@@ -1,63 +1,114 @@
 /*
- * wizdek "Hairline" direction (redesign v2), as shadcn roles. Tokens outside the shadcn set
- * (sunken, faint, status, environment and category colours) live in
- * @repo/design-system/src/styles/wizdek-tokens.css. The app is light-only, so
- * no .dark block is given.
+ * wizdek redesign palette (Vercel-like, zinc neutrals, indigo accent), as shadcn roles.
+ * Dark is the default theme; :root holds the light values and .dark the dark ones.
+ * The values match the "Theme tokens" board of the redesign canvas. Tokens outside the
+ * shadcn set (sunken, faint, status, environment and category colours) live in
+ * @repo/design-system/src/styles/wizdek-tokens.css.
  */
 :root {
   --font-sans: Albert Sans, ui-sans-serif, system-ui, sans-serif;
   --font-serif: Albert Sans, ui-sans-serif, system-ui, sans-serif;
   --font-mono: Geist Mono, ui-monospace, Menlo, monospace;
 
-  --background: #f6f6f4;
-  --foreground: #16171a;
+  --background: #fafafa;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #16171a;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #16171a;
-  --primary: #16171a;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
   --primary-foreground: #ffffff;
-  --secondary: #f3f3f1;
-  --secondary-foreground: #16171a;
-  --muted: #f3f3f1;
-  --muted-foreground: #5d6068;
-  --accent: #3656d6;
+  --secondary: #f2f2f3;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #5b61e8;
   --accent-foreground: #ffffff;
-  --destructive: #c93a2c;
+  --destructive: #d6363c;
   --destructive-foreground: #ffffff;
-  --success: #2b9a5a;
+  --success: #30a46c;
   --success-foreground: #ffffff;
-  --warning: #d49a17;
-  --warning-foreground: #16171a;
-  --border: #ececea;
-  --input: #dddcd8;
-  --ring: #3656d6;
+  --warning: #c98a0b;
+  --warning-foreground: #18181b;
+  --border: #ebebee;
+  --input: #e4e4e7;
+  --ring: #5b61e8;
 
-  --chart-1: #2b9a5a;
-  --chart-2: #d4473a;
-  --chart-3: #e3600f;
-  --chart-4: #3a7be0;
-  --chart-5: #a5a7ac;
+  --chart-1: #30a46c;
+  --chart-2: #e5484d;
+  --chart-3: #b8521c;
+  --chart-4: #5b61e8;
+  --chart-5: #a1a1aa;
 
-  --sidebar: #f6f6f4;
-  --sidebar-foreground: #16171a;
-  --sidebar-primary: #16171a;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #18181b;
+  --sidebar-primary: #18181b;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ececea;
-  --sidebar-accent-foreground: #16171a;
-  --sidebar-border: #e6e5e1;
-  --sidebar-ring: #3656d6;
+  --sidebar-accent: #efeff1;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #ebebee;
+  --sidebar-ring: #5b61e8;
 
   --radius: 7px;
   --tracking-normal: 0em;
   --spacing: 0.3rem;
 
-  --shadow-2xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 0 0 1px rgba(22, 23, 26, 0.07), 0 16px 36px -12px rgba(22, 23, 26, 0.22);
-  --shadow-lg: 0 0 0 1px rgba(22, 23, 26, 0.07), 0 32px 72px -20px rgba(22, 23, 26, 0.36);
-  --shadow-xl: 0 24px 60px -12px rgba(0, 0, 0, 0.3);
-  --shadow-2xl: 0 24px 60px -12px rgba(0, 0, 0, 0.3);
+  --shadow-2xs: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-md: 0 0 0 1px rgba(24, 24, 27, 0.07), 0 16px 36px -12px rgba(24, 24, 27, 0.2);
+  --shadow-lg: 0 0 0 1px rgba(24, 24, 27, 0.07), 0 32px 72px -20px rgba(24, 24, 27, 0.32);
+  --shadow-xl: 0 24px 60px -12px rgba(24, 24, 27, 0.26);
+  --shadow-2xl: 0 24px 60px -12px rgba(24, 24, 27, 0.26);
+}
+
+.dark {
+  --background: #0e0e10;
+  --foreground: #e7e7ea;
+  --card: #141416;
+  --card-foreground: #e7e7ea;
+  --popover: #1b1b1f;
+  --popover-foreground: #e7e7ea;
+  --primary: #ededed;
+  --primary-foreground: #141416;
+  --secondary: #222226;
+  --secondary-foreground: #e7e7ea;
+  --muted: #18181b;
+  --muted-foreground: #a0a0a8;
+  --accent: #7c83ff;
+  --accent-foreground: #0e0e10;
+  --destructive: #f2555a;
+  --destructive-foreground: #ffffff;
+  --success: #4cc38a;
+  --success-foreground: #0e0e10;
+  --warning: #f0b429;
+  --warning-foreground: #0e0e10;
+  --border: #232327;
+  --input: #2e2e33;
+  --ring: #7c83ff;
+
+  --chart-1: #4cc38a;
+  --chart-2: #f2555a;
+  --chart-3: #f5a97f;
+  --chart-4: #7c83ff;
+  --chart-5: #6b6b73;
+
+  --sidebar: #0e0e10;
+  --sidebar-foreground: #e7e7ea;
+  --sidebar-primary: #ededed;
+  --sidebar-primary-foreground: #141416;
+  --sidebar-accent: #1d1d21;
+  --sidebar-accent-foreground: #e7e7ea;
+  --sidebar-border: #1f1f23;
+  --sidebar-ring: #7c83ff;
+
+  --shadow-2xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 16px 36px -12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 32px 72px -20px rgba(0, 0, 0, 0.7);
+  --shadow-xl: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
+  --shadow-2xl: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
 }

@@ -2,6 +2,11 @@
 
 import { editor as monacoEditor, Uri } from "monaco-editor";
 import { useEffect, useRef } from "react";
+import {
+  CODE_EDITOR_THEMES,
+  defineCodeEditorThemes,
+} from "../../lib/editor-themes";
+import { useAppTheme } from "../../lib/use-app-theme";
 import { languageOf, setupMonaco } from "./monaco-setup";
 
 export interface CodeEditorProps {
@@ -46,6 +51,8 @@ export default function CodeEditor({
   onChangeRef.current = onChange;
   const shownPathRef = useRef<string | null>(null);
   const revisionRef = useRef(revision);
+  const mode = useAppTheme();
+  const modeRef = useRef(mode);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -53,6 +60,7 @@ export default function CodeEditor({
       return;
     }
     setupMonaco();
+    defineCodeEditorThemes(monacoEditor);
     const editor = monacoEditor.create(container, {
       automaticLayout: true,
       fixedOverflowWidgets: true,
@@ -61,7 +69,7 @@ export default function CodeEditor({
       model: null,
       scrollBeyondLastLine: false,
       tabSize: 2,
-      theme: "vs",
+      theme: CODE_EDITOR_THEMES[modeRef.current],
     });
     editorRef.current = editor;
     const models = modelsRef.current;
@@ -140,6 +148,14 @@ export default function CodeEditor({
   useEffect(() => {
     editorRef.current?.updateOptions({ readOnly });
   }, [readOnly]);
+
+  // Monaco themes are global, so follow the app's mode with setTheme.
+  useEffect(() => {
+    modeRef.current = mode;
+    if (editorRef.current) {
+      monacoEditor.setTheme(CODE_EDITOR_THEMES[mode]);
+    }
+  }, [mode]);
 
   return (
     <div

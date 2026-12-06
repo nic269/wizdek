@@ -21,8 +21,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       {/* Extensions such as Grammarly add body attributes before hydration. */}
       <body className="product-app" suppressHydrationWarning>
         <DesignSystemProvider
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="dark"
+          enableSystem
           storageKey="shopify-toolkit-theme"
         >
           <Providers>

@@ -118,7 +118,7 @@ const Indicator = ({ indicator }: { indicator: AppShellIndicator }) =>
       <span
         aria-hidden="true"
         className={cn(
-          "size-[7px] rounded-full shadow-[0_0_0_3px_rgba(58,123,224,0.18)]",
+          "size-[7px] rounded-full shadow-[0_0_0_3px_color-mix(in_srgb,var(--status-info-dot)_18%,transparent)]",
           DOT_TONES[indicator.tone],
           indicator.pulse && "animate-[wz-pulse_1.6s_ease_infinite]"
         )}
@@ -711,7 +711,7 @@ export const AppShell = ({
           className={cn(
             "rounded-panel bg-card text-foreground shadow-panel relative flex min-w-0 flex-1 flex-col overflow-auto",
             risk === "production" &&
-              "shadow-[0_0_0_1px_var(--prod-line),0_0_0_4px_var(--prod-soft),0_12px_32px_-18px_rgba(201,58,44,0.25)]"
+              "shadow-[0_0_0_1px_var(--prod-line),0_0_0_4px_var(--prod-soft),0_12px_32px_-18px_color-mix(in_srgb,var(--prod)_25%,transparent)]"
           )}
           data-risk={risk}
         >

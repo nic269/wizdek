@@ -58,6 +58,7 @@
   --color-flyout-foreground: var(--flyout-fg);
   --color-flyout-muted: var(--flyout-muted);
   --color-brand-ink: var(--brand-ink);
+  --color-overlay: var(--overlay);
   --shadow-panel: var(--shadow-panel);
   --shadow-card: var(--shadow-card);
   --radius-card: var(--radius-card);

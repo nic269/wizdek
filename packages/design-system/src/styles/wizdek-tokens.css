@@ -3,28 +3,34 @@
  * the app theme (apps/app/app/theme.tweakcn.css). Every token here is mapped to
  * a Tailwind utility in theme-contract.css, so `bg-sunken`, `text-faint`,
  * `rounded-panel` and `shadow-popover` work in components.
+ *
+ * :root holds the light theme and :root.dark the dark theme (the default). The
+ * values match the "Theme tokens" board of the redesign canvas: zinc neutrals,
+ * an indigo accent, and status colours that keep 4.5:1 text contrast.
  */
 :root {
-  --foreground-2: #393b41;
-  --faint: #6f7178;
-  --ghost: #b4b6bb;
-  --sunken: #fafaf9;
-  --hover: #f3f3f1;
-  --selected: #eef1fd;
-  --accent-soft: #eef1fd;
-  --accent-ink: #2a44ae;
-  --panel-ring: rgba(22, 23, 26, 0.07);
+  --foreground-2: #3f3f46;
+  --faint: #71717a;
+  --ghost: #b6b6bd;
+  --sunken: #f4f4f5;
+  --hover: #f2f2f3;
+  --selected: #f0f0fd;
+  --accent-soft: #ebecfe;
+  --accent-ink: #3b40b0;
+  --panel-ring: rgba(24, 24, 27, 0.08);
+  /* Backdrop behind dialogs and sheets. */
+  --overlay: rgba(24, 24, 27, 0.33);
 
-  --sidebar-muted: #5d6068;
-  --sidebar-hover: rgba(22, 23, 26, 0.045);
+  --sidebar-muted: #52525b;
+  --sidebar-hover: rgba(24, 24, 27, 0.045);
   --sidebar-active: #ffffff;
-  --sidebar-active-shadow: 0 0 0 1px #ececea, 0 1px 2px rgba(22, 23, 26, 0.05);
+  --sidebar-active-shadow: 0 0 0 1px #e4e4e7, 0 1px 2px rgba(24, 24, 27, 0.05);
   --sidebar-field: #ffffff;
   /* The dark surface of rail flyouts and tooltips. */
-  --flyout-bg: #0f1115;
-  --flyout-fg: #d5d6da;
-  --flyout-muted: #8b8d94;
-  --brand-ink: #0f1115;
+  --flyout-bg: #18181b;
+  --flyout-fg: #e7e7ea;
+  --flyout-muted: #a0a0a8;
+  --brand-ink: #18181b;
 
   /* Section labels: Albert Sans 11px/600 caps, slightly tracked. */
   --label-font: var(--font-sans);
@@ -37,99 +43,206 @@
   --radius-menu: 10px;
 
   --shadow-panel:
-    0 0 0 1px var(--panel-ring), 0 1px 2px rgba(22, 23, 26, 0.04),
-    0 12px 32px -18px rgba(22, 23, 26, 0.12);
-  --shadow-card: 0 0 0 1px #ececea, 0 1px 1px rgba(22, 23, 26, 0.02);
-  --shadow-node: 0 0 0 1px #ececea, 0 1px 2px rgba(22, 23, 26, 0.05);
+    0 0 0 1px var(--panel-ring), 0 1px 2px rgba(24, 24, 27, 0.04),
+    0 12px 32px -18px rgba(24, 24, 27, 0.12);
+  --shadow-card: 0 0 0 1px #ebebee, 0 1px 1px rgba(24, 24, 27, 0.02);
+  --shadow-node: 0 0 0 1px #ebebee, 0 1px 2px rgba(24, 24, 27, 0.05);
   --shadow-popover:
-    0 0 0 1px var(--panel-ring), 0 16px 36px -12px rgba(22, 23, 26, 0.22);
+    0 0 0 1px var(--panel-ring), 0 16px 36px -12px rgba(24, 24, 27, 0.2);
   --shadow-dialog:
-    0 0 0 1px var(--panel-ring), 0 32px 72px -20px rgba(22, 23, 26, 0.36);
-  --shadow-toast: 0 16px 36px -10px rgba(0, 0, 0, 0.4);
+    0 0 0 1px var(--panel-ring), 0 32px 72px -20px rgba(24, 24, 27, 0.32);
+  --shadow-toast: 0 16px 36px -10px rgba(24, 24, 27, 0.18);
 
   /* Status palette, shared by every entity state. */
-  --status-success-bg: #eaf5ee;
-  --status-success-fg: #1c6a3e;
-  --status-success-dot: #2b9a5a;
-  --status-warning-bg: #fbf2dc;
-  --status-warning-fg: #79520c;
-  --status-warning-dot: #d49a17;
-  --status-danger-bg: #fcecea;
-  --status-danger-fg: #9d2419;
-  --status-danger-dot: #d4473a;
-  --status-info-bg: #ebf1fc;
-  --status-info-fg: #234f9c;
-  --status-info-dot: #3a7be0;
-  --status-neutral-bg: #f0f0ee;
-  --status-neutral-fg: #54565c;
-  --status-neutral-dot: #a5a7ac;
+  --status-success-bg: #e6f6ec;
+  --status-success-fg: #1b744c;
+  --status-success-dot: #30a46c;
+  --status-warning-bg: #fdf1d6;
+  --status-warning-fg: #8a4d00;
+  --status-warning-dot: #c98a0b;
+  --status-danger-bg: #fdebec;
+  --status-danger-fg: #b3242a;
+  --status-danger-dot: #e5484d;
+  --status-info-bg: #ebecfe;
+  --status-info-fg: #3b40b0;
+  --status-info-dot: #5b61e8;
+  --status-neutral-bg: #f0f0f2;
+  --status-neutral-fg: #52525b;
+  --status-neutral-dot: #9e9ea6;
   --status-unknown-bg: #e3600f;
   --status-unknown-fg: #ffffff;
   --status-unknown-dot: #ffffff;
 
   /* Alerts. */
-  --alert-danger-bg: #fdf3f1;
-  --alert-danger-border: #f0c6bf;
-  --alert-danger-fg: #8f2216;
-  --alert-warning-bg: #fdf8ea;
-  --alert-warning-border: #efdcaa;
-  --alert-warning-fg: #6a480b;
+  --alert-danger-bg: #fdf2f2;
+  --alert-danger-border: #f6c9cb;
+  --alert-danger-fg: #b3242a;
+  --alert-warning-bg: #fef8e8;
+  --alert-warning-border: #f0d9a4;
+  --alert-warning-fg: #8a4d00;
   --alert-unknown-bg: #fff4eb;
   --alert-unknown-border: #f6c7a3;
   --alert-unknown-fg: #8a3507;
-  --alert-info-bg: #ebf1fc;
-  --alert-info-border: #cbdaf5;
-  --alert-info-fg: #234f9c;
+  --alert-info-bg: #f0f0fd;
+  --alert-info-border: #d9dbfb;
+  --alert-info-fg: #3b40b0;
 
   /* Production risk: solid red tag, red ring around the panel, a strip under the header. */
-  --danger-solid: #c93a2c;
-  --danger-outline: #f0c6bf;
-  --prod: #c93a2c;
-  --prod-ink: #8f2216;
-  --prod-soft: #fdf3f1;
-  --prod-line: #f0c6bf;
-  --prod-border: #f0c6bf;
-  --prod-bg: #fdf3f1;
-  --prod-band-bg: #fdf3f1;
-  --prod-band-fg: #8f2216;
+  --danger-solid: #d6363c;
+  --danger-outline: #f6c9cb;
+  --prod: #d6363c;
+  --prod-ink: #b3242a;
+  --prod-soft: #fdf2f2;
+  --prod-line: #f6c9cb;
+  --prod-border: #f6c9cb;
+  --prod-bg: #fdf2f2;
+  --prod-band-bg: #fdf2f2;
+  --prod-band-fg: #b3242a;
 
-  /* Staging: tinted teal, calm but not neutral. */
-  --stg: #1f7a6c;
-  --stg-soft: #ecf6f3;
-  --stg-line: #bfe0d8;
+  /* Staging: tinted cyan, calm but not neutral. */
+  --stg: #0b7480;
+  --stg-soft: #e8f6f7;
+  --stg-line: #b9e3e7;
 
   /* Environment tags. */
-  --env-prod-bg: #c93a2c;
+  --env-prod-bg: #d6363c;
   --env-prod-fg: #ffffff;
-  --env-staging-bg: #ecf6f3;
-  --env-staging-fg: #1f7a6c;
-  --env-staging-ring: #bfe0d8;
-  --env-dev-bg: #f0f0ee;
-  --env-dev-fg: #54565c;
+  --env-staging-bg: #e8f6f7;
+  --env-staging-fg: #0b7480;
+  --env-staging-ring: #b9e3e7;
+  --env-dev-bg: #f0f0f2;
+  --env-dev-fg: #52525b;
 
   /* Flow node categories. */
-  --cat-trigger: #7a4fd6;
-  --cat-shopify: #2b8a55;
-  --cat-data: #2f6fd0;
-  --cat-logic: #c27c0e;
-  --cat-trigger-tint: #f1ecfc;
-  --cat-shopify-tint: #e8f4ec;
-  --cat-data-tint: #ebf1fc;
-  --cat-logic-tint: #fbf2dc;
+  --cat-trigger: #8e4ec6;
+  --cat-shopify: #218358;
+  --cat-data: #2563c9;
+  --cat-logic: #a35c00;
+  --cat-trigger-tint: #f4ecfb;
+  --cat-shopify-tint: #e6f6ec;
+  --cat-data-tint: #eaf1fc;
+  --cat-logic-tint: #fdf1d6;
   /* Hues kept for oklch() tints derived from the categories above. */
   --category-trigger: 300;
   --category-data: 255;
   --category-logic: 70;
   --category-action: 150;
 
-  /* Toasts. */
-  --toast-bg: #16171a;
-  --toast-fg: #f4f4f2;
-  --toast-muted: #b9b9b2;
-  --toast-success: #6fcf97;
-  --toast-error: #ff8a80;
-  --toast-info: #9ec1ff;
-  --toast-warning: #f2c46d;
+  /* Toasts follow the theme: a white card on light, a raised surface on dark. */
+  --toast-bg: #ffffff;
+  --toast-border: #e4e4e7;
+  --toast-fg: #18181b;
+  --toast-muted: #52525b;
+  --toast-success: #218358;
+  --toast-error: #ce2c31;
+  --toast-info: #4c52d6;
+  --toast-warning: #a35c00;
+
+  --selection: #dcdefb;
+}
+
+:root.dark {
+  --foreground-2: #c9c9cf;
+  --faint: #8a8a93;
+  --ghost: #4a4a52;
+  --sunken: #121214;
+  --hover: #222226;
+  --selected: #1c1d29;
+  --accent-soft: #26264a;
+  --accent-ink: #b8bcff;
+  --panel-ring: rgba(255, 255, 255, 0.07);
+  --overlay: rgba(0, 0, 0, 0.55);
+
+  --sidebar-muted: #a0a0a8;
+  --sidebar-hover: #18181b;
+  --sidebar-active: #1d1d21;
+  --sidebar-active-shadow: inset 0 0 0 1px #26262b;
+  --sidebar-field: #141416;
+  --flyout-bg: #1b1b1f;
+  --flyout-fg: #e7e7ea;
+  --flyout-muted: #8a8a93;
+  --brand-ink: #ededed;
+
+  --shadow-panel:
+    0 0 0 1px var(--panel-ring), 0 12px 32px -18px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 0 0 1px #232327;
+  --shadow-node: 0 0 0 1px #2e2e33, 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-popover: 0 0 0 1px #2e2e33, 0 24px 60px -16px rgba(0, 0, 0, 0.7);
+  --shadow-dialog: 0 0 0 1px #2e2e33, 0 32px 72px -20px rgba(0, 0, 0, 0.75);
+  --shadow-toast: 0 24px 60px -16px rgba(0, 0, 0, 0.7);
+
+  /* Status tints are translucent so they sit on any dark surface. */
+  --status-success-bg: rgba(76, 195, 138, 0.12);
+  --status-success-fg: #7ee0ad;
+  --status-success-dot: #4cc38a;
+  --status-warning-bg: rgba(240, 180, 41, 0.12);
+  --status-warning-fg: #f5c451;
+  --status-warning-dot: #f0b429;
+  --status-danger-bg: rgba(242, 85, 90, 0.12);
+  --status-danger-fg: #ff8a8f;
+  --status-danger-dot: #f2555a;
+  --status-info-bg: rgba(124, 131, 255, 0.14);
+  --status-info-fg: #b8bcff;
+  --status-info-dot: #7c83ff;
+  --status-neutral-bg: #232327;
+  --status-neutral-fg: #a0a0a8;
+  --status-neutral-dot: #5c5c64;
+
+  --alert-danger-bg: rgba(242, 85, 90, 0.08);
+  --alert-danger-border: rgba(242, 85, 90, 0.25);
+  --alert-danger-fg: #ffb3b6;
+  --alert-warning-bg: rgba(240, 180, 41, 0.07);
+  --alert-warning-border: rgba(240, 180, 41, 0.25);
+  --alert-warning-fg: #f5d68a;
+  --alert-unknown-bg: rgba(227, 96, 15, 0.1);
+  --alert-unknown-border: rgba(227, 96, 15, 0.3);
+  --alert-unknown-fg: #ffb68a;
+  --alert-info-bg: rgba(124, 131, 255, 0.08);
+  --alert-info-border: rgba(124, 131, 255, 0.25);
+  --alert-info-fg: #c9ccff;
+
+  --danger-solid: #c9353b;
+  --danger-outline: rgba(242, 85, 90, 0.4);
+  --prod: #f2555a;
+  --prod-ink: #ffb3b6;
+  --prod-soft: rgba(242, 85, 90, 0.08);
+  --prod-line: rgba(242, 85, 90, 0.3);
+  --prod-border: rgba(242, 85, 90, 0.3);
+  --prod-bg: rgba(242, 85, 90, 0.08);
+  --prod-band-bg: rgba(242, 85, 90, 0.1);
+  --prod-band-fg: #ffb3b6;
+
+  --stg: #6fd6de;
+  --stg-soft: rgba(77, 196, 206, 0.1);
+  --stg-line: rgba(77, 196, 206, 0.3);
+
+  --env-prod-bg: #c9353b;
+  --env-prod-fg: #ffffff;
+  --env-staging-bg: rgba(77, 196, 206, 0.12);
+  --env-staging-fg: #6fd6de;
+  --env-staging-ring: rgba(77, 196, 206, 0.3);
+  --env-dev-bg: #232327;
+  --env-dev-fg: #a0a0a8;
+
+  --cat-trigger: #b478ff;
+  --cat-shopify: #5fd49b;
+  --cat-data: #7fb3ff;
+  --cat-logic: #f5c451;
+  --cat-trigger-tint: rgba(180, 120, 255, 0.13);
+  --cat-shopify-tint: rgba(76, 195, 138, 0.12);
+  --cat-data-tint: rgba(127, 179, 255, 0.12);
+  --cat-logic-tint: rgba(240, 180, 41, 0.12);
+
+  --toast-bg: #1b1b1f;
+  --toast-border: #2e2e33;
+  --toast-fg: #e7e7ea;
+  --toast-muted: #a0a0a8;
+  --toast-success: #5fd49b;
+  --toast-error: #ff8a8f;
+  --toast-info: #9aa0ff;
+  --toast-warning: #f5c451;
+
+  --selection: rgba(124, 131, 255, 0.32);
 }
 
 /*
@@ -202,5 +315,5 @@
 }
 
 ::selection {
-  background: #d6defa;
+  background: var(--selection);
 }

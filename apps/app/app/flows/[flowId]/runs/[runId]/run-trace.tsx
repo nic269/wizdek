@@ -70,9 +70,21 @@ const ITEM_FILTERS = new Set<ItemFilter>([
 type View = "timeline" | "canvas";
 
 const EDGE_COLOURS = {
-  branch: { border: "#bcd0f0", ink: "#1f4f99", stroke: "#3b7be0" },
-  idle: { border: "var(--input)", ink: "#55554f", stroke: undefined },
-  main: { border: "#bfe0cb", ink: "#1f6b3f", stroke: "#7fbf98" },
+  branch: {
+    border: "var(--alert-info-border)",
+    ink: "var(--status-info-fg)",
+    stroke: "var(--status-info-dot)",
+  },
+  idle: {
+    border: "var(--input)",
+    ink: "var(--muted-foreground)",
+    stroke: undefined,
+  },
+  main: {
+    border: "color-mix(in srgb, var(--status-success-dot) 35%, transparent)",
+    ink: "var(--status-success-fg)",
+    stroke: "var(--status-success-dot)",
+  },
 } as const;
 
 /** An edge of the trace, coloured and labelled by the items that took it. */

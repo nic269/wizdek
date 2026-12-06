@@ -28,7 +28,7 @@ function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Backdrop
       className={cn(
-        "data-open:fade-in-0 data-closed:fade-out-0 data-closed:animate-out data-open:animate-in fixed inset-0 isolate z-50 bg-[rgba(20,20,18,.32)] duration-150",
+        "data-open:fade-in-0 data-closed:fade-out-0 data-closed:animate-out data-open:animate-in bg-overlay fixed inset-0 isolate z-50 duration-150",
         className
       )}
       data-slot="alert-dialog-overlay"

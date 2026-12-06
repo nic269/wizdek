@@ -46,12 +46,13 @@ import {
   useState,
 } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
+import { GRAPHQL_EDITOR_THEMES } from "../lib/editor-themes";
 import { useStores } from "../lib/queries";
 import { useAppTheme } from "../lib/use-app-theme";
 import type { Store } from "../stores/store-labels";
 import { createConsoleStorage } from "./console-storage";
 import { type ApiVersion, ConsoleToolbar } from "./console-toolbar";
-import { EDITOR_THEME, WizdekEditorTheme } from "./editor-theme";
+import { WizdekEditorTheme } from "./editor-theme";
 import { type OperationKind, operationOf } from "./operation-kind";
 import { ResponseStatusBar } from "./response-status-bar";
 import { createSavedQueriesPlugin } from "./saved-queries-plugin";
@@ -315,7 +316,7 @@ function Console({
       <div className="graphql-console min-h-0 flex-1" data-run-tone={runTone}>
         <GraphiQL
           defaultQuery={DEFAULT_QUERY}
-          editorTheme={{ dark: EDITOR_THEME, light: EDITOR_THEME }}
+          editorTheme={GRAPHQL_EDITOR_THEMES}
           fetcher={fetcher}
           forcedTheme={theme}
           isHeadersEditorEnabled={false}
@@ -334,7 +335,7 @@ function Console({
           </GraphiQL.Toolbar>
           <GraphiQL.Footer>
             <RunToneWatcher onChange={setTone} />
-            <WizdekEditorTheme />
+            <WizdekEditorTheme mode={theme} />
             <StatusFooter
               apiVersion={apiVersion ?? ""}
               outcome={outcome}

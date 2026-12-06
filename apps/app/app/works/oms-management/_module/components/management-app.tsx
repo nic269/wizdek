@@ -344,7 +344,7 @@ function ManagementContent({
               aria-label="Environment"
               className={
                 production
-                  ? "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)] sm:w-auto sm:min-w-48"
+                  ? "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_var(--prod-soft)] sm:w-auto sm:min-w-48"
                   : "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
               }
               size="sm"

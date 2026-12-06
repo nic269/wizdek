@@ -140,7 +140,7 @@ export function FlowNodeCard({ data, id, selected }: NodeProps<CanvasNode>) {
         outcome && OUTCOME_RINGS[outcome],
         issue && !outcome && "[--node-ring:#e8c77c]",
         selected &&
-          "shadow-[0_0_0_2px_var(--accent),0_0_0_6px_rgba(54,86,214,0.12),inset_3px_0_0_var(--cat)]"
+          "shadow-[0_0_0_2px_var(--accent),0_0_0_6px_color-mix(in_srgb,var(--accent)_14%,transparent),inset_3px_0_0_var(--cat)]"
       )}
       data-testid={`flow-node-${id}`}
       style={categoryStyle(category)}

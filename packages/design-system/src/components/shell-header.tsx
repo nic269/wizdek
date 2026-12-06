@@ -267,7 +267,7 @@ export const ContextChip = ({
     className={cn(
       "bg-card inline-flex h-[30px] items-center gap-2 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap shadow-[0_0_0_1px_var(--input)]",
       risk === "production" &&
-        "shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_rgba(201,58,44,0.08)]",
+        "shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_var(--prod-soft)]",
       risk === "staging" && "shadow-[0_0_0_1px_var(--stg-line)]",
       className
     )}
