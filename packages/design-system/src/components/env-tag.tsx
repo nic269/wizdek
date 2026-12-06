@@ -41,7 +41,7 @@ export const EnvTag = ({
 export const ENVIRONMENT_SHORT_LABELS: Record<Environment, string> = {
   DEV: "Dev",
   PROD: "Prod",
-  STAGING: "Stag",
+  STAGING: "Stg",
 };
 
 export const ENVIRONMENT_LABELS: Record<Environment, string> = {
@@ -66,15 +66,19 @@ const PILL_TEXT: Record<Environment, string> = {
 export const EnvPill = ({
   environment,
   className,
+  short = false,
 }: {
   environment: Environment;
   className?: string | undefined;
+  /** The compact pill of pickers: "Prod", 20px high. */
+  short?: boolean;
 }) => {
   const tone = PILL_TONES[environment];
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] items-center rounded-full px-2 text-[12px] font-medium whitespace-nowrap",
+        "inline-flex items-center rounded-full font-medium whitespace-nowrap",
+        short ? "h-5 px-[7px] text-[11px]" : "h-[22px] px-2 text-[12px]",
         PILL_TEXT[environment],
         className
       )}
@@ -83,7 +87,7 @@ export const EnvPill = ({
         boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tone} 22%, transparent)`,
       }}
     >
-      {ENVIRONMENT_LABELS[environment]}
+      {(short ? ENVIRONMENT_SHORT_LABELS : ENVIRONMENT_LABELS)[environment]}
     </span>
   );
 };

@@ -1,0 +1,201 @@
+"use client";
+
+import { Button, Input, LoaderCircle, Lock, toast } from "@repo/design-system";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@repo/design-system/components/ui/sheet";
+import { Textarea } from "@repo/design-system/components/ui/textarea";
+import { useId, useState } from "react";
+import { typeLabel } from "./metafield-types";
+import { type Definition, definitionKey } from "./metafields-api";
+
+export interface DefinitionChanges {
+  description: string;
+  name: string;
+}
+
+const READ_ONLY =
+  "bg-wz-subtle border-wz-line-2 text-wz-fg-3 flex h-9 items-center gap-2 rounded-[8px] border px-2.5 text-[13px]";
+
+/** Renames a definition or changes its description, in a right drawer. */
+export function EditDrawer({
+  canMutate,
+  definition,
+  onClose,
+  onSave,
+  resourceLabel,
+  storeName,
+}: {
+  canMutate: boolean;
+  definition: Definition | null;
+  onClose: () => void;
+  onSave: (definition: Definition, changes: DefinitionChanges) => Promise<void>;
+  resourceLabel: string;
+  storeName: string;
+}) {
+  // Keep the contents mounted until the slide out finishes.
+  const [last, setLast] = useState(definition);
+  if (definition && definition !== last) {
+    setLast(definition);
+  }
+  const shown = definition ?? last;
+  return (
+    <Sheet
+      onOpenChange={(next) => (next ? null : onClose())}
+      onOpenChangeComplete={(open) => {
+        if (!open) {
+          setLast(null);
+        }
+      }}
+      open={definition !== null}
+    >
+      <SheetContent
+        className="gap-0 p-0 data-[side=right]:w-[min(480px,calc(100%-16px))]"
+        side="right"
+      >
+        {shown ? (
+          <EditForm
+            canMutate={canMutate}
+            definition={shown}
+            key={shown.id}
+            onClose={onClose}
+            onSave={onSave}
+            resourceLabel={resourceLabel}
+            storeName={storeName}
+          />
+        ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function EditForm({
+  canMutate,
+  definition,
+  onClose,
+  onSave,
+  resourceLabel,
+  storeName,
+}: {
+  canMutate: boolean;
+  definition: Definition;
+  onClose: () => void;
+  onSave: (definition: Definition, changes: DefinitionChanges) => Promise<void>;
+  resourceLabel: string;
+  storeName: string;
+}) {
+  const [name, setName] = useState(definition.name);
+  const [description, setDescription] = useState(definition.description ?? "");
+  const [busy, setBusy] = useState(false);
+  const nameId = useId();
+  const descriptionId = useId();
+  const changed =
+    name.trim() !== definition.name ||
+    description !== (definition.description ?? "");
+  const save = async () => {
+    setBusy(true);
+    try {
+      await onSave(definition, { description, name: name.trim() });
+    } catch (cause) {
+      toast.error(`Couldn't save ${definition.name}`, {
+        description:
+          cause instanceof Error
+            ? cause.message
+            : "Your changes are kept. Try again.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <SheetHeader>
+        <SheetTitle className="truncate">Edit {definition.name}</SheetTitle>
+        <SheetDescription>
+          {resourceLabel} definition on {storeName}
+        </SheetDescription>
+      </SheetHeader>
+      <SheetBody>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] font-medium" htmlFor={nameId}>
+            Name
+          </label>
+          <Input
+            disabled={!canMutate || busy}
+            id={nameId}
+            maxLength={255}
+            onChange={(event) => setName(event.target.value)}
+            value={name}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] font-medium" htmlFor={descriptionId}>
+            Description
+          </label>
+          <Textarea
+            className="field-sizing-fixed resize-y"
+            disabled={!canMutate || busy}
+            id={descriptionId}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={3}
+            value={description}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[13px] font-medium">Namespace and key</span>
+            <span className={`${READ_ONLY} font-mono text-[12.5px]`}>
+              <Lock aria-hidden="true" className="size-3.5 flex-none" />
+              <span className="truncate">{definitionKey(definition)}</span>
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[13px] font-medium">Type</span>
+            <span className={READ_ONLY}>
+              <Lock aria-hidden="true" className="size-3.5 flex-none" />
+              <span className="truncate">
+                {typeLabel(definition.type.name)}
+              </span>
+            </span>
+          </div>
+        </div>
+        <p className="text-wz-fg-4 m-0 text-[12.5px]">
+          Shopify doesn't allow changing the key or type of an existing
+          definition. Create a new one instead.
+        </p>
+      </SheetBody>
+      <SheetFooter>
+        <Button disabled={busy} onClick={onClose} type="button" variant="ghost">
+          Cancel
+        </Button>
+        <Button
+          aria-busy={busy}
+          className="min-w-[120px]"
+          disabled={busy || !canMutate || !changed || !name.trim()}
+          type="submit"
+        >
+          {busy ? (
+            <span className="wz-swap gap-1.5">
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+              Saving…
+            </span>
+          ) : (
+            <span className="wz-swap">Save changes</span>
+          )}
+        </Button>
+      </SheetFooter>
+    </form>
+  );
+}

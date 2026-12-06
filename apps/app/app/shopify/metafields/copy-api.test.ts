@@ -6,7 +6,7 @@ import {
   defaultMappings,
   referenceKeys,
 } from "./copy-api";
-import { type Draft, validateDrafts } from "./metafields-api";
+import { type CreateRow, newRow, validateRows } from "./metafields-api";
 import { referenceValidations } from "./metaobject-validation";
 
 vi.mock("@repo/api/client", () => ({ apiClient: {} }));
@@ -39,6 +39,7 @@ const definition: CopyDefinition = {
   description: "Author details",
   id: "source",
   key: "author",
+  metafieldsCount: 0,
   name: "Author",
   namespace: "custom",
   ownerType: "PRODUCT",
@@ -49,21 +50,20 @@ const definition: CopyDefinition = {
     { name: "metaobject_definition_id", value: sourceMeta[0]?.id ?? "" },
   ],
 };
-const draft: Draft = {
-  description: "",
+const draft: CreateRow = {
+  ...newRow(),
   id: "1",
-  key: "author",
+  identifier: "custom.author",
   name: "Author",
-  namespace: "custom",
   type: "metaobject_reference",
 };
+const errorOf = (row: CreateRow) =>
+  validateRows([row], new Set(), "Fake Store").get(row.id);
 
 describe("metaobject creation", () => {
   it("requires a selection only for metaobject reference types", () => {
-    expect(validateDrafts([draft])).toContain("metaobject");
-    expect(
-      validateDrafts([{ ...draft, type: "product_reference" }])
-    ).toBeNull();
+    expect(errorOf(draft)).toContain("metaobject");
+    expect(errorOf({ ...draft, type: "product_reference" })).toBe("");
     expect(referenceValidations("product_reference", [])).toEqual([]);
   });
   it("encodes one allowed definition versus a JSON array for mixed references", () => {

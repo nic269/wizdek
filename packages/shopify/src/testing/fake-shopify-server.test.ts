@@ -2,6 +2,7 @@ import { getIntrospectionQuery } from "graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type FakeShopifyServer,
+  SEED_METAFIELD_VALUES_PATH,
   startFakeShopifyServer,
 } from "./fake-shopify-server";
 
@@ -94,6 +95,87 @@ describe("fake Shopify server", () => {
     expect(missing.body.data?.tagsAdd).toMatchObject({
       node: null,
       userErrors: [{ message: "Order does not exist" }],
+    });
+  });
+
+  it("creates, lists, updates and deletes metafield definitions", async () => {
+    const create =
+      "mutation Create($definition: MetafieldDefinitionInput!) { metafieldDefinitionCreate(definition: $definition) { createdDefinition { id key } userErrors { field message } } }";
+    const input = {
+      key: "fabric",
+      name: "Fabric",
+      namespace: "custom",
+      ownerType: "PRODUCT",
+      type: "single_line_text_field",
+    };
+    const created = await admin(create, { definition: input });
+    const payload = created.body.data?.metafieldDefinitionCreate as
+      | { createdDefinition: { id: string } }
+      | undefined;
+    const id = payload?.createdDefinition.id ?? "";
+    expect(id).toContain("MetafieldDefinition");
+
+    const duplicate = await admin(create, { definition: input });
+    expect(duplicate.body.data?.metafieldDefinitionCreate).toMatchObject({
+      createdDefinition: null,
+      userErrors: [{ field: ["definition", "key"] }],
+    });
+    const reserved = await admin(create, {
+      definition: { ...input, namespace: "shopify" },
+    });
+    expect(reserved.body.data?.metafieldDefinitionCreate).toMatchObject({
+      userErrors: [{ field: ["definition", "namespace"] }],
+    });
+
+    await fetch(`${server.url}${SEED_METAFIELD_VALUES_PATH}`, {
+      body: JSON.stringify([
+        { count: 7, key: "fabric", namespace: "custom", ownerType: "PRODUCT" },
+      ]),
+      method: "POST",
+    });
+    const list = await admin(
+      "{ metafieldDefinitions(ownerType: PRODUCT, first: 250) { nodes { key metafieldsCount type { name } } pageInfo { hasNextPage } } }"
+    );
+    expect(list.body.data?.metafieldDefinitions).toEqual({
+      nodes: [
+        {
+          key: "fabric",
+          metafieldsCount: 7,
+          type: { name: "single_line_text_field" },
+        },
+      ],
+      pageInfo: { hasNextPage: false },
+    });
+
+    const updated = await admin(
+      "mutation Update($definition: MetafieldDefinitionUpdateInput!) { metafieldDefinitionUpdate(definition: $definition) { updatedDefinition { name } userErrors { message } } }",
+      {
+        definition: {
+          key: "fabric",
+          name: "Material",
+          namespace: "custom",
+          ownerType: "PRODUCT",
+        },
+      }
+    );
+    expect(updated.body.data?.metafieldDefinitionUpdate).toEqual({
+      updatedDefinition: { name: "Material" },
+      userErrors: [],
+    });
+
+    const nodes = await admin(
+      "query Nodes($ids: [ID!]!) { nodes(ids: $ids) { ... on MetafieldDefinition { key } } }",
+      { ids: [id] }
+    );
+    expect(nodes.body.data?.nodes).toEqual([{ key: "fabric" }]);
+
+    const deleted = await admin(
+      "mutation Delete($id: ID!) { metafieldDefinitionDelete(id: $id, deleteAllAssociatedMetafields: true) { deletedDefinitionId userErrors { message } } }",
+      { id }
+    );
+    expect(deleted.body.data?.metafieldDefinitionDelete).toEqual({
+      deletedDefinitionId: id,
+      userErrors: [],
     });
   });
 

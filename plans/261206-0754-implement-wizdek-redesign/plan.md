@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`) and 3 (`23f9502`) done; phase 4 built and verified, not committed.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`) and 4 (`369cbcb`) done; phase 5 built and verified, not committed.
 
 ## Outcome
 
@@ -26,8 +26,8 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 1 | Tokens and shell | Tokens, all boards' sidebar, rail, flyout, org switcher, account menu with theme switcher, header | every signed-in page | done — [phase-01](phase-01-tokens-and-shell.md) |
 | 2 | Shared primitives | Actions | button tab group with sliding thumb, dock, drawer, status pill, toasts, confirm | done — [phase-02](phase-02-shared-primitives.md) |
 | 3 | Dashboard | Dashboard | `/dashboard` | done — [phase-03](phase-03-dashboard.md) |
-| 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | built, verified, not committed — [phase-04](phase-04-stores.md) |
-| 5 | Metafields | Metafields | `/shopify/metafields` | pending |
+| 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | done — [phase-04](phase-04-stores.md) |
+| 5 | Metafields | Metafields | `/shopify/metafields` | built, verified, not committed — [phase-05](phase-05-metafields.md) |
 | 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | pending |
 | 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | pending |
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | pending |
@@ -55,3 +55,4 @@ Phases 3–12 depend on 1 and 2 and are independent of each other.
 - Tooltips stay dark in light mode.
 - Build the backend for features the boards need instead of listing them as gaps.
 - The e2e suite may point the dev server at the fake Shopify server.
+- Deleting a metafield definition lets the person choose, in the confirm, whether its stored values are deleted too.

@@ -5,6 +5,10 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { graphql } from "graphql";
+import {
+  createFakeMetafields,
+  type FakeMetafieldValues,
+} from "./fake-metafields";
 import { fakeShopifySchema } from "./fake-shopify-schema";
 
 export interface FakeOrder {
@@ -77,6 +81,8 @@ const TOKEN_PATH = "/admin/oauth/access_token";
  * as it does for the browser suite. Accepts a JSON array of orders.
  */
 export const SEED_ORDERS_PATH = "/__control/orders";
+/** Sets how many resources hold a value for each metafield definition. */
+export const SEED_METAFIELD_VALUES_PATH = "/__control/metafield-values";
 const STAGED_UPLOAD_PATH = "/__staged-upload";
 const BULK_RESULT_PATH = "/__bulk-result";
 /** Readiness probe for test runners that wait on a URL. */
@@ -199,7 +205,10 @@ export const startFakeShopifyServer = async (
   let latency = 0;
   let adminRequestCount = 0;
 
+  const metafields = createFakeMetafields();
+
   const rootValue = {
+    ...metafields.resolvers,
     bulkOperation: async ({ id }: { id: string }) => {
       const operation = bulkOperations.find((entry) => entry.id === id);
       if (!operation) {
@@ -536,6 +545,16 @@ export const startFakeShopifyServer = async (
     sendJson(response, 200, { seeded: true });
   };
 
+  const handleSeedMetafieldValues = async (
+    request: IncomingMessage,
+    response: ServerResponse
+  ): Promise<void> => {
+    metafields.seedValues(
+      JSON.parse(await readBody(request)) as FakeMetafieldValues[]
+    );
+    sendJson(response, 200, { seeded: true });
+  };
+
   /** Picks the handler for a request; undefined means there is none. */
   const route = (
     request: IncomingMessage,
@@ -557,6 +576,8 @@ export const startFakeShopifyServer = async (
       return;
     }
     const postRoutes: Record<string, () => Promise<void>> = {
+      [SEED_METAFIELD_VALUES_PATH]: () =>
+        handleSeedMetafieldValues(request, response),
       [SEED_ORDERS_PATH]: () => handleSeedOrders(request, response),
       [STAGED_UPLOAD_PATH]: () => handleStagedUpload(request, response),
       [TOKEN_PATH]: () => handleToken(request, response),

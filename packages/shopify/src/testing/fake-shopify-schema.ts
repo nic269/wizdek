@@ -1,6 +1,7 @@
 import { buildSchema } from "graphql";
+import { fakeMetafieldsSdl } from "./fake-metafields";
 
-/** A small slice of the Admin API: enough for health checks, lookups and tagging. */
+/** A small slice of the Admin API: health checks, lookups, tagging and metafield definitions. */
 export const fakeShopifySchema = buildSchema(`
   interface Node { id: ID! }
 
@@ -101,4 +102,5 @@ export const fakeShopifySchema = buildSchema(`
     webhookSubscriptionDelete(id: ID!): WebhookSubscriptionDeletePayload
     tagsAdd(id: ID!, tags: [String!]!): TagsAddPayload
   }
+${fakeMetafieldsSdl}
 `);

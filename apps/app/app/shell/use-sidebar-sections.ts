@@ -22,6 +22,12 @@ import {
   useOrganizationRuns,
   useStores,
 } from "../lib/queries";
+import {
+  metafieldsHref,
+  RESOURCE_GROUPS,
+  resourceBySlug,
+  useResourceCounts,
+} from "../shopify/metafields/resources";
 import { environmentShort, type SectionExtras, shellSections } from "./nav";
 
 type Store = NonNullable<ReturnType<typeof useStores>["data"]>[number];
@@ -42,7 +48,13 @@ export const useSidebarSections = (): AppShellSection[] => {
   const { can } = usePermissions();
   const organizationId = organization?.id ?? null;
   const path = usePathname();
-  const openStore = useSearchParams().get("store");
+  const params = useSearchParams();
+  const openStore = params.get("store");
+  const openResource = params.get("resource");
+  const onMetafields = path === "/shopify/metafields";
+  const metafieldsStore =
+    onMetafields && can("graphql:query") ? openStore : null;
+  const resourceCounts = useResourceCounts(metafieldsStore).data;
   const stores = useStores(organizationId, can("stores:read")).data;
   const runs = useOrganizationRuns(organizationId, can("flows:read")).data;
   const flows = useFlows(organizationId, can("flows:read")).data;
@@ -120,6 +132,21 @@ export const useSidebarSections = (): AppShellSection[] => {
       }
     );
 
+    // On the metafields page of a store, the Shopify list is its resources.
+    const current = resourceBySlug(openResource).slug;
+    const resourceGroups = RESOURCE_GROUPS.map((group) => ({
+      items: group.items.map(
+        (item): AppShellListItem => ({
+          current: item.slug === current,
+          href: metafieldsHref(metafieldsStore, item.slug),
+          id: item.slug,
+          meta: resourceCounts?.[item.slug] ?? "",
+          name: item.label,
+        })
+      ),
+      label: group.label,
+    }));
+
     const extras: Record<string, SectionExtras> = {
       automation: {
         badges: running.length
@@ -148,10 +175,22 @@ export const useSidebarSections = (): AppShellSection[] => {
             }
           : {},
         dot: toReconnect.length ? "amber" : null,
-        groups: [{ items: storeItems, label: "Stores" }],
-        listTitle: "Stores",
+        groups: metafieldsStore
+          ? resourceGroups
+          : [{ items: storeItems, label: "Stores" }],
+        listTitle: metafieldsStore ? "Resources" : "Stores",
       },
     };
     return shellSections(extras);
-  }, [connections, flows, openStore, path, runs, stores]);
+  }, [
+    connections,
+    flows,
+    metafieldsStore,
+    openResource,
+    openStore,
+    path,
+    resourceCounts,
+    runs,
+    stores,
+  ]);
 };

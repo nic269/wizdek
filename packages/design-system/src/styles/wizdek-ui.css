@@ -159,6 +159,17 @@
   }
 }
 
+/* A row that was just created or saved lights up, then fades back. */
+.wz-flash {
+  animation: wz-flash 1.6s ease-out;
+}
+
+@keyframes wz-flash {
+  from {
+    background: color-mix(in srgb, var(--wz-accent) 16%, transparent);
+  }
+}
+
 @keyframes wz-swap {
   from {
     opacity: 0;
@@ -172,6 +183,7 @@
   .wz-shine,
   .wz-pulse,
   .wz-swap,
+  .wz-flash,
   .wz-fuse {
     animation: none;
   }

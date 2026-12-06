@@ -1,43 +1,80 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  type CreateRow,
   checkMutation,
-  type Draft,
+  createInput,
+  newRow,
   readResponse,
-  validateDrafts,
+  validateRows,
 } from "./metafields-api";
 
 vi.mock("@repo/api/client", () => ({ apiClient: {} }));
 
-const draft: Draft = {
-  description: "",
-  id: "1",
-  key: "care",
+const row = (patch: Partial<CreateRow>): CreateRow => ({
+  ...newRow(),
+  identifier: "custom.care",
   name: "Care instructions",
-  namespace: "custom",
   type: "multi_line_text_field",
-};
+  ...patch,
+});
+const none = new Set<string>();
 
 describe("metafield batch validation", () => {
-  it("rejects duplicate identifiers before any writes", () => {
-    expect(validateDrafts([draft, { ...draft, id: "2" }])).toContain(
-      "Duplicate"
+  it("rejects a key repeated in the batch before any writes", () => {
+    const first = row({ id: "1" });
+    const second = row({ id: "2" });
+    const errors = validateRows([first, second], none, "Fake Store");
+    expect(errors.get("1")).toBe("");
+    expect(errors.get("2")).toContain("appears twice");
+  });
+  it("rejects a key the store already has, naming the store", () => {
+    const errors = validateRows(
+      [row({ id: "1" })],
+      new Set(["custom.care"]),
+      "Fake Store"
+    );
+    expect(errors.get("1")).toBe(
+      "custom.care already exists on Fake Store. Pick another key."
     );
   });
-  it("rejects blank names and malformed namespace/key", () => {
-    expect(validateDrafts([{ ...draft, name: " " }])).toContain("name");
-    expect(validateDrafts([{ ...draft, namespace: "a.b" }])).toContain(
-      "Namespaces"
-    );
-    expect(validateDrafts([{ ...draft, key: "x" }])).toContain("Keys");
+  it("rejects a malformed namespace.key", () => {
+    for (const identifier of ["care", "ab.care", "custom.c", "a.b.c"]) {
+      const errors = validateRows(
+        [row({ id: "1", identifier })],
+        none,
+        "Fake Store"
+      );
+      expect(errors.get("1")).toContain("namespace.key");
+    }
   });
-  it("validates remaining rows without resubmitting successful rows", () => {
+  it("skips empty rows and requires a metaobject for references", () => {
+    const errors = validateRows(
+      [
+        row({ id: "1", identifier: "", name: "" }),
+        row({ id: "2", type: "metaobject_reference" }),
+      ],
+      none,
+      "Fake Store"
+    );
+    expect(errors.has("1")).toBe(false);
+    expect(errors.get("2")).toContain("metaobject");
+  });
+  it("splits the key, falls back to it for the name and applies the list mode", () => {
     expect(
-      validateDrafts([
-        { ...draft, created: true },
-        { ...draft, id: "2", key: "care_label" },
-      ])
-    ).toBeNull();
+      createInput(
+        row({ list: true, name: " ", type: "single_line_text_field" }),
+        "PRODUCT"
+      )
+    ).toEqual({
+      description: "",
+      key: "care",
+      name: "custom.care",
+      namespace: "custom",
+      ownerType: "PRODUCT",
+      type: "list.single_line_text_field",
+      validations: [],
+    });
   });
 });
 

@@ -817,7 +817,7 @@ export function StoreDrawer({ store, ...props }: DrawerProps) {
       open={store !== null}
     >
       <SheetContent
-        className="w-[min(520px,calc(100%-16px))] gap-0 p-0"
+        className="gap-0 p-0 data-[side=right]:w-[min(520px,calc(100%-16px))]"
         showCloseButton={false}
         side="right"
       >

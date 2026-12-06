@@ -1,37 +1,25 @@
 import { apiClient } from "@repo/api/client";
-import { isMixed, needsMetaobject } from "./metaobject-validation";
+import {
+  isMixed,
+  needsMetaobject,
+  referenceValidations,
+} from "./metaobject-validation";
 
 export interface Definition {
   description: string | null;
   id: string;
   key: string;
+  /** How many resources hold a value for it. */
+  metafieldsCount: number;
   name: string;
   namespace: string;
   type: { name: string };
+  validations: { name: string; value: string }[];
 }
-export interface Draft {
-  created?: boolean;
-  description: string;
-  id: string;
-  key: string;
-  metaobjectIds?: string[];
-  name: string;
-  namespace: string;
-  result?: string;
-  type: string;
-}
-export const newDraft = (): Draft => ({
-  description: "",
-  id: crypto.randomUUID(),
-  key: "",
-  name: "",
-  namespace: "custom",
-  type: "single_line_text_field",
-});
 
 export const LIST = `query Definitions($ownerType: MetafieldOwnerType!, $after: String) {
   metafieldDefinitions(ownerType: $ownerType, first: 100, after: $after) {
-    nodes { id name namespace key description type { name } }
+    nodes { id name namespace key description metafieldsCount type { name } validations { name value } }
     pageInfo { hasNextPage endCursor }
   }
 }`;
@@ -44,6 +32,8 @@ export const UPDATE = `mutation UpdateDefinition($definition: MetafieldDefinitio
 export const DELETE = `mutation DeleteDefinition($id: ID!, $deleteValues: Boolean!) {
   metafieldDefinitionDelete(id: $id, deleteAllAssociatedMetafields: $deleteValues) { deletedDefinitionId userErrors { field message } }
 }`;
+export const TYPES =
+  "query DefinitionTypes { metafieldDefinitionTypes { name } }";
 
 /** Uses the existing authenticated, permission-checked and audited GraphQL proxy. */
 export async function execute<T>(
@@ -100,38 +90,115 @@ export function checkMutation(payload: MutationPayload | null | undefined) {
   }
 }
 
-const NAMESPACE_PATTERN = /^[\w-]{3,255}$/;
-const KEY_PATTERN = /^[\w-]{2,64}$/;
+/** One row of the create drawer. */
+export interface CreateRow {
+  description: string;
+  error: string;
+  id: string;
+  /** "namespace.key". */
+  identifier: string;
+  list: boolean;
+  /** Metaobject definitions a reference field may point to. */
+  metaobjectIds: string[];
+  name: string;
+  /** The base type, without "list.". */
+  type: string;
+}
 
-export function validateDrafts(rows: Draft[]): string | null {
-  const seen = new Set<string>();
-  for (const row of rows.filter((item) => !item.created)) {
-    if (!row.name.trim() || row.name.trim().length > 255) {
-      return "Each name must contain 1–255 characters.";
-    }
-    if (!NAMESPACE_PATTERN.test(row.namespace)) {
-      return "Namespaces need 3–255 letters, numbers, underscores or hyphens.";
-    }
-    if (!KEY_PATTERN.test(row.key)) {
-      return "Keys need 2–64 letters, numbers, underscores or hyphens.";
-    }
-    if (row.description.length > 65_535) {
-      return "Descriptions must be at most 65,535 characters.";
-    }
-    if (
-      needsMetaobject(row.type) &&
-      (!row.metaobjectIds?.length ||
-        (!isMixed(row.type) && row.metaobjectIds.length !== 1))
-    ) {
-      return `Choose the allowed metaobject definition(s) for ${row.name}.`;
-    }
-    const identifier = `${row.namespace}.${row.key}`;
-    if (seen.has(identifier)) {
-      return `Duplicate definition: ${identifier}.`;
-    }
-    seen.add(identifier);
+export const newRow = (): CreateRow => ({
+  description: "",
+  error: "",
+  id: crypto.randomUUID(),
+  identifier: "",
+  list: false,
+  metaobjectIds: [],
+  name: "",
+  type: "single_line_text_field",
+});
+
+/** A row counts once its name or its key has been typed. */
+export const isFilled = (row: CreateRow) =>
+  Boolean(row.name.trim() || row.identifier.trim());
+
+const IDENTIFIER_PATTERN = /^([\w-]{3,255})\.([\w-]{2,64})$/;
+export const definitionKey = (item: { key: string; namespace: string }) =>
+  `${item.namespace}.${item.key}`;
+
+const rowError = (
+  row: CreateRow,
+  taken: ReadonlySet<string>,
+  storeName: string
+): string => {
+  const identifier = row.identifier.trim();
+  if (!IDENTIFIER_PATTERN.test(identifier)) {
+    return "Use namespace.key: letters, numbers, hyphens or underscores, with at least 3 characters before the dot and 2 after.";
   }
-  return null;
+  if (taken.has(identifier)) {
+    return `${identifier} already exists on ${storeName}. Pick another key.`;
+  }
+  if ((row.name.trim() || identifier).length > 255) {
+    return "Keep the name to 255 characters.";
+  }
+  if (row.description.length > 65_535) {
+    return "Keep the description to 65,535 characters.";
+  }
+  if (needsMetaobject(row.type) && !row.metaobjectIds.length) {
+    return isMixed(row.type)
+      ? "Choose at least one metaobject this field can point to."
+      : "Choose the metaobject this field points to.";
+  }
+  return "";
+};
+
+/**
+ * Each filled row's error, or "" when it can be created. A key that is
+ * already on the store, or repeated in the batch, is an error.
+ */
+export function validateRows(
+  rows: readonly CreateRow[],
+  existing: ReadonlySet<string>,
+  storeName: string
+): Map<string, string> {
+  const errors = new Map<string, string>();
+  const seen = new Set<string>();
+  for (const row of rows.filter(isFilled)) {
+    const identifier = row.identifier.trim();
+    const error = seen.has(identifier)
+      ? `${identifier} appears twice in this batch.`
+      : rowError(row, existing, storeName);
+    seen.add(identifier);
+    errors.set(row.id, error);
+  }
+  return errors;
+}
+
+/** The input Shopify needs to create a row's definition. */
+export function createInput(row: CreateRow, ownerType: string) {
+  const identifier = row.identifier.trim();
+  const [namespace = "", key = ""] = identifier.split(".");
+  const type = row.list ? `list.${row.type}` : row.type;
+  return {
+    description: row.description,
+    key,
+    name: row.name.trim() || identifier,
+    namespace,
+    ownerType,
+    type,
+    validations: referenceValidations(type, row.metaobjectIds),
+  };
+}
+
+export async function runMutation(
+  storeId: string,
+  query: string,
+  variables: Record<string, unknown>
+) {
+  const data = await execute<Record<string, MutationPayload>>(
+    storeId,
+    query,
+    variables
+  );
+  checkMutation(Object.values(data)[0]);
 }
 
 export async function listDefinitions(

@@ -129,6 +129,7 @@ export const DockConfirm = ({
   confirmLabel,
   description,
   danger = false,
+  extraAction,
   onCancel,
   onConfirm,
   title,
@@ -138,6 +139,8 @@ export const DockConfirm = ({
   confirmLabel: string;
   description: ReactNode;
   danger?: boolean;
+  /** A second, milder way to confirm, shown before the main button. */
+  extraAction?: { label: string; onClick: () => void } | undefined;
   onCancel: () => void;
   onConfirm: () => void;
   title: string;
@@ -191,6 +194,15 @@ export const DockConfirm = ({
         >
           Cancel
         </Button>
+        {extraAction ? (
+          <Button
+            disabled={busy}
+            onClick={extraAction.onClick}
+            variant="secondary"
+          >
+            {extraAction.label}
+          </Button>
+        ) : null}
         <Button
           aria-busy={busy}
           disabled={busy}
