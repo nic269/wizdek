@@ -126,10 +126,10 @@ test("user can sign up, view dashboard session, and sign out", async ({
   // The account menu names the signed-in user and holds sign-out.
   await openShellNavigation(page);
   await page
-    .getByRole("button", { name: "Open account menu for Auth Smoke" })
+    .getByRole("button", { name: "Account menu, Auth Smoke" })
     .click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(SIGN_IN_URL_PATTERN);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 

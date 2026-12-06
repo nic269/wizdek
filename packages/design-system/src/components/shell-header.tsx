@@ -47,7 +47,7 @@ const CrumbItem = ({
 }) => {
   if (last) {
     return (
-      <span aria-current="page" className="text-foreground truncate font-[550]">
+      <span aria-current="page" className="text-wz-fg truncate font-medium">
         {item.label}
       </span>
     );
@@ -55,7 +55,7 @@ const CrumbItem = ({
   if (!item.href) {
     return <span className="truncate">{item.label}</span>;
   }
-  const className = "truncate text-muted-foreground hover:text-foreground";
+  const className = "truncate text-wz-fg-4 hover:text-wz-fg";
   return Link ? (
     <Link className={className} href={item.href}>
       {item.label}
@@ -83,7 +83,7 @@ export const Crumbs = ({
 }) => (
   <nav
     aria-label="Breadcrumb"
-    className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm"
+    className="text-wz-fg-4 flex min-w-0 items-center gap-2 text-[14px]"
   >
     {items.map((item, index) => {
       const last = index === items.length - 1;
@@ -91,7 +91,7 @@ export const Crumbs = ({
       return (
         <Fragment key={key}>
           {index > 0 ? (
-            <span aria-hidden="true" className="text-ghost">
+            <span aria-hidden="true" className="text-wz-faint">
               /
             </span>
           ) : null}

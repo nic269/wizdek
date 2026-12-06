@@ -1,0 +1,55 @@
+# Implement the Wizdek redesign in the app
+
+Status: in progress (2026-12-06). Phase 1 done, not committed.
+
+## Outcome
+
+Every screen of the app matches its board on the Wizdek redesign canvas (https://claude.ai/artifact/M53gF8CBVxupuCWk6hyqBr): layout, sizes, colors, copy, states and interactions. Dark is the default theme; light comes from the same tokens.
+
+## Constraints
+
+- The canvas is the source of truth. When a board and the current app differ, the board wins, unless the board drops real behavior (then keep the behavior and lay it out in the board's style).
+- Real data and real actions only. Board sample data (Evisu stores, Anh Nguyen) never ships.
+- Colors come from tokens. The canvas palette is ported as-is as `--wz-*` tokens with the same names and values, so a board's `var(--wz-x)` maps to `var(--wz-x)` in code.
+- Keep public contracts: API routes, query keys, permissions and the OMS module isolation (`check:oms-isolation`).
+- Success toasts are used sparingly; failures always toast (see the Actions board).
+- Each phase ends with lint, typecheck, unit tests and a check in the running app in dark and light.
+
+## Non-goals
+
+- Backend features the boards show but the API does not have yet. List them as gaps in the phase report instead of faking them.
+
+## Phases
+
+| # | Phase | Board(s) | Route(s) | Status |
+|---|-------|----------|----------|--------|
+| 1 | Tokens and shell | Tokens, all boards' sidebar, rail, flyout, org switcher, account menu with theme switcher, header | every signed-in page | done — [phase-01](phase-01-tokens-and-shell.md) |
+| 2 | Shared primitives | Actions | button tab group with sliding thumb, dock, drawer, status pill, toasts, confirm | pending |
+| 3 | Dashboard | Dashboard | `/dashboard` | pending |
+| 4 | Stores | Main (Stores), StoresLight, ShopifyApps | `/stores`, `/stores/new`, `/stores/apps` | pending |
+| 5 | Metafields | Metafields | `/shopify/metafields` | pending |
+| 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | pending |
+| 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | pending |
+| 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | pending |
+| 9 | Database | Database | `/database/*` | pending |
+| 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | pending |
+| 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | pending |
+| 12 | Auth | Auth | `(auth)/*`, `/invite/[token]` | pending |
+
+Phases 3–12 depend on 1 and 2 and are independent of each other.
+
+## Acceptance criteria
+
+- Side by side with its board, each page shows the same structure, spacing, type sizes, colors and copy, in dark and light.
+- Every interaction on a board works with real data, or is listed as an API gap.
+- `pnpm check:ci`, `pnpm check-types`, unit tests and the e2e suite pass.
+
+## User decisions to keep
+
+- Dark default; Dark / Light / System switcher in the account menu.
+- White primary button (dark text); indigo only for focus, selection and progress.
+- Icon-tab sidebar with contextual lists; 64px rail with flyouts and a pin; ⌘B remembered per user, never auto-collapsed.
+- Dock only for contextual actions (bulk selection, editor toolbars), never navigation; no icon zoom.
+- Drawers (Sheet with overlay) instead of new pages for create and edit flows.
+- Section tabs are button tab groups with a sliding thumb; editor file tabs stay editor tabs.
+- Tooltips stay dark in light mode.

@@ -139,6 +139,75 @@
   --toast-warning: #a35c00;
 
   --selection: #dcdefb;
+
+  /* The redesign canvas palette: one token per role on the "Theme tokens"
+     board. Boards use var(--wz-*); code uses the same names. */
+  --wz-bg: #fafafa;
+  --wz-inset: #f4f4f5;
+  --wz-panel: #ffffff;
+  --wz-subtle: #f4f4f5;
+  --wz-surface: #ffffff;
+  --wz-raised: #efeff1;
+  --wz-hover: #f2f2f3;
+  --wz-active: #e9e9ec;
+  --wz-fill: #e4e4e7;
+  --wz-panel-edge: #e4e4e7;
+  --wz-line-1: #f0f0f2;
+  --wz-line-2: #ebebee;
+  --wz-border: #e4e4e7;
+  --wz-border-2: #dcdce0;
+  --wz-border-3: #d4d4d8;
+  --wz-fg: #18181b;
+  --wz-fg-2: #3f3f46;
+  --wz-fg-3: #52525b;
+  --wz-fg-4: #71717a;
+  --wz-fg-5: #7a7a82;
+  --wz-fg-6: #8b8b93;
+  --wz-dim: #9e9ea6;
+  --wz-faint: #b6b6bd;
+  --wz-pri: #18181b;
+  --wz-pri-hover: #3f3f46;
+  --wz-on-pri: #ffffff;
+  --wz-accent: #5b61e8;
+  --wz-accent-2: #4c52d6;
+  --wz-accent-3: #3b40b0;
+  --wz-accent-4: #30349a;
+  --wz-accent-tint: #ebecfe;
+  --wz-accent-tint-2: #d9dbfb;
+  --wz-red: #e5484d;
+  --wz-red-2: #d6363c;
+  --wz-red-3: #ce2c31;
+  --wz-red-4: #c4262c;
+  --wz-red-5: #b3242a;
+  --wz-red-6: #8f1e22;
+  --wz-red-btn: #e5484d;
+  --wz-red-btn-border: #d63b41;
+  --wz-red-btn-hover: #dc3e42;
+  --wz-green: #30a46c;
+  --wz-green-2: #218358;
+  --wz-green-3: #1f7d53;
+  --wz-green-4: #1b744c;
+  --wz-green-5: #2b7a50;
+  --wz-green-6: #4cc38a;
+  --wz-green-tint: #e3f5ea;
+  --wz-amber: #c98a0b;
+  --wz-amber-2: #a35c00;
+  --wz-amber-3: #8a4d00;
+  --wz-amber-4: #6e3d00;
+  --wz-amber-tint: #fdf1d6;
+  --wz-cyan: #1aa3ae;
+  --wz-cyan-2: #0b7480;
+  --wz-orange: #b8521c;
+  --wz-violet: #8e4ec6;
+  --wz-violet-2: #7d3fb8;
+  --wz-violet-3: #6c3aa8;
+  --wz-blue: #2563c9;
+  --wz-shadow: rgba(24, 24, 27, 0.4);
+  --wz-scrim: rgba(24, 24, 27, 0.6);
+  --wz-thumb: #ffffff;
+  --wz-thumb-ring: #e4e4e7;
+  --wz-tip: #18181b;
+  --wz-tip-fg: #fafafa;
 }
 
 :root.dark {
@@ -243,6 +312,75 @@
   --toast-warning: #f5c451;
 
   --selection: rgba(124, 131, 255, 0.32);
+
+  /* The redesign canvas palette: one token per role on the "Theme tokens"
+     board. Boards use var(--wz-*); code uses the same names. */
+  --wz-bg: #0e0e10;
+  --wz-inset: #121214;
+  --wz-panel: #141416;
+  --wz-subtle: #18181b;
+  --wz-surface: #1b1b1f;
+  --wz-raised: #1d1d21;
+  --wz-hover: #222226;
+  --wz-active: #26262b;
+  --wz-fill: #2a2a2f;
+  --wz-panel-edge: #1f1f23;
+  --wz-line-1: #1f1f23;
+  --wz-line-2: #232327;
+  --wz-border: #2e2e33;
+  --wz-border-2: #34343a;
+  --wz-border-3: #3a3a40;
+  --wz-fg: #e7e7ea;
+  --wz-fg-2: #c9c9cf;
+  --wz-fg-3: #a0a0a8;
+  --wz-fg-4: #8a8a93;
+  --wz-fg-5: #7d7d86;
+  --wz-fg-6: #6b6b73;
+  --wz-dim: #5c5c64;
+  --wz-faint: #4a4a52;
+  --wz-pri: #ededed;
+  --wz-pri-hover: #ffffff;
+  --wz-on-pri: #141416;
+  --wz-accent: #7c83ff;
+  --wz-accent-2: #9aa0ff;
+  --wz-accent-3: #b8bcff;
+  --wz-accent-4: #c9ccff;
+  --wz-accent-tint: #26264a;
+  --wz-accent-tint-2: #3b3d6e;
+  --wz-red: #f2555a;
+  --wz-red-2: #ff7b80;
+  --wz-red-3: #ff8a8f;
+  --wz-red-4: #ff9fa3;
+  --wz-red-5: #ffb3b6;
+  --wz-red-6: #ffd0d2;
+  --wz-red-btn: #c9353b;
+  --wz-red-btn-border: #d6454b;
+  --wz-red-btn-hover: #d63f45;
+  --wz-green: #4cc38a;
+  --wz-green-2: #5fd49b;
+  --wz-green-3: #6fd8a6;
+  --wz-green-4: #7ee0ad;
+  --wz-green-5: #8fd6a8;
+  --wz-green-6: #1f9d63;
+  --wz-green-tint: #1d3a30;
+  --wz-amber: #f0b429;
+  --wz-amber-2: #f5c451;
+  --wz-amber-3: #f5d68a;
+  --wz-amber-4: #ffe3a3;
+  --wz-amber-tint: #3a2c18;
+  --wz-cyan: #4dc4ce;
+  --wz-cyan-2: #6fd6de;
+  --wz-orange: #f5a97f;
+  --wz-violet: #b478ff;
+  --wz-violet-2: #d3a6ff;
+  --wz-violet-3: #d9c7ff;
+  --wz-blue: #7fb3ff;
+  --wz-shadow: #000000;
+  --wz-scrim: #000000;
+  --wz-thumb: #26262b;
+  --wz-thumb-ring: #34343a;
+  --wz-tip: #2a2a2f;
+  --wz-tip-fg: #e7e7ea;
 }
 
 /*

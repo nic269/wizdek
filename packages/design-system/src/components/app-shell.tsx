@@ -2,7 +2,7 @@
 
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { ChevronDown, Menu, PanelLeft, Search, X } from "../icons";
+import { Ellipsis, Menu, PanelLeft, PanelLeftOpen, Search, X } from "../icons";
 import { cn } from "../lib/cn";
 import { BrandIcon, BrandLogo } from "./brand-logo";
 import {
@@ -10,10 +10,14 @@ import {
   ShellHeaderProvider,
   useShellHeaderState,
 } from "./shell-header";
-import { Button } from "./ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 export interface AppShellLinkProps {
   "aria-current"?: "page" | undefined;
@@ -26,65 +30,124 @@ export interface AppShellLinkProps {
   title?: string | undefined;
 }
 
-export interface AppShellIndicator {
-  /** Text after the dot, such as "1" or "1 running". */
+/** Status colours for dots in the sidebar, as on the canvas. */
+export type AppShellTone =
+  | "accent"
+  | "amber"
+  | "cyan"
+  | "green"
+  | "neutral"
+  | "red";
+
+/** A count or state beside a page, such as "2" stores to reconnect. */
+export interface AppShellBadge {
   label: string;
-  /** Pulses the dot, for work in progress. */
-  pulse?: boolean | undefined;
-  tone: "warning" | "info";
+  tone: "info" | "warning";
 }
 
-export interface AppShellNavItem {
-  children?: readonly AppShellNavItem[] | undefined;
+/** One destination of a section. */
+export interface AppShellPage {
+  badge?: AppShellBadge | null | undefined;
   href: string;
   icon: ReactNode;
-  indicator?: AppShellIndicator | null | undefined;
   label: string;
-  nested?: boolean | undefined;
 }
 
-export interface AppShellNavGroup {
-  /** The rail icon for a group of several items. */
-  icon?: ReactNode | undefined;
-  items: readonly AppShellNavItem[];
-  /** The caps heading; an empty label draws no heading (Dashboard). */
+/** An action in the "more" menu of a list item. */
+export interface AppShellListAction {
+  danger?: boolean | undefined;
+  label: string;
+  onSelect: () => void;
+}
+
+/** One entry of a section's contextual list, such as a store or a flow. */
+export interface AppShellListItem {
+  actions?: readonly AppShellListAction[] | undefined;
+  /** Marks the entry the page is showing. */
+  current?: boolean | undefined;
+  dot?: AppShellTone | undefined;
+  href: string;
+  id: string;
+  meta?: string | undefined;
+  name: string;
+  pulse?: boolean | undefined;
+}
+
+export interface AppShellListGroup {
+  items: readonly AppShellListItem[];
   label: string;
 }
+
+/** A tab of the sidebar: its pages and the list that belongs to it. */
+export interface AppShellSection {
+  dot?: AppShellTone | null | undefined;
+  groups?: readonly AppShellListGroup[] | undefined;
+  icon: ReactNode;
+  id: string;
+  label: string;
+  /** The list's name, used in the filter placeholder ("Filter stores…"). */
+  listTitle?: string | undefined;
+  pages: readonly AppShellPage[];
+  pulse?: boolean | undefined;
+}
+
+/** Where the organization switcher and the account button are drawn. */
+export type AppShellPlacement = "rail" | "sidebar";
 
 export interface AppShellProps {
-  /** The signed-in account button at the foot of the sidebar. */
-  account: ReactNode;
-  brand: { meta: string; name: string; version?: string | undefined };
+  /** The signed-in account button at the foot of the sidebar or rail. */
+  account: (placement: AppShellPlacement) => ReactNode;
+  brand: { meta: string; name: string };
   children: ReactNode;
   collapsed: boolean;
   currentPath: string;
   linkComponent: ComponentType<AppShellLinkProps>;
-  navGroups: readonly AppShellNavGroup[];
-  navigateTo: (href: string) => void;
   onCollapsedChange: (collapsed: boolean) => void;
   onSearch: () => void;
-  /** The organization switcher at the foot of the sidebar. */
-  organization: ReactNode;
+  /** The organization switcher under the logo. */
+  organization: (placement: AppShellPlacement) => ReactNode;
+  sections: readonly AppShellSection[];
 }
 
-const DOT_TONES = {
-  info: "bg-(--status-info-dot)",
-  warning: "bg-(--status-warning-dot)",
-} as const;
+const TONE_COLOURS: Record<AppShellTone, string> = {
+  accent: "var(--wz-accent)",
+  amber: "var(--wz-amber)",
+  cyan: "var(--wz-cyan)",
+  green: "var(--wz-green)",
+  neutral: "var(--wz-dim)",
+  red: "var(--wz-red)",
+};
 
-const flattenedItems = (items: readonly AppShellNavItem[]): AppShellNavItem[] =>
-  items.flatMap((item) => [
-    item,
-    ...flattenedItems(item.children ?? []).map((child) => ({
-      ...child,
-      nested: true,
-    })),
-  ]);
+const BADGE_CLASSES: Record<AppShellBadge["tone"], string> = {
+  info: "text-wz-accent-3 bg-[color-mix(in_srgb,var(--wz-accent)_14%,transparent)]",
+  warning:
+    "text-wz-amber-2 bg-[color-mix(in_srgb,var(--wz-amber)_12%,transparent)]",
+};
 
-/** The nav item whose href is the longest prefix of the path is current. */
-const activeHrefOf = (groups: readonly AppShellNavGroup[], path: string) =>
-  groups
-    .flatMap(({ items }) => flattenedItems(items))
+/** The ghost icon button of the canvas. */
+export const SHELL_GHOST =
+  "border border-transparent bg-transparent text-wz-fg-3 outline-none transition-colors hover:bg-wz-hover hover:text-wz-fg focus-visible:ring-2 focus-visible:ring-wz-accent";
+
+/** A 40px button on the collapsed rail. */
+export const RAIL_BUTTON =
+  "wz-tipr relative grid size-10 flex-none place-items-center rounded-[10px] border-0 bg-transparent p-0 text-wz-fg-4 outline-none transition-colors hover:bg-wz-raised hover:text-wz-fg focus-visible:ring-2 focus-visible:ring-wz-accent [&_svg]:size-[18px] [&_svg]:stroke-[1.75]";
+
+/** The pop-up surface of menus and the flyout. */
+export const SHELL_POPUP =
+  "wz-up gap-0.5 rounded-[12px] border border-wz-border bg-wz-surface p-1.5 text-wz-fg shadow-[0_24px_60px_-16px_color-mix(in_srgb,var(--wz-shadow)_70%,transparent)]";
+
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
+    Boolean(target.closest(".cm-editor, .graphiql-editor, .monaco-editor")));
+
+/** The page whose href is the longest prefix of the path is current. */
+const activeHrefOf = (sections: readonly AppShellSection[], path: string) =>
+  sections
+    .flatMap(({ pages }) => pages)
     .filter(
       ({ href }) =>
         path === href || (href !== "/" && path.startsWith(`${href}/`))
@@ -95,422 +158,557 @@ const activeHrefOf = (groups: readonly AppShellNavGroup[], path: string) =>
       undefined
     );
 
-const isEditable = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT" ||
-    Boolean(target.closest(".cm-editor, .graphiql-editor")));
-
 /** The Wizloft icon, drawn in the surrounding text colour. */
 export const BrandMark = ({ size = 28 }: { size?: number }) => (
   <BrandIcon size={size} />
 );
 
-const Indicator = ({ indicator }: { indicator: AppShellIndicator }) =>
-  indicator.tone === "warning" ? (
-    <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-(--status-warning-bg) px-[5px] text-xs leading-none font-semibold text-(--status-warning-fg) tabular-nums">
-      {indicator.label}
-    </span>
-  ) : (
-    <span className="text-sidebar-muted inline-flex items-center gap-1.5 text-xs leading-none tabular-nums">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-[7px] rounded-full shadow-[0_0_0_3px_color-mix(in_srgb,var(--status-info-dot)_18%,transparent)]",
-          DOT_TONES[indicator.tone],
-          indicator.pulse && "animate-[wz-pulse_1.6s_ease_infinite]"
-        )}
-      />
-      {indicator.label}
-    </span>
-  );
-
-const KEY_CLASS =
-  "inline-grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-white/15 px-1 font-medium text-xs text-white/85";
-
-const Keys = ({ keys }: { keys: readonly string[] }) => (
-  <span className="ml-2 inline-flex gap-[3px]">
-    {keys.map((key) => (
-      <span className={KEY_CLASS} key={key}>
-        {key}
-      </span>
-    ))}
-  </span>
-);
-
-/** One destination in the expanded list. */
-const NavLink = ({
-  active,
-  item,
-  linkComponent: Link,
-  mobile,
-  onNavigate,
+const Dot = ({
+  className,
+  pulse,
+  tone,
 }: {
-  active: boolean;
-  item: AppShellNavItem;
-  linkComponent: ComponentType<AppShellLinkProps>;
-  mobile: boolean;
-  onNavigate?: ((href: string) => void) | undefined;
+  className?: string;
+  pulse?: boolean | undefined;
+  tone: AppShellTone;
 }) => (
-  <Link
-    aria-current={active ? "page" : undefined}
-    className={cn(
-      "text-foreground-2 focus-visible:ring-sidebar-ring flex items-center gap-2.5 rounded-[7px] px-2 text-sm font-[450] transition-colors outline-none focus-visible:ring-2",
-      mobile ? "h-11 rounded-lg px-2.5" : "h-8",
-      item.nested && "border-sidebar-border ml-5 border-l pl-3",
-      active
-        ? "bg-sidebar-active text-foreground font-[550] shadow-(--sidebar-active-shadow)"
-        : "hover:bg-sidebar-hover hover:text-foreground"
-    )}
-    href={item.href}
-    onNavigate={
-      onNavigate
-        ? (event) => {
-            event.preventDefault();
-            onNavigate(item.href);
-          }
-        : undefined
-    }
-  >
-    <span
-      aria-hidden="true"
-      className={cn(
-        "grid w-4 shrink-0 place-items-center [&_svg]:size-4",
-        mobile && "w-[17px] [&_svg]:size-[17px]",
-        active ? "text-foreground" : "text-sidebar-muted"
-      )}
-    >
-      {item.icon}
-    </span>
-    <span className="flex-1 truncate">{item.label}</span>
-    {item.indicator ? <Indicator indicator={item.indicator} /> : null}
-  </Link>
-);
-
-/** The expanded list: collapsible caps group headings over their items. */
-const NavList = ({
-  activeHref,
-  groups,
-  linkComponent: Link,
-  mobile = false,
-  onNavigate,
-}: {
-  activeHref: string | undefined;
-  groups: readonly AppShellNavGroup[];
-  linkComponent: ComponentType<AppShellLinkProps>;
-  mobile?: boolean;
-  onNavigate?: (href: string) => void;
-}) => {
-  const [closed, setClosed] = useState<readonly string[]>([]);
-  const toggle = (label: string) =>
-    setClosed((current) =>
-      current.includes(label)
-        ? current.filter((item) => item !== label)
-        : [...current, label]
-    );
-  return (
-    <nav
-      aria-label="Main"
-      className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col gap-2.5 overflow-x-hidden overflow-y-auto"
-    >
-      {groups.map((group) => {
-        const open = !closed.includes(group.label);
-        return (
-          <div className="flex flex-col gap-0.5" key={group.label || "home"}>
-            {group.label ? (
-              <button
-                aria-expanded={open}
-                className="text-faint hover:text-foreground focus-visible:ring-sidebar-ring flex h-7 w-full items-center gap-1.5 rounded-[7px] px-2 text-left text-xs leading-none font-semibold tracking-[0.06em] uppercase outline-none focus-visible:ring-2"
-                onClick={() => toggle(group.label)}
-                type="button"
-              >
-                <span className="flex-1 truncate">{group.label}</span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={cn(
-                    "size-3 transition-transform",
-                    !open && "-rotate-90"
-                  )}
-                />
-              </button>
-            ) : null}
-            {open
-              ? flattenedItems(group.items).map((item) => (
-                  <NavLink
-                    active={item.href === activeHref}
-                    item={item}
-                    key={item.href}
-                    linkComponent={Link}
-                    mobile={mobile}
-                    onNavigate={onNavigate}
-                  />
-                ))
-              : null}
-          </div>
-        );
-      })}
-    </nav>
-  );
-};
-
-const RAIL_BUTTON =
-  "relative grid size-10 place-items-center rounded-[10px] text-sidebar-muted outline-none transition-colors hover:bg-sidebar-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:bg-sidebar-hover data-popup-open:text-foreground [&_svg]:size-4";
-const RAIL_ACTIVE =
-  "bg-sidebar-active text-foreground shadow-(--sidebar-active-shadow) hover:bg-sidebar-active";
-const TIP_CLASS =
-  "rounded-lg bg-flyout px-2.5 py-1.5 font-medium text-sm text-white shadow-popover [&>svg]:hidden [&_[data-slot=tooltip-arrow]]:hidden";
-
-const RailDot = ({ tone }: { tone: AppShellIndicator["tone"] }) => (
   <span
     aria-hidden="true"
-    className={cn(
-      "border-sidebar absolute top-[7px] right-[7px] size-[7px] rounded-full border-[1.5px]",
-      DOT_TONES[tone]
-    )}
+    className={cn("rounded-full", pulse && "wz-pulse", className)}
+    style={{ background: TONE_COLOURS[tone] }}
   />
 );
 
-/** A single item on the rail: an icon link with a dark tooltip. */
-const RailItem = ({
-  active,
+const filterPlaceholder = (section: AppShellSection) =>
+  `Filter ${(section.listTitle ?? section.label).toLowerCase()}…`;
+
+const hasList = (section: AppShellSection) =>
+  (section.groups ?? []).some(({ items }) => items.length > 0);
+
+const FilterField = ({
+  onChange,
+  section,
+  value,
+}: {
+  onChange: (value: string) => void;
+  section: AppShellSection;
+  value: string;
+}) => (
+  <label className="border-wz-border bg-wz-panel text-wz-fg-4 focus-within:border-wz-accent flex h-[34px] flex-none items-center gap-2 rounded-[8px] border px-2.5 focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wz-accent)_18%,transparent)]">
+    <Search aria-hidden="true" className="size-[15px] stroke-[1.75]" />
+    <input
+      aria-label={filterPlaceholder(section)}
+      className="text-wz-fg placeholder:text-wz-fg-5 min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-0"
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={filterPlaceholder(section)}
+      value={value}
+    />
+  </label>
+);
+
+const PageLinks = ({
+  activeHref,
+  linkComponent: Link,
+  onNavigate,
+  section,
+}: {
+  activeHref: string | undefined;
+  linkComponent: ComponentType<AppShellLinkProps>;
+  onNavigate?: (() => void) | undefined;
+  section: AppShellSection;
+}) => (
+  <nav aria-label={section.label} className="flex flex-col gap-px">
+    {section.pages.map((page) => {
+      const active = page.href === activeHref;
+      return (
+        <Link
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "focus-visible:ring-wz-accent flex h-8 items-center gap-2.5 rounded-[7px] pr-2 pl-2.5 text-[14px] outline-none focus-visible:ring-2 [&_svg]:size-4 [&_svg]:flex-none [&_svg]:stroke-[1.75]",
+            active
+              ? "bg-wz-hover text-wz-fg"
+              : "text-wz-fg-3 hover:bg-wz-subtle hover:text-wz-fg"
+          )}
+          href={page.href}
+          key={page.href}
+          onClick={onNavigate}
+        >
+          {page.icon}
+          <span className="min-w-0 flex-1 truncate">{page.label}</span>
+          {page.badge ? (
+            <span
+              className={cn(
+                "inline-flex h-[18px] items-center rounded-full px-1.5 text-[11px] font-medium tabular-nums",
+                BADGE_CLASSES[page.badge.tone]
+              )}
+            >
+              {page.badge.label}
+            </span>
+          ) : null}
+        </Link>
+      );
+    })}
+  </nav>
+);
+
+const ListItemActions = ({ item }: { item: AppShellListItem }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger
+      aria-label={`More actions for ${item.name}`}
+      className="text-wz-fg-4 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent absolute top-1 right-1 grid size-[22px] place-items-center rounded-[6px] border-0 bg-transparent p-0 opacity-0 outline-none group-hover/li:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 data-popup-open:opacity-100"
+    >
+      <Ellipsis aria-hidden="true" className="size-3.5 stroke-2" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent
+      align="end"
+      className="bg-wz-raised border-wz-border w-[184px] rounded-[10px] border p-1 shadow-[0_16px_40px_color-mix(in_srgb,var(--wz-shadow)_50%,transparent)]"
+      sideOffset={4}
+    >
+      {item.actions?.map((action) => (
+        <DropdownMenuItem
+          className={cn(
+            "focus:bg-wz-active h-[30px] rounded-[7px] px-2.5 text-[13px]",
+            action.danger ? "text-wz-red-2 focus:text-wz-red-2" : "text-wz-fg"
+          )}
+          key={action.label}
+          onClick={action.onSelect}
+        >
+          {action.label}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
+
+/** One entry of a list: dot, name, meta, and a "more" menu on hover. */
+const ListRow = ({
   item,
   linkComponent: Link,
+  onNavigate,
 }: {
-  active: boolean;
-  item: AppShellNavItem;
+  item: AppShellListItem;
   linkComponent: ComponentType<AppShellLinkProps>;
+  onNavigate?: (() => void) | undefined;
 }) => {
-  const label = item.indicator
-    ? `${item.label} · ${item.indicator.label}`
-    : item.label;
+  const withActions = (item.actions?.length ?? 0) > 0;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Link
-            aria-current={active ? "page" : undefined}
-            aria-label={label}
-            className={cn(RAIL_BUTTON, active && RAIL_ACTIVE)}
-            href={item.href}
+    <div
+      className={cn(
+        "group/li relative flex min-h-[30px] items-center rounded-[7px]",
+        item.current
+          ? "bg-wz-raised text-wz-fg"
+          : "text-wz-fg-3 hover:bg-wz-subtle"
+      )}
+    >
+      <Link
+        aria-current={item.current ? "page" : undefined}
+        className="focus-visible:ring-wz-accent flex h-[30px] min-w-0 flex-1 items-center gap-[9px] rounded-[7px] px-2.5 text-left text-[13px] text-inherit outline-none focus-visible:ring-2"
+        href={item.href}
+        onClick={onNavigate}
+      >
+        {item.dot ? (
+          <Dot
+            className="size-[7px] flex-none"
+            pulse={item.pulse}
+            tone={item.dot}
+          />
+        ) : null}
+        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+        {item.meta ? (
+          <span
+            className={cn(
+              "text-wz-fg-4 flex-none text-[11px]",
+              withActions && "group-hover/li:invisible"
+            )}
           >
-            {item.icon}
-            {item.indicator ? <RailDot tone={item.indicator.tone} /> : null}
-          </Link>
-        }
-      />
-      <TooltipContent className={TIP_CLASS} side="right" sideOffset={10}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+            {item.meta}
+          </span>
+        ) : null}
+      </Link>
+      {withActions ? <ListItemActions item={item} /> : null}
+    </div>
   );
 };
 
-/** A group of several items on the rail: one icon that opens a dark flyout. */
-const RailGroup = ({
-  activeHref,
-  group,
+const ListGroups = ({
+  filter,
   linkComponent: Link,
+  onNavigate,
+  section,
+}: {
+  filter: string;
+  linkComponent: ComponentType<AppShellLinkProps>;
+  onNavigate?: (() => void) | undefined;
+  section: AppShellSection;
+}) => {
+  const query = filter.trim().toLowerCase();
+  const groups = (section.groups ?? []).map((group) => ({
+    ...group,
+    shown: group.items.filter(
+      ({ name }) => !query || name.toLowerCase().includes(query)
+    ),
+  }));
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const shown = groups.reduce((sum, group) => sum + group.shown.length, 0);
+  return (
+    <>
+      {groups.map((group) =>
+        group.shown.length > 0 ? (
+          <div className="flex flex-col gap-px" key={group.label}>
+            <div className="text-wz-fg-4 flex justify-between px-2.5 py-1 text-[12px]">
+              <span>{group.label}</span>
+              <span className="tabular-nums">{group.items.length}</span>
+            </div>
+            {group.shown.map((item) => (
+              <ListRow
+                item={item}
+                key={item.id}
+                linkComponent={Link}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        ) : null
+      )}
+      {total > 0 && shown === 0 ? (
+        <span className="text-wz-fg-4 px-2.5 py-1.5 text-[12px]">
+          Nothing matches.
+        </span>
+      ) : null}
+    </>
+  );
+};
+
+/** The body of a section: filter, pages and list. The sidebar adds a label. */
+const SectionBody = ({
+  activeHref,
+  label,
+  linkComponent,
+  onNavigate,
+  section,
 }: {
   activeHref: string | undefined;
-  group: AppShellNavGroup;
+  label: boolean;
   linkComponent: ComponentType<AppShellLinkProps>;
+  onNavigate?: (() => void) | undefined;
+  section: AppShellSection;
+}) => {
+  const [filter, setFilter] = useState("");
+  return (
+    <>
+      {hasList(section) ? (
+        <FilterField onChange={setFilter} section={section} value={filter} />
+      ) : null}
+      {label ? (
+        <div className="text-wz-fg-4 -mb-2 px-2.5 text-[12px]">
+          {section.label}
+        </div>
+      ) : null}
+      <PageLinks
+        activeHref={activeHref}
+        linkComponent={linkComponent}
+        onNavigate={onNavigate}
+        section={section}
+      />
+      <div
+        className={cn(
+          "flex flex-col gap-2",
+          label && "min-h-0 flex-1 [scrollbar-width:thin] overflow-auto"
+        )}
+      >
+        <ListGroups
+          filter={filter}
+          linkComponent={linkComponent}
+          onNavigate={onNavigate}
+          section={section}
+        />
+      </div>
+    </>
+  );
+};
+
+/** The six section tabs of the expanded sidebar. */
+const SectionTabs = ({
+  onPick,
+  sections,
+  selected,
+}: {
+  onPick: (id: string) => void;
+  sections: readonly AppShellSection[];
+  selected: string;
+}) => (
+  <div
+    aria-label="Sections"
+    className="border-wz-line-2 bg-wz-inset grid flex-none gap-0.5 rounded-[10px] border p-[3px]"
+    role="tablist"
+    style={{
+      gridTemplateColumns: `repeat(${sections.length}, minmax(0, 1fr))`,
+    }}
+  >
+    {sections.map((section) => {
+      const isSelected = section.id === selected;
+      return (
+        <button
+          aria-label={section.label}
+          aria-selected={isSelected}
+          className={cn(
+            "wz-tipb focus-visible:ring-wz-accent grid h-[34px] place-items-center rounded-[7px] border-0 outline-none focus-visible:ring-2 [&_svg]:size-[17px] [&_svg]:stroke-[1.75]",
+            isSelected
+              ? "bg-wz-active text-wz-fg shadow-[inset_0_0_0_1px_var(--wz-border-2)]"
+              : "text-wz-fg-4 hover:bg-wz-raised hover:text-wz-fg bg-transparent"
+          )}
+          key={section.id}
+          onClick={() => onPick(section.id)}
+          role="tab"
+          type="button"
+        >
+          {section.icon}
+          {section.dot ? (
+            <Dot
+              className="absolute top-1.5 right-2 size-1.5"
+              pulse={section.pulse}
+              tone={section.dot}
+            />
+          ) : null}
+        </button>
+      );
+    })}
+  </div>
+);
+
+/** The expanded sidebar, also used inside the mobile sheet. */
+const SidebarPanel = ({
+  activeHref,
+  brand,
+  linkComponent: Link,
+  onNavigate,
+  pageSection,
+  props,
+}: {
+  activeHref: string | undefined;
+  brand: AppShellProps["brand"];
+  linkComponent: ComponentType<AppShellLinkProps>;
+  onNavigate?: (() => void) | undefined;
+  pageSection: string;
+  props: AppShellProps;
+}) => {
+  const [selected, setSelected] = useState(pageSection);
+  // Browsing a tab lasts until the page changes section.
+  useEffect(() => setSelected(pageSection), [pageSection]);
+  const section =
+    props.sections.find(({ id }) => id === selected) ?? props.sections[0];
+  const home = props.sections[0]?.pages[0];
+  return (
+    <>
+      <Link
+        aria-label={home ? `${brand.name}, go to ${home.label}` : brand.name}
+        className="text-wz-fg focus-visible:ring-wz-accent flex flex-none flex-col items-start gap-1.5 rounded-[7px] px-2 pt-2.5 pb-0.5 outline-none focus-visible:ring-2"
+        href={home?.href ?? "/"}
+        onClick={onNavigate}
+      >
+        <BrandLogo height={17} />
+        <span className="text-wz-fg-4 text-[12px]">{brand.meta}</span>
+      </Link>
+      {props.organization("sidebar")}
+      <SectionTabs
+        onPick={setSelected}
+        sections={props.sections}
+        selected={section?.id ?? ""}
+      />
+      {section ? (
+        <SectionBody
+          activeHref={activeHref}
+          key={section.id}
+          label
+          linkComponent={Link}
+          onNavigate={onNavigate}
+          section={section}
+        />
+      ) : null}
+      {props.account("sidebar")}
+    </>
+  );
+};
+
+/** A section icon on the rail, opening the section in a flyout. */
+const RailSection = ({
+  activeHref,
+  current,
+  linkComponent,
+  onPin,
+  section,
+}: {
+  activeHref: string | undefined;
+  current: boolean;
+  linkComponent: ComponentType<AppShellLinkProps>;
+  onPin: () => void;
+  section: AppShellSection;
 }) => {
   const [open, setOpen] = useState(false);
-  const items = flattenedItems(group.items);
-  const active = items.some(({ href }) => href === activeHref);
-  const indicator = items.find((item) => item.indicator)?.indicator;
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
-        aria-label={group.label}
-        className={cn(RAIL_BUTTON, active && RAIL_ACTIVE)}
-        closeDelay={120}
-        delay={60}
-        openOnHover
+        aria-label={section.label}
+        className={cn(
+          RAIL_BUTTON,
+          current &&
+            "bg-wz-hover text-wz-fg hover:bg-wz-hover shadow-[inset_0_0_0_1px_var(--wz-border)]",
+          open && !current && "bg-wz-raised text-wz-fg"
+        )}
       >
-        {group.icon ?? items[0]?.icon}
-        {indicator ? <RailDot tone={indicator.tone} /> : null}
+        {section.icon}
+        {section.dot ? (
+          <Dot
+            className="absolute top-2 right-2 size-1.5 shadow-[0_0_0_2px_var(--wz-bg)]"
+            pulse={section.pulse}
+            tone={section.dot}
+          />
+        ) : null}
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        alignOffset={-6}
-        className="bg-flyout text-flyout-foreground w-[216px] gap-0.5 rounded-xl border-0 p-1.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_18px_40px_-12px_rgba(0,0,0,0.45)]"
+        alignOffset={-5}
+        aria-label={section.label}
+        className={cn(
+          SHELL_POPUP,
+          "max-h-[calc(100dvh-24px)] w-[276px] gap-2.5 overflow-auto rounded-[14px] p-2"
+        )}
         side="right"
-        sideOffset={10}
+        sideOffset={11}
       >
-        <div className="text-flyout-muted px-2 pt-1.5 pb-1 text-xs font-semibold tracking-[0.06em] uppercase">
-          {group.label}
+        <div className="flex items-center gap-2 pt-0.5 pl-2.5">
+          <span className="flex-1 text-[13px] font-semibold">
+            {section.label}
+          </span>
+          <button
+            aria-label="Keep sidebar open"
+            className={cn(
+              SHELL_GHOST,
+              "wz-tipb grid size-7 place-items-center rounded-[7px] p-0"
+            )}
+            onClick={() => {
+              setOpen(false);
+              onPin();
+            }}
+            type="button"
+          >
+            <PanelLeftOpen
+              aria-hidden="true"
+              className="size-[15px] stroke-[1.75]"
+            />
+          </button>
         </div>
-        {items.map((item) => {
-          const current = item.href === activeHref;
-          return (
-            <Link
-              aria-current={current ? "page" : undefined}
-              className={cn(
-                "flex h-8 items-center gap-2.5 rounded-lg px-2 text-sm font-[450] outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-[#8fa4f0] [&_svg]:size-4",
-                current
-                  ? "bg-white/12 font-[550] text-white [&_svg]:text-white"
-                  : "[&_svg]:text-flyout-muted"
-              )}
-              href={item.href}
-              key={item.href}
-              onClick={() => setOpen(false)}
-            >
-              {item.icon}
-              <span className="flex-1 truncate">{item.label}</span>
-              {item.indicator ? (
-                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#4a3810] px-[5px] text-xs font-semibold text-[#f2cf7a] tabular-nums">
-                  {item.indicator.label}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
+        <SectionBody
+          activeHref={activeHref}
+          label={false}
+          linkComponent={linkComponent}
+          onNavigate={() => setOpen(false)}
+          section={section}
+        />
       </PopoverContent>
     </Popover>
   );
 };
 
-const RailRule = () => (
-  <span aria-hidden="true" className="bg-input my-1.5 h-px w-5 flex-none" />
-);
-
-/** The 60px rail: icon logo and version, icons, flyouts for groups. */
+/** The 64px rail: logo (expand on hover), organization, sections, search, account. */
 const Rail = ({
   activeHref,
   brand,
-  groups,
   linkComponent,
   onExpand,
-  onSearch,
+  pageSection,
+  props,
 }: {
   activeHref: string | undefined;
   brand: AppShellProps["brand"];
-  groups: readonly AppShellNavGroup[];
   linkComponent: ComponentType<AppShellLinkProps>;
   onExpand: () => void;
-  onSearch: () => void;
+  pageSection: string;
+  props: AppShellProps;
 }) => (
-  <div className="flex min-h-0 flex-col items-center gap-1">
-    <div className="group/logo relative grid size-10 flex-none place-items-center">
-      <span className="text-brand-ink transition-opacity group-focus-within/logo:opacity-0 group-hover/logo:opacity-0">
-        <BrandIcon label={brand.name} size={28} />
+  <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 pt-1.5">
+    <button
+      aria-keyshortcuts="Meta+B"
+      aria-label="Expand sidebar · ⌘B"
+      className={cn(RAIL_BUTTON, "group/logo text-wz-fg")}
+      onClick={onExpand}
+      type="button"
+    >
+      <span className="group-hover/logo:hidden group-focus-visible/logo:hidden">
+        <BrandIcon label={brand.name} size={30} />
       </span>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              aria-keyshortcuts="Meta+B"
-              aria-label="Expand navigation"
-              className="bg-card text-foreground focus-visible:ring-sidebar-ring absolute inset-0.5 grid place-items-center rounded-[10px] opacity-0 shadow-[0_0_0_1px_var(--input),0_1px_2px_rgba(22,23,26,0.06)] transition-opacity outline-none group-hover/logo:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
-              onClick={onExpand}
-              type="button"
-            />
-          }
-        >
-          <PanelLeft className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent className={TIP_CLASS} side="right" sideOffset={10}>
-          Expand navigation
-          <Keys keys={["⌘", "B"]} />
-        </TooltipContent>
-      </Tooltip>
+      <PanelLeftOpen
+        aria-hidden="true"
+        className="hidden group-hover/logo:block group-focus-visible/logo:block"
+      />
+    </button>
+    {props.organization("rail")}
+    <span aria-hidden="true" className="bg-wz-active my-1 h-px w-6 flex-none" />
+    <div
+      aria-label="Sections"
+      aria-orientation="vertical"
+      className="flex flex-col gap-1"
+      role="toolbar"
+    >
+      {props.sections.map((section) => (
+        <RailSection
+          activeHref={activeHref}
+          current={section.id === pageSection}
+          key={section.id}
+          linkComponent={linkComponent}
+          onPin={onExpand}
+          section={section}
+        />
+      ))}
     </div>
-    {brand.version ? (
-      <span className="text-faint mb-2 text-xs leading-[14px] font-medium tabular-nums">
-        {brand.version}
-      </span>
-    ) : null}
-
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            aria-keyshortcuts="Meta+K"
-            aria-label="Search and commands"
-            className={RAIL_BUTTON}
-            onClick={onSearch}
-            type="button"
-          />
-        }
-      >
-        <Search />
-      </TooltipTrigger>
-      <TooltipContent className={TIP_CLASS} side="right" sideOffset={10}>
-        Search
-        <Keys keys={["⌘", "K"]} />
-      </TooltipContent>
-    </Tooltip>
-    <RailRule />
-
-    <nav aria-label="Main" className="flex flex-col items-center gap-1">
-      {groups.map((group, index) => {
-        const items = flattenedItems(group.items);
-        const separated = index === groups.length - 1 && groups.length > 2;
-        return (
-          <div className="contents" key={group.label || "home"}>
-            {separated ? <RailRule /> : null}
-            {items.length > 1 ? (
-              <RailGroup
-                activeHref={activeHref}
-                group={group}
-                linkComponent={linkComponent}
-              />
-            ) : (
-              items.map((item) => (
-                <RailItem
-                  active={item.href === activeHref}
-                  item={item}
-                  key={item.href}
-                  linkComponent={linkComponent}
-                />
-              ))
-            )}
-          </div>
-        );
-      })}
-    </nav>
+    <span className="flex-1" />
+    <button
+      aria-keyshortcuts="Meta+K"
+      aria-label="Search · ⌘K"
+      className={RAIL_BUTTON}
+      onClick={props.onSearch}
+      type="button"
+    >
+      <Search aria-hidden="true" />
+    </button>
+    {props.account("rail")}
   </div>
 );
 
 /**
- * The product shell: a 240px sidebar on the canvas (a 60px rail when
- * collapsed) beside one white panel that scrolls on its own and carries the
- * shell header. Under 820px the sidebar becomes a top bar with a left sheet.
+ * The product shell, as on the redesign canvas: an icon-tab sidebar (a 64px
+ * rail with flyouts when collapsed) beside one panel that scrolls on its own
+ * and carries the header. Under 820px the sidebar moves into a left sheet.
  */
-export const AppShell = ({
-  account,
-  brand,
-  children,
-  collapsed,
-  currentPath,
-  linkComponent,
-  navGroups,
-  navigateTo,
-  onCollapsedChange,
-  onSearch,
-  organization,
-}: AppShellProps) => {
-  const [destination, setDestination] = useState<string | null>(null);
+export const AppShell = (props: AppShellProps) => {
+  const {
+    brand,
+    children,
+    collapsed,
+    currentPath,
+    linkComponent,
+    onCollapsedChange,
+    onSearch,
+    sections,
+  } = props;
   const [sheetOpen, setSheetOpen] = useState(false);
   const header = useShellHeaderState();
-  const activeHref = activeHrefOf(navGroups, currentPath);
-  const activeGroup = navGroups.find(({ items }) =>
-    flattenedItems(items).some(({ href }) => href === activeHref)
+  const activeHref = activeHrefOf(sections, currentPath);
+  const activeSection = sections.find(({ pages }) =>
+    pages.some(({ href }) => href === activeHref)
   );
-  const activeItem = activeGroup
-    ? flattenedItems(activeGroup.items).find(({ href }) => href === activeHref)
-    : undefined;
-  const pageTitle = activeItem?.label ?? brand.name;
+  const activePage = activeSection?.pages.find(
+    ({ href }) => href === activeHref
+  );
+  const pageSection = activeSection?.id ?? sections[0]?.id ?? "";
+  const pageTitle = activePage?.label ?? brand.name;
   const defaultCrumbs = [
-    ...(activeGroup?.label ? [{ label: activeGroup.label }] : []),
+    ...(activeSection && activeSection.pages.length > 1
+      ? [{ label: activeSection.label }]
+      : []),
     { label: pageTitle },
   ];
   const { risk } = header.override;
-  const HomeLink = linkComponent;
-  const home = navGroups[0]?.items[0];
 
   // ⌘B / Ctrl+B toggles the rail, except while typing.
   useEffect(() => {
@@ -530,21 +728,24 @@ export const AppShell = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [collapsed, onCollapsedChange]);
 
+  const toggleLabel = collapsed
+    ? "Expand sidebar · ⌘B"
+    : "Collapse sidebar · ⌘B";
+
   return (
-    <div className="bg-sidebar text-sidebar-foreground flex h-dvh flex-col overflow-hidden min-[820px]:flex-row">
+    <div className="bg-wz-bg text-wz-fg flex h-dvh flex-col overflow-hidden text-[14px] leading-[1.45] min-[820px]:flex-row min-[820px]:py-2 min-[820px]:pr-2">
       <a
-        className="bg-card text-foreground sr-only z-50 rounded-lg px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="bg-wz-panel text-wz-fg sr-only z-50 rounded-lg px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
         href="#main-content"
       >
         Skip to content
       </a>
 
       <aside
+        aria-label="Sidebar"
         className={cn(
-          "hidden flex-none flex-col overflow-hidden transition-[width] duration-200 ease-out min-[820px]:flex",
-          collapsed
-            ? "w-[60px] items-center px-2.5 pt-3 pb-3"
-            : "w-[240px] gap-2.5 px-2.5 pt-3.5 pb-3"
+          "hidden min-h-0 flex-none flex-col min-[820px]:flex",
+          collapsed ? "w-16 py-1 pl-2.5" : "w-[248px] gap-3 px-3 py-1"
         )}
         data-collapsed={collapsed}
       >
@@ -552,179 +753,123 @@ export const AppShell = ({
           <Rail
             activeHref={activeHref}
             brand={brand}
-            groups={navGroups}
             linkComponent={linkComponent}
             onExpand={() => onCollapsedChange(false)}
-            onSearch={onSearch}
+            pageSection={pageSection}
+            props={props}
           />
         ) : (
-          <>
-            <div className="flex items-center gap-2 px-1.5 pb-1.5">
-              <HomeLink
-                aria-label={
-                  home ? `${brand.name}, go to ${home.label}` : brand.name
-                }
-                className="text-brand-ink focus-visible:ring-sidebar-ring flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-[7px] py-0.5 outline-none focus-visible:ring-2"
-                href={home?.href ?? "/"}
-              >
-                <BrandLogo height={17} />
-                <span className="text-faint text-xs leading-[14px] font-medium tabular-nums">
-                  {brand.meta}
-                </span>
-              </HomeLink>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      aria-keyshortcuts="Meta+B"
-                      aria-label="Collapse navigation"
-                      className="text-sidebar-muted hover:bg-sidebar-hover hover:text-foreground focus-visible:ring-sidebar-ring grid size-7 place-items-center rounded-md outline-none focus-visible:ring-2"
-                      onClick={() => onCollapsedChange(true)}
-                      type="button"
-                      variant="ghost"
-                    />
-                  }
-                >
-                  <PanelLeft className="size-4" />
-                </TooltipTrigger>
-                <TooltipContent
-                  className={TIP_CLASS}
-                  side="right"
-                  sideOffset={8}
-                >
-                  Collapse navigation
-                  <Keys keys={["⌘", "B"]} />
-                </TooltipContent>
-              </Tooltip>
-            </div>
-
-            <Button
-              aria-keyshortcuts="Meta+K"
-              aria-label="Search and commands"
-              className="bg-sidebar-field text-faint hover:text-foreground focus-visible:ring-sidebar-ring mx-0.5 mb-1.5 flex h-8 items-center gap-2 rounded-[7px] px-2.5 text-sm shadow-[0_0_0_1px_var(--border)] outline-none focus-visible:ring-2"
-              onClick={onSearch}
-              type="button"
-              variant="ghost"
-            >
-              <Search className="size-[14px] shrink-0" />
-              <span className="flex-1 text-left">Search</span>
-              <kbd className="bg-sunken text-muted-foreground rounded px-[5px] py-px text-xs leading-[14px] font-medium shadow-[0_0_0_1px_var(--border)]">
-                ⌘K
-              </kbd>
-            </Button>
-
-            <NavList
-              activeHref={activeHref}
-              groups={navGroups}
-              linkComponent={linkComponent}
-            />
-          </>
+          <SidebarPanel
+            activeHref={activeHref}
+            brand={brand}
+            linkComponent={linkComponent}
+            pageSection={pageSection}
+            props={props}
+          />
         )}
-
-        <div
-          className={cn(
-            "mt-auto flex flex-col gap-1 pt-3",
-            collapsed && "w-10 items-center"
-          )}
-        >
-          {organization}
-          {account}
-        </div>
       </aside>
 
       <header className="flex h-[52px] flex-none items-center gap-2.5 px-3 min-[820px]:hidden">
-        <Button
+        <button
           aria-label="Open navigation"
-          className="text-sidebar-foreground grid size-9 place-items-center rounded-lg"
+          className={cn(
+            SHELL_GHOST,
+            "grid size-9 place-items-center rounded-lg"
+          )}
           onClick={() => setSheetOpen(true)}
           type="button"
-          variant="ghost"
         >
-          <Menu className="size-[18px]" />
-        </Button>
-        <span className="text-brand-ink">
+          <Menu aria-hidden="true" className="size-[18px]" />
+        </button>
+        <span className="text-wz-fg">
           <BrandMark size={26} />
         </span>
-        <div className="flex-1 truncate text-sm font-semibold">{pageTitle}</div>
-        <Button
+        <div className="flex-1 truncate text-[14px] font-semibold">
+          {pageTitle}
+        </div>
+        <button
           aria-label="Search and commands"
-          className="text-sidebar-foreground grid size-9 place-items-center rounded-lg"
+          className={cn(
+            SHELL_GHOST,
+            "grid size-9 place-items-center rounded-lg"
+          )}
           onClick={onSearch}
           type="button"
-          variant="ghost"
         >
-          <Search className="size-[17px]" />
-        </Button>
+          <Search aria-hidden="true" className="size-[17px]" />
+        </button>
       </header>
 
-      <Sheet
-        onOpenChange={setSheetOpen}
-        onOpenChangeComplete={(open) => {
-          if (!open && destination) {
-            setDestination(null);
-            navigateTo(destination);
-          }
-        }}
-        open={sheetOpen}
-      >
+      <Sheet onOpenChange={setSheetOpen} open={sheetOpen}>
         <SheetContent
-          className="bg-sidebar text-sidebar-foreground w-[300px] gap-3 rounded-r-[20px] px-3 py-4"
+          className="bg-wz-bg text-wz-fg flex w-[300px] flex-col gap-3 rounded-r-[20px] px-3 py-3"
           showCloseButton={false}
           side="left"
         >
-          <div className="text-brand-ink flex items-center gap-2 px-1.5">
-            <BrandLogo height={17} />
-            <SheetTitle className="sr-only">{brand.name}</SheetTitle>
-            <span className="flex-1" />
-            <Button
-              aria-label="Close navigation"
-              className="text-sidebar-muted grid size-8 place-items-center"
-              onClick={() => setSheetOpen(false)}
-              type="button"
-              variant="ghost"
-            >
-              <X className="size-[18px]" />
-            </Button>
-          </div>
-          <NavList
+          <SheetTitle className="sr-only">{brand.name}</SheetTitle>
+          <button
+            aria-label="Close navigation"
+            className={cn(
+              SHELL_GHOST,
+              "absolute top-3 right-3 grid size-8 place-items-center rounded-lg"
+            )}
+            onClick={() => setSheetOpen(false)}
+            type="button"
+          >
+            <X aria-hidden="true" className="size-[18px]" />
+          </button>
+          <SidebarPanel
             activeHref={activeHref}
-            groups={navGroups}
+            brand={brand}
             linkComponent={linkComponent}
-            mobile
-            onNavigate={(href) => {
-              setDestination(href);
-              setSheetOpen(false);
-            }}
+            onNavigate={() => setSheetOpen(false)}
+            pageSection={pageSection}
+            props={props}
           />
-          <div className="flex flex-col gap-1">
-            {organization}
-            {account}
-          </div>
         </SheetContent>
       </Sheet>
 
       <main
-        className="flex min-h-0 min-w-0 flex-1 px-2 pb-2 min-[820px]:pt-2 min-[820px]:pl-0"
+        className="flex min-h-0 min-w-0 flex-1 px-2 pb-2 min-[820px]:p-0"
         id="main-content"
       >
         <div
           className={cn(
-            "rounded-panel bg-card text-foreground shadow-panel relative flex min-w-0 flex-1 flex-col overflow-auto",
+            "border-wz-panel-edge bg-wz-panel text-wz-fg relative flex min-w-0 flex-1 flex-col overflow-auto rounded-[14px] border",
             risk === "production" &&
               "shadow-[0_0_0_1px_var(--prod-line),0_0_0_4px_var(--prod-soft),0_12px_32px_-18px_color-mix(in_srgb,var(--prod)_25%,transparent)]"
           )}
           data-risk={risk}
         >
           <ShellHeaderProvider value={header.slots}>
-            <div className="bg-card sticky top-0 z-20 flex-none">
+            <div className="bg-wz-panel sticky top-0 z-20 flex-none rounded-t-[14px]">
               <header
                 className={cn(
-                  "border-border flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-b py-2 pr-4 pl-5",
+                  "border-wz-line-1 flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-2 border-b px-3 py-1.5",
                   risk === "production" && "border-prod-line bg-prod-soft"
                 )}
               >
+                <button
+                  aria-keyshortcuts="Meta+B"
+                  aria-label={toggleLabel}
+                  className={cn(
+                    SHELL_GHOST,
+                    "wz-tipb hidden size-8 flex-none place-items-center rounded-[6px] p-0 min-[820px]:grid"
+                  )}
+                  onClick={() => onCollapsedChange(!collapsed)}
+                  type="button"
+                >
+                  <PanelLeft
+                    aria-hidden="true"
+                    className="size-4 stroke-[1.75]"
+                  />
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="bg-wz-border hidden h-4 w-px flex-none min-[820px]:block"
+                />
                 <div
-                  className="flex min-w-0 flex-1 items-center gap-4 self-stretch"
+                  className="flex min-w-0 flex-1 items-center gap-4 self-stretch pl-1"
                   ref={header.refs.setLead}
                 >
                   {header.override.crumbs ? null : (

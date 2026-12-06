@@ -61,7 +61,7 @@ async function expectSidebarStoreCount(
 ) {
   const opened = await openShellNavigation(page);
   const organization = page.getByRole("button", {
-    name: `Switch organization, current: ${organizationName}`,
+    name: `Switch organization, current ${organizationName}`,
   });
   await expect(organization).toContainText(
     `${count} ${count === 1 ? "store" : "stores"}`

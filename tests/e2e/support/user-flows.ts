@@ -129,7 +129,7 @@ const closeShellNavigation = async (page: Page) => {
 /** Checks which organization the switcher shows as active. */
 export const expectActiveOrganization = async (page: Page, name: string) => {
   const switcher = page.getByRole("button", {
-    name: `Switch organization, current: ${name}`,
+    name: `Switch organization, current ${name}`,
   });
   const navigation = page.getByRole("button", { name: "Open navigation" });
   await expect(switcher.or(navigation).first()).toBeVisible();
@@ -166,10 +166,10 @@ export const createOrganization = async ({
     await firstName.fill(name);
     await page.getByRole("button", { name: "Create organization" }).click();
   } else {
+    await switcher.click();
     await page.getByRole("menuitem", { name: "Create organization" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Name", { exact: true }).fill(name);
-    await dialog.getByRole("button", { exact: true, name: "Create" }).click();
+    await page.getByLabel("Organization name", { exact: true }).fill(name);
+    await page.getByRole("button", { exact: true, name: "Create" }).click();
   }
   await expectActiveOrganization(page, name);
 };

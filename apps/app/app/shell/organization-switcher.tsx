@@ -1,36 +1,21 @@
 "use client";
 
 import {
-  Button,
+  type AppShellPlacement,
   Check,
   ChevronsUpDown,
-  IdentityChip,
-  Input,
+  cn,
+  LoaderCircle,
   Plus,
+  RAIL_BUTTON,
+  SHELL_GHOST,
+  SHELL_POPUP,
 } from "@repo/design-system";
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/design-system/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/design-system/components/ui/dropdown-menu";
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@repo/design-system/components/ui/field";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@repo/design-system/components/ui/popover";
 import { useState } from "react";
 import {
   type Organization,
@@ -44,176 +29,280 @@ const plural = (count: number, word: string) =>
 export const organizationMeta = (organization: Organization) =>
   `${plural(organization.storeCount, "store")} · ${plural(organization.memberCount, "member")}`;
 
-/** The sidebar line under the organization name: the user's role, then stores. */
+/** The line under an organization's name: the user's role, then stores. */
 const roleAndStores = (organization: Organization) =>
   `${organization.role ?? "Member"} · ${plural(organization.storeCount, "store")}`;
 
-const CreateOrganizationDialog = ({
-  onOpenChange,
-  open,
+/** Tile colours for organizations, picked from the id so each keeps its own. */
+const TILES = [
+  "bg-wz-accent-tint text-wz-accent-3",
+  "bg-wz-green-tint text-wz-green-4",
+  "bg-wz-amber-tint text-wz-amber-2",
+  "bg-wz-fill text-wz-fg",
+] as const;
+
+const tileOf = (id: string) => {
+  let hash = 0;
+  for (const char of id) {
+    hash = (hash * 31 + char.charCodeAt(0)) % 9973;
+  }
+  return TILES[hash % TILES.length];
+};
+
+export const OrganizationTile = ({
+  organization,
+  size,
 }: {
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
+  organization: Pick<Organization, "id" | "name">;
+  size: 24 | 26;
+}) => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      "grid flex-none place-items-center font-semibold",
+      size === 26
+        ? "size-[26px] rounded-[7px] text-[12px]"
+        : "size-6 rounded-[6px] text-[11.5px]",
+      tileOf(organization.id)
+    )}
+  >
+    {organization.name.charAt(0).toUpperCase()}
+  </span>
+);
+
+const ITEM =
+  "flex w-full items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left text-[13px] text-wz-fg outline-none hover:bg-wz-active focus-visible:bg-wz-active";
+
+const CreateForm = ({
+  currentName,
+  onDone,
+}: {
+  currentName: string;
+  onDone: () => void;
 }) => {
   const [name, setName] = useState("");
-  const { create, error, isPending } = useCreateOrganization();
+  const { clearError, create, error, isPending } = useCreateOrganization();
+  const submit = async () => {
+    if (!isPending && (await create(name))) {
+      onDone();
+    }
+  };
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-[420px]">
-        <form
-          className="flex min-h-0 flex-col"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (await create(name)) {
-              setName("");
-              onOpenChange(false);
+    <div className="wz-up flex flex-col gap-2 px-1.5 pt-1.5 pb-1">
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[12.5px] font-medium">New organization</span>
+        <input
+          aria-invalid={error ? true : undefined}
+          aria-label="Organization name"
+          autoFocus
+          className="border-wz-border bg-wz-panel text-wz-fg focus:border-wz-accent aria-invalid:border-wz-red h-8 rounded-[8px] border px-2.5 text-[13px] outline-0 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wz-accent)_18%,transparent)]"
+          onChange={(event) => {
+            setName(event.target.value);
+            clearError();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              submit();
+            }
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              onDone();
             }
           }}
+          placeholder="Organization name, e.g. wizloft"
+          value={name}
+        />
+      </label>
+      {error ? (
+        <span className="text-wz-red-3 text-[12px]">{error}</span>
+      ) : null}
+      <span className="text-wz-fg-4 text-[12px]">
+        You become its Owner. Stores and members stay in {currentName}.
+      </span>
+      <div className="flex justify-end gap-1.5">
+        <button
+          className={cn(
+            SHELL_GHOST,
+            "h-[30px] rounded-[7px] px-2.5 text-[13px]"
+          )}
+          onClick={onDone}
+          type="button"
         >
-          <DialogHeader>
-            <DialogTitle>Create organization</DialogTitle>
-            <DialogDescription>
-              Stores, flows, saved queries and database connections all belong
-              to an organization. You become its Owner.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Field data-invalid={error ? true : undefined}>
-              <FieldLabel htmlFor="new-organization-name">Name</FieldLabel>
-              <Input
-                aria-invalid={error ? true : undefined}
-                autoFocus
-                id="new-organization-name"
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Organization name, e.g. wizloft"
-                value={name}
+          Cancel
+        </button>
+        <button
+          aria-busy={isPending}
+          className="border-wz-pri bg-wz-pri text-wz-on-pri hover:border-wz-pri-hover hover:bg-wz-pri-hover focus-visible:ring-wz-accent inline-flex h-[30px] min-w-24 items-center justify-center gap-1.5 rounded-[7px] border px-3 text-[13px] font-medium outline-none focus-visible:ring-2"
+          disabled={isPending}
+          onClick={submit}
+          type="button"
+        >
+          {isPending ? (
+            <span className="wz-swap gap-1.5">
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-3.5 animate-spin"
               />
-              {error ? <FieldError>{error}</FieldError> : null}
-            </Field>
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              onClick={() => onOpenChange(false)}
-              type="button"
-              variant="outline"
-            >
-              Cancel
-            </Button>
-            <Button disabled={isPending} type="submit">
-              {isPending ? "Creating…" : "Create"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              Creating…
+            </span>
+          ) : (
+            <span className="wz-swap">Create</span>
+          )}
+        </button>
+      </div>
+    </div>
   );
 };
 
-/** The active organization at the top of the sidebar, with the others to switch to. */
-export const OrganizationSwitcher = () => {
+/** The active organization under the logo, with the others to switch to. */
+export const OrganizationSwitcher = ({
+  placement,
+}: {
+  placement: AppShellPlacement;
+}) => {
   const { isLoading, organization, organizations, setOrganizationId } =
     useActiveOrganization();
+  const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const rail = placement === "rail";
 
   if (isLoading && !organization) {
     return (
-      <div className="bg-sidebar-field h-12 animate-pulse rounded-[10px] shadow-[0_0_0_1px_var(--border)]" />
+      <div
+        className={cn(
+          "bg-wz-subtle flex-none animate-pulse",
+          rail ? "size-10 rounded-[10px]" : "h-11 rounded-[8px]"
+        )}
+      />
     );
   }
 
+  const label = organization
+    ? `Switch organization, current ${organization.name}`
+    : "Create an organization";
+
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label={
-                organization
-                  ? `Switch organization, current: ${organization.name}`
-                  : "Create an organization"
-              }
-              className="bg-sidebar-field text-sidebar-foreground hover:bg-sidebar-field h-auto w-full justify-start gap-2.5 rounded-[10px] border-0 p-2 text-left font-normal shadow-[0_0_0_1px_var(--border)] in-data-[collapsed=true]:justify-center in-data-[collapsed=true]:p-1.5"
-              title="Switch organization"
-              variant="outline"
-            />
-          }
-        >
-          {organization ? (
-            <IdentityChip
-              id={organization.id}
-              name={organization.name}
-              size={26}
-              variant="organization"
-            />
-          ) : (
-            <span className="bg-sidebar-hover text-sidebar-muted grid size-6 place-items-center rounded-md">
-              <Plus className="size-3.5" />
-            </span>
-          )}
-          <span className="flex min-w-0 flex-1 flex-col in-data-[collapsed=true]:hidden">
-            <span className="truncate text-sm leading-4 font-[550]">
-              {organization?.name ?? "No organization"}
-            </span>
-            <span className="text-faint truncate text-xs leading-4 tabular-nums">
-              {organization
-                ? roleAndStores(organization)
-                : "Create one to start"}
-            </span>
+    <Popover
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          setCreating(false);
+        }
+      }}
+      open={open}
+    >
+      <PopoverTrigger
+        aria-label={
+          rail && organization
+            ? `${organization.name} · switch organization`
+            : label
+        }
+        className={
+          rail
+            ? RAIL_BUTTON
+            : "border-wz-line-2 text-wz-fg hover:bg-wz-hover data-popup-open:bg-wz-raised focus-visible:ring-wz-accent flex h-11 w-full flex-none items-center gap-2.5 rounded-[8px] border bg-transparent px-2 text-left outline-none focus-visible:ring-2"
+        }
+      >
+        {organization ? (
+          <OrganizationTile organization={organization} size={26} />
+        ) : (
+          <span className="border-wz-border-3 text-wz-fg-3 grid size-[26px] flex-none place-items-center rounded-[7px] border border-dashed">
+            <Plus aria-hidden="true" className="size-3.5" />
           </span>
-          <ChevronsUpDown className="text-faint size-3.5 in-data-[collapsed=true]:hidden" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="w-60 p-1.5"
-          sideOffset={6}
-        >
-          {organizations.length > 0 ? (
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 pt-2 pb-1.5 text-xs font-medium">
-                Organizations
-              </DropdownMenuLabel>
-              {organizations.map((item) => (
-                <DropdownMenuItem
-                  className="gap-[9px] px-2 py-[7px]"
+        )}
+        {rail ? null : (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col leading-[1.25]">
+              <span className="truncate font-medium">
+                {organization?.name ?? "No organization"}
+              </span>
+              <span className="text-wz-fg-4 truncate text-[12px]">
+                {organization
+                  ? roleAndStores(organization)
+                  : "Create one to start"}
+              </span>
+            </span>
+            <ChevronsUpDown
+              aria-hidden="true"
+              className="text-wz-fg-4 size-[15px] flex-none stroke-[1.75]"
+            />
+          </>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label="Organizations"
+        className={cn(SHELL_POPUP, rail ? "w-[272px]" : "w-(--anchor-width)")}
+        side={rail ? "right" : "bottom"}
+        sideOffset={rail ? 11 : 6}
+      >
+        {organizations.length > 0 ? (
+          <>
+            <span className="text-wz-fg-4 px-2 pt-1.5 pb-1 text-[12px]">
+              Organizations
+            </span>
+            {organizations.map((item) => {
+              const selected = item.id === organization?.id;
+              return (
+                <button
+                  aria-checked={selected}
+                  className={ITEM}
                   key={item.id}
                   onClick={() => {
-                    if (item.id !== organization?.id) {
+                    if (!selected) {
                       setOrganizationId(item.id);
                     }
+                    setOpen(false);
                   }}
+                  role="menuitemradio"
+                  type="button"
                 >
-                  <IdentityChip
-                    id={item.id}
-                    name={item.name}
-                    size={22}
-                    variant="organization"
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm leading-[1.2] font-medium">
-                      {item.name}
-                    </span>
-                    <span className="text-muted-foreground truncate text-xs leading-[1.2]">
-                      {organizationMeta(item)}
+                  <OrganizationTile organization={item} size={24} />
+                  <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+                    <span className="truncate font-medium">{item.name}</span>
+                    <span className="text-wz-fg-4 text-[12px]">
+                      {roleAndStores(item)}
                     </span>
                   </span>
-                  {item.id === organization?.id ? (
-                    <Check aria-label="Active" className="size-3.5" />
+                  {selected ? (
+                    <Check
+                      aria-hidden="true"
+                      className="text-wz-fg size-[15px] flex-none stroke-[2.25]"
+                    />
                   ) : null}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          ) : null}
-          {organizations.length > 0 ? <DropdownMenuSeparator /> : null}
-          <DropdownMenuItem
-            className="gap-[9px] px-2 py-[7px] text-sm font-medium"
+                </button>
+              );
+            })}
+            <span
+              aria-hidden="true"
+              className="bg-wz-active mx-0.5 my-1 h-px"
+            />
+          </>
+        ) : null}
+        {creating ? (
+          <CreateForm
+            currentName={organization?.name ?? "your current organization"}
+            onDone={() => {
+              setCreating(false);
+              setOpen(false);
+            }}
+          />
+        ) : (
+          <button
+            className={ITEM}
             onClick={() => setCreating(true)}
+            role="menuitem"
+            type="button"
           >
-            <Plus className="size-[15px]" />
+            <span className="border-wz-border-3 text-wz-fg-3 grid size-6 flex-none place-items-center rounded-[6px] border border-dashed">
+              <Plus aria-hidden="true" className="size-3.5 stroke-[1.75]" />
+            </span>
             Create organization
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <CreateOrganizationDialog onOpenChange={setCreating} open={creating} />
-    </>
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 };

@@ -1,0 +1,109 @@
+/*
+ * Small behaviours shared by the redesign's components, as on the canvas:
+ * label tooltips drawn from aria-label, the pop-up entrance, the pulsing
+ * status dot and the sliding thumb of button tab groups.
+ */
+.wz-tip,
+.wz-tipb,
+.wz-tipr {
+  position: relative;
+}
+
+.wz-tip:is(:hover, :focus-visible)::after,
+.wz-tipb:is(:hover, :focus-visible)::after,
+.wz-tipr:is(:hover, :focus-visible)::after {
+  position: absolute;
+  z-index: 50;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--wz-tip-fg);
+  white-space: nowrap;
+  pointer-events: none;
+  content: attr(aria-label);
+  background: var(--wz-tip);
+  border-radius: 6px;
+}
+
+/* Above the control. */
+.wz-tip:is(:hover, :focus-visible)::after {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Below the control. */
+.wz-tipb:is(:hover, :focus-visible)::after {
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* To the right, for the rail. */
+.wz-tipr:is(:hover, :focus-visible)::after {
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translateY(-50%);
+}
+
+:is(.wz-tip, .wz-tipb, .wz-tipr):is(
+  [aria-expanded="true"],
+  [data-popup-open]
+)::after {
+  display: none;
+}
+
+.wz-up {
+  animation: wz-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wz-pulse {
+  animation: wz-dot-pulse 1.4s ease-in-out infinite;
+}
+
+.wz-thumb {
+  transition:
+    transform 0.28s cubic-bezier(0.3, 1.4, 0.5, 1),
+    width 0.2s;
+}
+
+.wz-swap {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  animation: wz-swap 0.22s ease-out;
+}
+
+@keyframes wz-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes wz-dot-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes wz-swap {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wz-up,
+  .wz-pulse,
+  .wz-swap {
+    animation: none;
+  }
+
+  .wz-thumb {
+    transition: none;
+  }
+}
