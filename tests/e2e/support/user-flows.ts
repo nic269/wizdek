@@ -183,10 +183,13 @@ export const connectStoreWithToken = async ({
   page: Page;
   shopDomain: string;
 }) => {
+  // Old links to /stores/new open the connect drawer on the Stores page.
   await page.goto("/stores/new");
-  await page.getByLabel("Shop domain", { exact: true }).fill(shopDomain);
-  await page.getByLabel("Admin API access token").fill(accessToken);
-  await page.getByRole("button", { name: "Connect store" }).click();
+  const drawer = page.getByRole("dialog", { name: "Connect store" });
+  await drawer.getByLabel("Shop domain", { exact: true }).fill(shopDomain);
+  await drawer.getByLabel("Admin API access token").fill(accessToken);
+  await drawer.getByRole("button", { name: "Connect store" }).click();
+  await expect(drawer).toHaveCount(0);
   await expect(page.getByTestId(`store-${shopDomain}`)).toContainText(
     "Connected"
   );

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Shopify apps" };
 
 export default function ShopifyAppsPage() {
   return (
-    <AppShellLayout>
+    <AppShellLayout width="full">
       <ShopifyAppsPanel />
     </AppShellLayout>
   );

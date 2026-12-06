@@ -10,9 +10,10 @@ import {
 } from "./support/user-flows";
 
 const SIGN_IN_URL_PATTERN = /\/sign-in/;
-const DELETE_FROM_DRAWER = /^Delete /;
 const SAVE_CHANGES = /^Save changes$/i;
 const STORES_URL_PATTERN = /\/stores$/;
+const STORES_CSV_PATTERN = /^stores-\d{4}-\d{2}-\d{2}\.csv$/;
+const STORE_URL_PATTERN = /\/stores\?store=/;
 
 async function expectInlineRow(...controls: Locator[]) {
   const centers = await Promise.all(
@@ -24,34 +25,6 @@ async function expectInlineRow(...controls: Locator[]) {
     )
   );
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
-}
-
-async function expectSwitchPosition(integration: Locator, checked: boolean) {
-  await expect
-    .poll(() =>
-      integration.evaluate((track, on) => {
-        const thumb = track.querySelector('[data-slot="switch-thumb"]');
-        if (!thumb) {
-          return false;
-        }
-        const button = track.getBoundingClientRect();
-        const knob = thumb.getBoundingClientRect();
-        const end = on ? button.right - knob.right : knob.left - button.left;
-        const top = knob.top - button.top;
-        const bottom = button.bottom - knob.bottom;
-        return (
-          button.width === 34 &&
-          button.height === 20 &&
-          knob.width === 16 &&
-          end >= 0 &&
-          top >= 0 &&
-          bottom >= 0 &&
-          Math.abs(top - bottom) <= 1 &&
-          Math.abs(end - top) <= 1
-        );
-      }, checked)
-    )
-    .toBe(true);
 }
 
 async function expectSidebarStoreCount(
@@ -104,7 +77,7 @@ test("an owner connects, disconnects, reconnects, and permanently deletes a stor
   ).toHaveAttribute("href", "/stores/new");
 
   await page.goto("/stores");
-  await expect(page.getByText("No stores connected")).toBeVisible();
+  await expect(page.getByText("No stores connected yet")).toBeVisible();
 
   await connectStoreWithToken({
     accessToken: E2E_SHOPIFY_ACCESS_TOKEN,
@@ -117,56 +90,67 @@ test("an owner connects, disconnects, reconnects, and permanently deletes a stor
   await expect(row).toContainText("Fake Store");
   await expect(row).toContainText("Connected");
   await expect(row).toContainText(shopDomain);
-  await expect(
-    row.getByRole("button", { name: "Check health of Fake Store" })
-  ).toHaveCount(0);
-  const integration = row.getByRole("switch");
-  await expect(integration).toBeChecked();
-  await expectSwitchPosition(integration, true);
+  await expect(row).toContainText("New");
+  await expect(row.getByRole("button", { name: "Reconnect" })).toHaveCount(0);
   await expectSidebarStoreCount(page, organizationName, 1);
-  await integration.click();
+
+  // Disconnect from the selection dock.
+  await row.getByRole("checkbox", { name: "Select Fake Store" }).click();
+  const dock = page.getByRole("toolbar", {
+    name: "Actions for the selection",
+  });
+  await expect(dock).toContainText("1 selected");
+  await dock.getByRole("button", { name: "Disconnect" }).click();
   const confirmation = page.getByRole("alertdialog");
-  await expect(confirmation).toContainText(shopDomain);
-  await confirmation.getByRole("button", { name: "Disconnect store" }).click();
+  await expect(confirmation).toContainText("Disconnect 1 store?");
+  await expect(confirmation).toContainText("production store");
+  await confirmation
+    .getByRole("button", { name: "Disconnect 1 store" })
+    .click();
   await expect(row).toContainText("Disconnected");
-  await expect(integration).not.toBeChecked();
-  await expectSwitchPosition(integration, false);
+  await expect(dock).toHaveCount(0);
   await expectSidebarStoreCount(page, organizationName, 1);
+
+  // A disconnected store has no token, so its API version waits for one.
   await row.getByRole("button", { name: "Edit Fake Store" }).click();
   const disconnected = page.getByRole("dialog");
-  const version = disconnected.getByRole("textbox", { name: "API version" });
-  const token = disconnected.getByLabel("Access token", { exact: true });
-  const initialVersion = await version.inputValue();
-  await expect(version).toBeDisabled();
-  await token.fill(E2E_SHOPIFY_ACCESS_TOKEN);
-  await version.fill("2026-04");
-  await token.fill("");
-  await expect(version).toBeEnabled();
-  await version.fill(initialVersion);
+  await expect(disconnected).toContainText("Disconnected.");
+  await expect(disconnected.getByLabel("API version")).toBeDisabled();
   await expect(
     disconnected.getByRole("button", { name: SAVE_CHANGES })
   ).toBeDisabled();
   await disconnected
     .getByRole("button", { exact: true, name: "Cancel" })
     .click();
+  await expect(disconnected).toHaveCount(0);
 
-  await integration.click();
-  await expect(page.getByLabel("Shop domain", { exact: true })).toHaveValue(
+  // A store connected by token reconnects through the connect drawer.
+  await row.getByRole("button", { name: "Reconnect" }).click();
+  const connect = page.getByRole("dialog", { name: "Connect store" });
+  await expect(connect.getByLabel("Shop domain", { exact: true })).toHaveValue(
     shop
   );
-  await page
+  await connect
     .getByLabel("Admin API access token")
     .fill(E2E_SHOPIFY_ACCESS_TOKEN);
-  await page.getByRole("button", { name: "Connect store" }).click();
-  await expect(integration).toBeChecked();
+  await connect.getByRole("button", { name: "Connect store" }).click();
+  await expect(connect).toHaveCount(0);
+  await expect(row).toContainText("Connected");
 
-  const remove = row.getByRole("button", { name: "Delete Fake Store" });
-  await remove.click();
-  await expect(confirmation).toContainText(shopDomain);
-  await confirmation.getByRole("button", { name: "Cancel" }).click();
-  await expect(integration).toBeChecked();
-  await remove.click();
-  await confirmation.getByRole("button", { name: "Delete store" }).click();
+  // Delete from the drawer, with an inline confirm that can be kept.
+  await row.getByRole("button", { name: "Edit Fake Store" }).click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { exact: true, name: "Delete" }).click();
+  await expect(drawer.getByRole("alert")).toContainText(
+    "Delete Fake Store? Flows that target it stop running."
+  );
+  await drawer.getByRole("button", { name: "Keep" }).click();
+  await expect(
+    drawer.getByRole("button", { name: SAVE_CHANGES })
+  ).toBeVisible();
+  await drawer.getByRole("button", { exact: true, name: "Delete" }).click();
+  await drawer.getByRole("button", { name: "Delete store" }).click();
+  await expect(drawer).toHaveCount(0);
   await expect(row).toHaveCount(0);
   await expectSidebarStoreCount(page, organizationName, 0);
   await page.reload();
@@ -204,22 +188,28 @@ test("an owner edits a store, changes its API version and copies masked credenti
     .getByRole("button", { name: "Edit Fake Store" });
   const slides = await observeDrawerSlides(page);
   await edit.click();
+  await expect(page).toHaveURL(STORE_URL_PATTERN);
   const drawer = page.getByRole("dialog");
   const save = drawer.getByRole("button", { name: SAVE_CHANGES });
   const name = drawer.getByLabel("Store name", { exact: true });
-  const version = drawer.getByRole("textbox", { name: "API version" });
-  const webhook = drawer.getByLabel("Webhook secret", { exact: true });
-  const token = drawer.getByLabel("Access token", { exact: true });
+  const version = drawer.getByLabel("API version", { exact: true });
   await expect(save).toBeDisabled();
-  await expect(webhook).toHaveAttribute("type", "password");
-  await expect(token).toHaveAttribute("type", "password");
+  await expect(drawer).toContainText("Custom app · Admin API token");
+  await expect(drawer.getByText("Missing", { exact: true })).toBeVisible();
   await expect.poll(() => slides.jsonValue()).toContain("open");
   await drawer.getByRole("button", { name: "Cancel" }).click();
   await expect.poll(() => slides.jsonValue()).toContain("close");
+  await expect(page).toHaveURL(STORES_URL_PATTERN);
   await edit.click();
   await name.fill("EVISU staging");
-  await webhook.fill("fixture-webhook-secret");
-  await version.fill("2026-04");
+  await drawer.getByRole("button", { name: "Replace webhook secret" }).click();
+  await drawer
+    .getByLabel("Webhook secret", { exact: true })
+    .fill("fixture-webhook-secret");
+  await expect(version.locator("option", { hasText: "latest" })).toHaveText(
+    "2026-07 · latest"
+  );
+  await version.selectOption("2026-04");
   const [saved] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -234,6 +224,7 @@ test("an owner edits a store, changes its API version and copies masked credenti
     name: "EVISU staging",
     webhookSecret: "fixture-webhook-secret",
   });
+  await expect(drawer.getByRole("button", { name: "Saved" })).toBeVisible();
   await expect(drawer).toHaveCount(0);
   await page.reload();
   await page
@@ -243,17 +234,14 @@ test("an owner edits a store, changes its API version and copies masked credenti
   await expect(name).toHaveValue("EVISU staging");
   await expect(version).toHaveValue("2026-04");
   await expect(save).toBeDisabled();
-  await expect(
-    drawer.getByRole("heading", { exact: true, name: "Details" })
-  ).toHaveCount(0);
-  await expect(drawer.getByText("ES", { exact: true })).toHaveCount(0);
+  await expect(drawer.getByText("Missing", { exact: true })).toHaveCount(0);
+
   const copyWebhook = drawer.getByRole("button", {
     name: "Copy webhook secret",
   });
-  await expectInlineRow(webhook, copyWebhook);
   await expectInlineRow(
-    token,
-    drawer.getByRole("button", { name: "Copy access token" })
+    copyWebhook,
+    drawer.getByRole("button", { name: "Replace webhook secret" })
   );
   await copyWebhook.click();
   await expect(copyWebhook.getByRole("status")).toHaveText("Copied");
@@ -269,11 +257,6 @@ test("an owner edits a store, changes its API version and copies masked credenti
   const copyToken = drawer.getByRole("button", { name: "Copy access token" });
   await copyToken.click();
   await expect(copyToken.getByRole("status")).toHaveText("Copied");
-  await expect(
-    page
-      .locator("[data-sonner-toast]")
-      .filter({ hasText: "Access token copied" })
-  ).toHaveCount(0);
   await expect(
     page.evaluate(() => navigator.clipboard.readText())
   ).resolves.toBe(E2E_SHOPIFY_ACCESS_TOKEN);
@@ -300,65 +283,30 @@ test("an owner edits a store, changes its API version and copies masked credenti
     .getByRole("button", { name: "Close toast" })
     .click();
 
-  const drawerDelete = drawer
-    .locator("footer")
-    .getByRole("button", { name: DELETE_FROM_DRAWER });
-  await expect(drawerDelete).toBeInViewport();
+  // Health check runs from the drawer.
+  await drawer.getByRole("button", { name: "Check now" }).click();
+  await expect(drawer).toContainText("Healthy ·");
+
+  // Deleting keeps the draft until it is confirmed.
   await name.fill("Draft before deletion");
-  await drawerDelete.click();
-  const confirmation = page.getByRole("alertdialog");
-  await expect(confirmation).toContainText(shopDomain);
-  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await drawer.getByRole("button", { exact: true, name: "Delete" }).click();
+  await drawer.getByRole("button", { name: "Keep" }).click();
   await expect(name).toHaveValue("Draft before deletion");
   await expect(save).toBeEnabled();
-  await expect(
-    drawer.getByRole("textbox", { name: "API version" })
-  ).toHaveValue("2026-04");
-
-  await drawerDelete.click();
-  const pendingRequest = Promise.withResolvers<void>();
-  await page.route(
-    "**/api/shopify/stores/*/permanent",
-    async (route) => {
-      await pendingRequest.promise;
-      await route.continue();
-    },
-    { times: 1 }
-  );
-  await confirmation.getByRole("button", { name: "Delete store" }).click();
+  await drawer.getByRole("button", { exact: true, name: "Delete" }).click();
+  await drawer.getByRole("button", { name: "Delete store" }).click();
   const toaster = page.locator("[data-sonner-toaster]");
-  try {
-    const loading = toaster.locator('[data-type="loading"]');
-    await expect(loading).toBeVisible();
-    await expect
-      .poll(() =>
-        loading.evaluate((element) => {
-          // Toasts stack 20px from the bottom-right corner (16px on phones).
-          const { bottom, right } = element.getBoundingClientRect();
-          const gap = window.innerWidth - right;
-          return (
-            (Math.abs(gap - 20) <= 2 || Math.abs(gap - 16) <= 2) &&
-            bottom <= window.innerHeight - 14 &&
-            bottom > (window.innerHeight * 3) / 4
-          );
-        })
-      )
-      .toBe(true);
-    await expect(toaster).toHaveAttribute("data-x-position", "right");
-    await expect(toaster).toHaveAttribute("data-y-position", "bottom");
-  } finally {
-    pendingRequest.resolve();
-  }
   await expect(
-    toaster.getByText("Store deleted", { exact: true })
+    toaster.getByText("EVISU staging deleted", { exact: true })
   ).toBeVisible();
-  await expect(confirmation).toHaveCount(0);
+  await expect(toaster).toHaveAttribute("data-x-position", "right");
+  await expect(toaster).toHaveAttribute("data-y-position", "bottom");
   await expect(drawer).toHaveCount(0);
   await expect(page).toHaveURL(STORES_URL_PATTERN);
   await expect(page.getByTestId(`store-${shopDomain}`)).toHaveCount(0);
 });
 
-test("a manager can revert and discard a draft, then retry all changed settings after a failed save", async ({
+test("a manager can discard a draft, then retry all changed settings after a failed save", async ({
   page,
 }, testInfo) => {
   const suffix = createTestSuffix(testInfo);
@@ -387,11 +335,8 @@ test("a manager can revert and discard a draft, then retry all changed settings 
   });
   const token = drawer.getByLabel("Access token", { exact: true });
   const webhook = drawer.getByLabel("Webhook secret", { exact: true });
-  const version = drawer.getByRole("textbox", {
-    exact: true,
-    name: "API version",
-  });
-  const environment = drawer.getByLabel("Environment", { exact: true });
+  const version = drawer.getByLabel("API version", { exact: true });
+  const environment = drawer.getByRole("tablist", { name: "Environment" });
   const staging = environment.getByRole("tab", {
     exact: true,
     name: "Staging",
@@ -404,35 +349,35 @@ test("a manager can revert and discard a draft, then retry all changed settings 
   await staging.click();
   await expect(save).toBeEnabled();
   await domainInput.fill(updatedDomain);
+  await drawer.getByRole("button", { name: "Replace access token" }).click();
   await token.fill(E2E_SHOPIFY_ACCESS_TOKEN);
   await cancel.click();
   await expect(drawer).toHaveCount(0);
   await edit.click();
   await expect(domainInput).toHaveValue(domain);
-  await expect(token).toHaveValue("");
+  await expect(token).toHaveCount(0);
   await expect(staging).toHaveAttribute("aria-selected", "false");
   await expect(save).toBeDisabled();
 
+  // The footer stays put while the body scrolls.
   const footerPosition = () =>
     save.evaluate((button) => button.getBoundingClientRect().bottom);
   await name.scrollIntoViewIfNeeded();
   const initialBottom = await footerPosition();
-  await webhook.scrollIntoViewIfNeeded();
-  const deleteButton = drawer
-    .locator("footer")
-    .getByRole("button", { name: DELETE_FROM_DRAWER });
-  await expect(deleteButton).toBeInViewport();
-  expect(
-    await deleteButton.evaluate((button) => button.getBoundingClientRect().top)
-  ).toBeGreaterThan(initialBottom);
+  await drawer.getByText("Access scopes").scrollIntoViewIfNeeded();
+  await expect(
+    drawer.getByRole("button", { exact: true, name: "Delete" })
+  ).toBeInViewport();
   expect(await footerPosition()).toBeCloseTo(initialBottom, 1);
 
   await name.fill("Updated credentials");
   await staging.click();
   await domainInput.fill(updatedDomain);
+  await drawer.getByRole("button", { name: "Replace access token" }).click();
   await token.fill("invalid-fixture-token");
+  await drawer.getByRole("button", { name: "Replace webhook secret" }).click();
   await webhook.fill("pending-fixture-webhook");
-  await version.fill("2026-04");
+  await version.selectOption("2026-04");
   await save.click();
   await expect(
     page.locator('[data-sonner-toast][data-type="error"]')
@@ -475,4 +420,52 @@ test("a manager can revert and discard a draft, then retry all changed settings 
     drawer.getByRole("button", { name: "Copy webhook secret" })
   ).toBeVisible();
   await expect(save).toBeDisabled();
+});
+
+test("stores filter by search and view, and export the selection", async ({
+  page,
+}, testInfo) => {
+  const suffix = createTestSuffix(testInfo);
+  const first = `filter-a-${suffix}.myshopify.com`.toLowerCase();
+  const second = `filter-b-${suffix}.myshopify.com`.toLowerCase();
+  await signUp({
+    email: `stores-filter-${suffix}@example.com`,
+    name: "Stores Filter",
+    page,
+  });
+  await createOrganization({ name: `Stores Filter ${suffix}`, page });
+  for (const shopDomain of [first, second]) {
+    await connectStoreWithToken({
+      accessToken: E2E_SHOPIFY_ACCESS_TOKEN,
+      page,
+      shopDomain,
+    });
+  }
+  const search = page.getByRole("searchbox", { name: "Search stores" });
+  await search.fill("filter-a-");
+  await expect(page.getByTestId(`store-${first}`)).toBeVisible();
+  await expect(page.getByTestId(`store-${second}`)).toHaveCount(0);
+  await search.fill("nothing-like-this");
+  await expect(
+    page.getByText("No stores match “nothing-like-this”.")
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByTestId(`store-${second}`)).toBeVisible();
+
+  await page.getByRole("tab", { name: "Staging" }).click();
+  await expect(page.getByText("No stores in this view.")).toBeVisible();
+  await page.getByRole("tab", { name: "All" }).click();
+
+  await page.getByRole("checkbox", { name: "Select all stores" }).click();
+  const dock = page.getByRole("toolbar", {
+    name: "Actions for the selection",
+  });
+  await expect(dock).toContainText("2 selected");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dock.getByRole("button", { name: "Export CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(STORES_CSV_PATTERN);
+  await dock.getByRole("button", { name: "Clear selection" }).click();
+  await expect(dock).toHaveCount(0);
 });

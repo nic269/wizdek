@@ -142,6 +142,30 @@ describe("connecting stores", () => {
     expect(JSON.stringify(audit)).not.toContain(STATIC_TOKEN);
   });
 
+  it("keeps a display name chosen on connect", async () => {
+    const owner = await createActor("Owner");
+    const shopDomain = shop();
+
+    const response = await call(
+      owner,
+      "POST",
+      `/api/organizations/${owner.organizationId}/shopify/stores/static-token`,
+      { accessToken: STATIC_TOKEN, name: "  Main shop ", shopDomain }
+    );
+
+    expect(response.status).toBe(201);
+    expect(response.json.data).toMatchObject({
+      name: "Main shop",
+      nameCustomized: true,
+    });
+    const health = await call(
+      owner,
+      "POST",
+      `/api/shopify/stores/${response.json.data.id}/health-check`
+    );
+    expect(health.json.data.store.name).toBe("Main shop");
+  });
+
   it("rejects a token Shopify does not accept and saves nothing", async () => {
     const owner = await createActor("Owner");
     const shopDomain = shop();

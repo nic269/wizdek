@@ -48,7 +48,7 @@ import {
   formatDuration,
   plural,
 } from "../../lib/format";
-import { ENVIRONMENT_OPTIONS } from "../../stores/store-drawer";
+import { ENVIRONMENT_OPTIONS } from "../../stores/store-labels";
 import { BackupsTable } from "../backups-table";
 import { ConnectionUrlField } from "../connection-url-field";
 import { DatabaseChip } from "../connections-panel";

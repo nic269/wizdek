@@ -58,6 +58,27 @@
   animation: wz-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Text that shimmers while its action runs, such as "Reconnecting…". */
+@supports (background-clip: text) {
+  .wz-shine {
+    color: transparent;
+    background:
+      linear-gradient(
+        90deg,
+        var(--wz-fg-4) 35%,
+        var(--wz-fg) 50%,
+        var(--wz-fg-4) 65%
+      )
+      0 0 / 200% 100%;
+    background-clip: text;
+    animation: wz-shine 1.6s linear infinite;
+  }
+}
+@keyframes wz-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
 .wz-pulse {
   animation: wz-dot-pulse 1.4s ease-in-out infinite;
 }
@@ -148,6 +169,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wz-up,
+  .wz-shine,
   .wz-pulse,
   .wz-swap,
   .wz-fuse {
@@ -158,4 +180,13 @@
   .wz-dk {
     transition: none;
   }
+}
+
+/* Toasts sit bottom right, where a right drawer keeps its footer actions:
+   while one is open, lift them above the footer so Save stays reachable. */
+body:has(
+    [data-slot="sheet-content"][data-side="right"] [data-slot="sheet-footer"]
+  )
+  [data-sonner-toaster][data-y-position="bottom"] {
+  bottom: 88px !important;
 }

@@ -1,23 +1,21 @@
-import { PageHeader } from "@repo/design-system";
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { AppShellLayout } from "../../app-shell-layout";
-import { BackLink } from "../../lib/back-link";
-import { ConnectStoreGate } from "./connect-store-gate";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Connect a store" };
+const KEPT = ["shop", "environment", "app"] as const;
 
-export default function ConnectStorePage() {
-  return (
-    <AppShellLayout width="narrow">
-      <PageHeader
-        back={<BackLink href="/stores">Stores</BackLink>}
-        description="Choose how wizdek gets access. You can switch methods later by reconnecting."
-        title="Connect a store"
-      />
-      <Suspense>
-        <ConnectStoreGate />
-      </Suspense>
-    </AppShellLayout>
-  );
+/** Connecting happens in a drawer on the Stores page; old links land there. */
+export default async function ConnectStorePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = await searchParams;
+  const method = typeof query.method === "string" ? query.method : "token";
+  const params = new URLSearchParams({ connect: method });
+  for (const key of KEPT) {
+    const value = query[key];
+    if (typeof value === "string" && value) {
+      params.set(key, value);
+    }
+  }
+  redirect(`/stores?${params.toString()}`);
 }

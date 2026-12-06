@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "../icons";
+import { cn } from "../lib/cn";
 import { toast } from "../lib/toast";
 import { Button } from "./ui/button";
 
@@ -18,7 +19,11 @@ export function CopyAction({
   iconOnly = false,
   disabled = false,
   idleLabel = "Copy",
+  className,
+  variant = "outline",
 }: {
+  className?: string | undefined;
+  variant?: "ghost" | "outline" | "secondary";
   iconOnly?: boolean;
   disabled?: boolean;
   idleLabel?: string;
@@ -63,12 +68,12 @@ export function CopyAction({
   return (
     <Button
       aria-label={label}
-      className={iconOnly ? "wz-tip" : "tabular-nums"}
+      className={cn(iconOnly ? "wz-tip" : "tabular-nums", className)}
       disabled={disabled}
       onClick={copy}
       size={iconOnly ? "icon" : "sm"}
       type="button"
-      variant="outline"
+      variant={variant}
     >
       <span className="wz-swap gap-1.5" key={String(copied)}>
         {icon}

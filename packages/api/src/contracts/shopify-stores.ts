@@ -59,6 +59,8 @@ export const shopifyStoreSecretSchema = z.enum([
 const appId = z.string().min(1);
 /** Set on connect; when omitted a new store is DEV and a reconnect keeps its value. */
 const environmentInput = { environment: targetEnvironmentSchema.optional() };
+/** A name of the person's choosing; when omitted the store takes the shop name. */
+const nameInput = { name: z.string().trim().min(1).max(120).optional() };
 
 export const shopifyStoresContract = {
   beginOAuth: apiContract
@@ -74,6 +76,7 @@ export const shopifyStoresContract = {
         appId,
         shopDomain: shopDomainSchema,
         ...environmentInput,
+        ...nameInput,
       })
     )
     .output(
@@ -158,6 +161,7 @@ export const shopifyStoresContract = {
       organizationIdInput.extend({
         accessToken: z.string().trim().min(8).max(512),
         ...environmentInput,
+        ...nameInput,
         shopDomain: shopDomainSchema,
       })
     )

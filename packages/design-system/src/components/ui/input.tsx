@@ -7,7 +7,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <InputPrimitive
       className={cn(
-        "border-input bg-card file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/15 disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:disabled:bg-input/80 h-8 w-full min-w-0 rounded-lg border px-2.5 py-1 text-sm transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:ring-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3",
+        "bg-wz-panel border-wz-border text-wz-fg placeholder:text-wz-fg-5 focus-visible:border-wz-accent aria-invalid:border-wz-red file:text-wz-fg h-8 w-full min-w-0 rounded-[8px] border px-2.5 py-1 text-[13px] transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wz-accent)_18%,transparent)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
         className
       )}
       data-slot="input"

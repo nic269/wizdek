@@ -83,10 +83,27 @@ const applyEnvironment = async (
   return getStore(scopeOf(store));
 };
 
+/** Applies the environment and the name chosen on connect. */
+const applyConnectChoices = async (
+  store: ShopifyStoreRecord,
+  {
+    environment,
+    name,
+  }: { environment?: StoreEnvironment | undefined; name?: string | undefined },
+  actorId: string
+) => {
+  const placed = await applyEnvironment(store, environment, actorId);
+  if (!name || (placed.nameCustomized && placed.name === name)) {
+    return placed;
+  }
+  await renameStore(scopeOf(placed), name, actorId);
+  return getStore(scopeOf(placed));
+};
+
 export const shopifyStoresRouter = {
   beginOAuth: os.shopifyStores.beginOAuth.handler(
     async ({ context, input }) => {
-      const { environment, ...connection } = input;
+      const { environment, name, ...connection } = input;
       const user = await requireManager(context.headers, input.organizationId);
       const redirectUrl = new URL(
         SHOPIFY_OAUTH_CALLBACK_PATH,
@@ -105,7 +122,11 @@ export const shopifyStoresRouter = {
           installLink: result.installLink,
           redirectUrl,
           store: toPublicStore(
-            await applyEnvironment(result.store, environment, user.id)
+            await applyConnectChoices(
+              result.store,
+              { environment, name },
+              user.id
+            )
           ),
         },
       };
@@ -175,14 +196,14 @@ export const shopifyStoresRouter = {
   ),
   connectStaticToken: os.shopifyStores.connectStaticToken.handler(
     async ({ context, input }) => {
-      const { environment, ...connection } = input;
+      const { environment, name, ...connection } = input;
       const user = await requireManager(context.headers, input.organizationId);
       const store = await withShopifyErrors(() =>
         connectStaticTokenStore({ ...connection, actorId: user.id })
       );
       return {
         data: toPublicStore(
-          await applyEnvironment(store, environment, user.id)
+          await applyConnectChoices(store, { environment, name }, user.id)
         ),
       };
     }

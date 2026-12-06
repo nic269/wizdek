@@ -49,3 +49,41 @@ export const ENVIRONMENT_LABELS: Record<Environment, string> = {
   PROD: "Production",
   STAGING: "Staging",
 };
+
+const PILL_TONES: Record<Environment, string> = {
+  DEV: "var(--wz-fg-6)",
+  PROD: "var(--wz-red)",
+  STAGING: "var(--wz-cyan)",
+};
+
+const PILL_TEXT: Record<Environment, string> = {
+  DEV: "text-wz-fg-2",
+  PROD: "text-wz-red-3",
+  STAGING: "text-wz-cyan-2",
+};
+
+/** The environment as a tinted pill, as in the store and connection tables. */
+export const EnvPill = ({
+  environment,
+  className,
+}: {
+  environment: Environment;
+  className?: string | undefined;
+}) => {
+  const tone = PILL_TONES[environment];
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[22px] items-center rounded-full px-2 text-[12px] font-medium whitespace-nowrap",
+        PILL_TEXT[environment],
+        className
+      )}
+      style={{
+        background: `color-mix(in srgb, ${tone} 10%, transparent)`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tone} 22%, transparent)`,
+      }}
+    >
+      {ENVIRONMENT_LABELS[environment]}
+    </span>
+  );
+};

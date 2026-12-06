@@ -76,8 +76,8 @@ export const SegmentedControl = <Value extends string>({
   value: Value;
   onValueChange: (value: Value) => void;
   className?: string | undefined;
-  /** `default` tabs are 26px tall, `sm` 22px. */
-  size?: "default" | "sm";
+  /** `default` tabs are 26px tall, `sm` 22px, `lg` 30px (page filters). */
+  size?: "default" | "lg" | "sm";
   "aria-label": string;
 }) => {
   const index = options.findIndex((option) => option.value === value);
@@ -94,9 +94,11 @@ export const SegmentedControl = <Value extends string>({
           aria-selected={position === index}
           className={cn(
             TAB_BUTTON,
-            size === "sm"
-              ? "h-[22px] px-2 text-[12px]"
-              : "h-[26px] px-2.5 text-[13px]"
+            {
+              default: "h-[26px] px-2.5 text-[13px]",
+              lg: "h-[30px] px-3.5 text-[13px]",
+              sm: "h-[22px] px-2 text-[12px]",
+            }[size]
           )}
           disabled={option.disabled}
           key={option.value}

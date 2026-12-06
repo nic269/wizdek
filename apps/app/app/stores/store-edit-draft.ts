@@ -1,8 +1,8 @@
 "use client";
 
 import { apiClient } from "@repo/api/client";
-import { type Environment, notifyAction } from "@repo/design-system";
-import { useRef, useState } from "react";
+import type { Environment } from "@repo/design-system";
+import { useState } from "react";
 import type { Store } from "./store-labels";
 
 interface Fields {
@@ -44,16 +44,13 @@ function validateChanges(
   return null;
 }
 
-/** Mount a fresh draft for each edit session. Untouched values follow store refreshes. */
-export function useStoreEditDraft(
-  store: Store,
-  onSaved: () => void,
-  onClose: () => void
-) {
+/**
+ * The edits of one drawer session. Untouched values follow store refreshes;
+ * `persist` saves them all at once and throws when the API refuses.
+ */
+export function useStoreEditDraft(store: Store) {
   const [edits, setEdits] = useState<Partial<Fields>>({});
   const [resetName, setResetName] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const pending = useRef(false);
   const original: Fields = {
     accessToken: "",
     apiVersion: store.apiVersion,
@@ -93,7 +90,6 @@ export function useStoreEditDraft(
     changes.apiVersion && !canVerifyVersion
       ? "Reconnect the store to update its API version."
       : validateChanges(changes);
-  const canSave = dirty && !validationError && !saving;
 
   function change<K extends keyof Fields>(field: K, value: Fields[K]) {
     if (field === "name") {
@@ -108,39 +104,22 @@ export function useStoreEditDraft(
     });
   }
 
-  async function save() {
-    if (!canSave || pending.current) {
-      return;
+  const persist = async () => {
+    if (validationError) {
+      throw new Error(validationError);
     }
-    pending.current = true;
-    setSaving(true);
-    try {
-      await notifyAction(
-        apiClient.shopifyStores.saveSettings({ storeId: store.id, ...changes }),
-        {
-          error: "Could not save store settings",
-          loading: "Saving store settings…",
-          success: "Store settings saved",
-        }
-      );
-      onClose();
-      await onSaved();
-    } catch {
-      // The request toast reports failures. Keep all edits available for retry.
-    } finally {
-      pending.current = false;
-      setSaving(false);
-    }
-  }
+    await apiClient.shopifyStores.saveSettings({
+      storeId: store.id,
+      ...changes,
+    });
+  };
 
   return {
     canEditVersion: canVerifyVersion || values.apiVersion !== store.apiVersion,
-    canSave,
     change,
     dirty,
+    persist,
     resetName,
-    save,
-    saving,
     setResetName,
     validationError,
     values,

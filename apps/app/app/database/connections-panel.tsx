@@ -51,7 +51,7 @@ import {
   useDatabaseConnections,
   useOrganizationBackups,
 } from "../lib/queries";
-import { ENVIRONMENT_OPTIONS } from "../stores/store-drawer";
+import { ENVIRONMENT_OPTIONS } from "../stores/store-labels";
 import { BackupsTable } from "./backups-table";
 import { ConnectionUrlField } from "./connection-url-field";
 

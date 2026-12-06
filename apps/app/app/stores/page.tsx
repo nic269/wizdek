@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Stores" };
 
 export default function StoresPage() {
   return (
-    <AppShellLayout>
+    <AppShellLayout width="full">
       <Suspense>
         <StoresPanel />
       </Suspense>
