@@ -55,7 +55,19 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 
 const orderOf = (value: unknown) => asRecord(asRecord(value)?.order);
 
-/** What to call an item: its order's name when it has one, else its key. */
+/** Ids the app makes (uploaded files, records): no use as an item's name. */
+const GENERATED_ID = /^(c[a-z0-9]{20,}|gid:\/\/.+)$/;
+
+/** The spreadsheet row an item came from, when Parse CSV recorded one. */
+export const itemRow = (item: { input: unknown }) => {
+  const row = asRecord(item.input)?.$row;
+  return typeof row === "number" ? row : null;
+};
+
+/**
+ * What to call an item: its order's name, else its first readable value,
+ * else its spreadsheet row. The item a run starts with is "Run input".
+ */
 export const itemTitle = (item: {
   input: unknown;
   itemKey: string;
@@ -66,20 +78,21 @@ export const itemTitle = (item: {
     return order.name;
   }
   const input = asRecord(item.input);
-  if (input) {
-    for (const [key, value] of Object.entries(input)) {
-      if (!key.startsWith("$") && typeof value === "string" && value) {
-        return value.length > 32 ? `${value.slice(0, 32)}…` : value;
-      }
+  for (const [key, value] of Object.entries(input ?? {})) {
+    if (
+      !key.startsWith("$") &&
+      typeof value === "string" &&
+      value.trim() &&
+      !GENERATED_ID.test(value)
+    ) {
+      return value.length > 32 ? `${value.slice(0, 32)}…` : value;
     }
   }
-  return item.itemKey;
-};
-
-/** The spreadsheet row an item came from, when Parse CSV recorded one. */
-export const itemRow = (item: { input: unknown }) => {
-  const row = asRecord(item.input)?.$row;
-  return typeof row === "number" ? row : null;
+  const row = itemRow(item);
+  if (row !== null) {
+    return `Row ${row}`;
+  }
+  return item.itemKey === "0" ? "Run input" : `Item ${item.itemKey}`;
 };
 
 const ADMIN_PATHS: Record<string, string> = {

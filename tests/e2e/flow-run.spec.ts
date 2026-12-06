@@ -15,6 +15,9 @@ const RUN_URL_PATTERN = /\/flows\/[a-z0-9]+\/runs\/[a-z0-9]+$/;
 const FAILED_FILTER = /^Failed/;
 const SUCCEEDED_FILTER = /^Succeeded/;
 const RUN_FINISHED_PATTERN = /Failed items|Succeeded|Failed/;
+const SIDEBAR_FAILED_FLOW = /Tag high-value orders.*Failed/;
+const CLEAR_STEP = /^Show items of every step/;
+const ALL_FILTER = /^All/;
 const FAILED_LINE = /^\d+ of \d+ failed$/;
 const ORDER_NAMES = [
   "#E2E-1001",
@@ -170,6 +173,10 @@ test("a member runs the CSV flow and reads the failed row in the trace", async (
     }
   );
   await expect(page.getByTestId("run-status")).toHaveText("Failed items");
+  // The sidebar learns the outcome from the trace, before its own refresh.
+  await expect(
+    page.getByRole("link", { name: SIDEBAR_FAILED_FLOW })
+  ).toBeVisible({ timeout: 2000 });
   // The timeline lists each step with what it received and what happened.
   const steps = page.getByRole("list", { name: "Steps" }).getByRole("listitem");
   await expect(steps.nth(1)).toContainText("1 in → 6 out");
@@ -190,6 +197,11 @@ test("a member runs the CSV flow and reads the failed row in the trace", async (
 
   await items.getByRole("tab", { name: SUCCEEDED_FILTER }).click();
   await expect(items.getByRole("listitem")).toHaveCount(5);
+
+  // The item a run starts with is named, never shown by its id.
+  await items.getByRole("button", { name: CLEAR_STEP }).click();
+  await items.getByRole("tab", { name: ALL_FILTER }).click();
+  await expect(items.getByRole("listitem").first()).toContainText("Run input");
 
   // The same run on the canvas shows each step's items and failures.
   await page.getByRole("tab", { name: "On canvas" }).click();

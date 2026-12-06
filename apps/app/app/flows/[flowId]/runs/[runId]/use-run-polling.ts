@@ -1,7 +1,8 @@
 "use client";
 
 import { apiClient } from "@repo/api/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { isRunActive } from "../../../../lib/queries";
 
 export const RUN_POLL_INTERVAL_MS = 2000;
@@ -14,14 +15,33 @@ export const runQueryKey = (runId: string) => ["flow-run", runId] as const;
 
 /**
  * Loads a run and keeps it fresh while it can still change. Polling stops
- * by itself once the run reaches a final status.
+ * by itself once the run reaches a final status. When it gets there, the
+ * sidebar's runs, the flows and the runs list refresh at once instead of
+ * waiting for their own, slower polling.
  */
-export const useRunPolling = (runId: string) =>
-  useQuery({
+export const useRunPolling = (runId: string) => {
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryFn: async () => (await apiClient.flows.runs.get({ runId })).data,
     queryKey: runQueryKey(runId),
-    refetchInterval: (query) =>
-      query.state.data && !isRunActive(query.state.data.run.status)
+    refetchInterval: (current) =>
+      current.state.data && !isRunActive(current.state.data.run.status)
         ? false
         : RUN_POLL_INTERVAL_MS,
   });
+  const status = query.data?.run.status;
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (status === undefined) {
+      return;
+    }
+    const active = isRunActive(status);
+    if (wasActive.current && !active) {
+      for (const key of ["org-runs", "flows", "flow-runs"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    }
+    wasActive.current = active;
+  }, [queryClient, status]);
+  return query;
+};

@@ -273,7 +273,7 @@ export function RunItemsPanel({
                       {itemNote(item, nameOf(item.nodeId))}
                     </span>
                   </span>
-                  {row === null ? null : (
+                  {row === null || itemTitle(item) === `Row ${row}` ? null : (
                     <span className="text-wz-fg-3 text-[12.5px] tabular-nums">
                       Row {row}
                     </span>

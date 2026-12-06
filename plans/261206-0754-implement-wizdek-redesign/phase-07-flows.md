@@ -22,7 +22,9 @@
 - The trigger step can still be deleted so its type can be changed.
 - An edit conflict shows as a banner (Keep editing / Reload newer version), not a dialog.
 - The trace keeps the existing Resume run action, the fetch progress line and file downloads, styled to the board.
-- The trace counts items per step, so "items processed" adds every step's items (as before).
+- The trace counts items per step, so "items processed" adds every step's items (as before; user decision, 2026-12-06).
+- Items are never named by a generated id: an item shows its order name, its first readable value or its CSV row, and the item a run starts with is "Run input" (user decision, 2026-12-06).
+- The sidebar, the flows and the runs list refresh as soon as a trace sees its run finish, and as soon as a run starts, instead of waiting for the sidebar's 5-second poll (user decision, 2026-12-06).
 
 ## Verification
 

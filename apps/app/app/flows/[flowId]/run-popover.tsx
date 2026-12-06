@@ -10,6 +10,7 @@ import {
   TriangleAlert,
   toast,
 } from "@repo/design-system";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { plural } from "../../lib/format";
@@ -135,6 +136,7 @@ export function RunPopover({
   version: number;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const stores = useStores(organizationId);
   const all = stores.data ?? [];
   const connected = all.filter(({ status }) => status === "CONNECTED");
@@ -217,6 +219,12 @@ export function RunPopover({
     const started = results.flatMap((result) =>
       result.status === "fulfilled" ? [result.value.data] : []
     );
+    if (started.length > 0) {
+      // The sidebar and the runs list show new runs without waiting.
+      for (const key of ["org-runs", "flow-runs"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    }
     const failed = selected.flatMap((store, index) => {
       const result = results[index];
       return result?.status === "rejected"

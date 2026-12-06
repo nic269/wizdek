@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stepBars, stepNote } from "./trace-model";
+import { itemTitle, stepBars, stepNote } from "./trace-model";
 
 const step = { status: "SUCCEEDED" };
 
@@ -38,5 +38,32 @@ describe("step notes", () => {
         step,
       }).map(({ count, key }) => `${key}:${count}`)
     ).toEqual(["ok:6", "failed:2", "dropped:4", "waiting:3"]);
+  });
+});
+
+describe("item titles", () => {
+  it("never names an item by a generated id", () => {
+    const output: unknown = null;
+    expect(
+      itemTitle({
+        input: { file: "cmxbw208p00237tlw2go37k99" },
+        itemKey: "0",
+        output,
+      })
+    ).toBe("Run input");
+    expect(
+      itemTitle({ input: { $row: 4, total: 12 }, itemKey: "0.2", output })
+    ).toBe("Row 4");
+    expect(itemTitle({ input: { note: "VIP" }, itemKey: "0.1", output })).toBe(
+      "VIP"
+    );
+    expect(itemTitle({ input: {}, itemKey: "0.1", output })).toBe("Item 0.1");
+    expect(
+      itemTitle({
+        input: {},
+        itemKey: "0.1",
+        output: { order: { name: "#1001" } },
+      })
+    ).toBe("#1001");
   });
 });
