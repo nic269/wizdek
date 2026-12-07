@@ -82,7 +82,11 @@ test("a merchant manages product metafield definitions across stores", async ({
   ).toBeVisible();
 
   // Batch create: three rows succeed, the reserved namespace fails on its own.
-  await page.getByRole("button", { name: "Create definitions" }).click();
+  // The header action is always present. Empty stores also show it in the empty state.
+  await page
+    .getByRole("button", { name: "Create definitions" })
+    .first()
+    .click();
   const create = page.getByRole("dialog", {
     name: "Create products definitions",
   });
