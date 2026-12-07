@@ -5,6 +5,7 @@ import {
   Button,
   CircleAlert,
   CopyAction,
+  choiceCard,
   cn,
   ErrorAlert,
   Info,
@@ -156,9 +157,8 @@ const TokenModePicker = ({
         <button
           aria-pressed={on}
           className={cn(
-            "border-wz-border hover:border-wz-border-3 hover:bg-wz-line-1 flex items-start gap-2.5 rounded-[10px] border p-3 text-left transition-colors",
-            on &&
-              "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]"
+            choiceCard(on),
+            "flex items-start gap-2.5 rounded-[10px] p-3 text-left"
           )}
           key={mode.value}
           onClick={() => onChange(mode.value)}

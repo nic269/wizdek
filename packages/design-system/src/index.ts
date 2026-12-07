@@ -21,6 +21,7 @@ export * from "./components/status-badge";
 export * from "./hooks/use-action";
 export * from "./icons";
 export { notifyAction } from "./lib/action-toast";
+export { choiceCard } from "./lib/choice-card";
 export * from "./lib/cn";
 export { toast } from "./lib/toast";
 export * from "./provider";

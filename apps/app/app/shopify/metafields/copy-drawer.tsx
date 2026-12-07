@@ -1,6 +1,13 @@
 "use client";
 
-import { Button, cn, EnvPill, LoaderCircle, toast } from "@repo/design-system";
+import {
+  Button,
+  choiceCard,
+  cn,
+  EnvPill,
+  LoaderCircle,
+  toast,
+} from "@repo/design-system";
 import {
   RadioGroup,
   RadioGroupItem,
@@ -176,9 +183,8 @@ function CopyForm({
                 // biome-ignore lint/a11y/noLabelWithoutControl: the RadioGroupItem inside is the control; the whole card selects it.
                 <label
                   className={cn(
-                    "bg-wz-panel border-wz-border text-wz-fg has-focus-visible:ring-wz-accent flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2.5 has-focus-visible:ring-2 has-disabled:cursor-not-allowed has-disabled:opacity-50",
-                    chosen &&
-                      "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]"
+                    choiceCard(chosen),
+                    "text-wz-fg flex cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2.5 has-disabled:cursor-not-allowed has-disabled:opacity-50"
                   )}
                   key={store.id}
                 >

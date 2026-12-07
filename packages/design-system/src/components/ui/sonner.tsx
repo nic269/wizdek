@@ -13,7 +13,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 /**
  * The toast stack: top centre, so it never covers a drawer's footer or a
  * dock, 360px, icon, title, description and an optional action under them,
- * with a dismiss button.
+ * with a dismiss button. On phones it starts under the 52px top bar, so it
+ * never covers the menu button or the navigation sheet's close button.
  */
 const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
   const { theme } = useTheme();
@@ -36,6 +37,7 @@ const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
         success: <CircleCheckIcon className="text-wz-green-2 size-[18px]" />,
         warning: <TriangleAlertIcon className="text-wz-amber size-[18px]" />,
       }}
+      mobileOffset={{ left: 12, right: 12, top: 60 }}
       offset={20}
       position="top-center"
       style={{ "--width": "360px" } as React.CSSProperties}

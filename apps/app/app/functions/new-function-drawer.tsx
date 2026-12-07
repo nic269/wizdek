@@ -1,7 +1,14 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { Button, cn, Input, LoaderCircle, toast } from "@repo/design-system";
+import {
+  Button,
+  choiceCard,
+  cn,
+  Input,
+  LoaderCircle,
+  toast,
+} from "@repo/design-system";
 import {
   RadioGroup,
   RadioGroupItem,
@@ -139,9 +146,8 @@ export function NewFunctionDrawer({
                   // biome-ignore lint/a11y/noLabelWithoutControl: the RadioGroupItem inside is the control; the whole card selects it.
                   <label
                     className={cn(
-                      "bg-wz-panel border-wz-border text-wz-fg has-focus-visible:ring-wz-accent flex flex-1 cursor-pointer items-center gap-2.5 rounded-[10px] border p-3 has-focus-visible:ring-2",
-                      runtime === option &&
-                        "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]"
+                      choiceCard(runtime === option),
+                      "text-wz-fg flex flex-1 cursor-pointer items-center gap-2.5 rounded-[10px] p-3"
                     )}
                     key={option}
                   >

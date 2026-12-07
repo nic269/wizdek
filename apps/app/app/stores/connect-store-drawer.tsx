@@ -7,6 +7,7 @@ import {
   Check,
   CircleAlert,
   CopyAction,
+  choiceCard,
   cn,
   type Environment,
   ExternalLink,
@@ -95,11 +96,6 @@ const SUBMIT_LABELS: Record<ConnectMethod, string> = {
   token: "Connect store",
 };
 
-const PICKED =
-  "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]";
-const CARD =
-  "border-wz-border hover:border-wz-border-3 hover:bg-wz-line-1 border transition-colors";
-
 const Label = ({
   children,
   htmlFor,
@@ -140,9 +136,8 @@ const MethodPicker = ({
         <button
           aria-pressed={on}
           className={cn(
-            CARD,
-            "text-wz-fg flex w-full items-start gap-3 rounded-[10px] px-3.5 py-3 text-left",
-            on && PICKED
+            choiceCard(on),
+            "text-wz-fg flex w-full items-start gap-3 rounded-[10px] px-3.5 py-3 text-left"
           )}
           key={option.value}
           onClick={() => onChange(option.value)}
@@ -294,9 +289,8 @@ const EnvironmentPicker = ({
         <button
           aria-pressed={option.value === value}
           className={cn(
-            CARD,
-            "text-wz-fg flex h-[38px] items-center gap-2 rounded-[8px] px-3",
-            option.value === value && PICKED
+            choiceCard(option.value === value),
+            "text-wz-fg flex h-[38px] items-center gap-2 rounded-[8px] px-3"
           )}
           key={option.value}
           onClick={() => onChange(option.value)}
