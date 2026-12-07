@@ -20,7 +20,7 @@
     "build": "echo '@repo/auth is source-only'",
     "check-types": "tsc --noEmit",
     "test": "vitest run --exclude 'integration/**' --passWithNoTests",
-    "test:integration": "vitest run integration/postgres.integration.test.ts",
+    "test:integration": "vitest run integration",
     "test:unit": "vitest run --exclude 'integration/**' --passWithNoTests"
   },
   "dependencies": {

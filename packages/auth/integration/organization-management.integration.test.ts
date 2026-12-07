@@ -1,0 +1,563 @@
+import { randomUUID } from "node:crypto";
+import { prisma, syncSystemRoles } from "@repo/database";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  createRole,
+  deleteRole,
+  listAuditLogs,
+  listMembers,
+  listRoles,
+  removeMember,
+  restoreMember,
+  updateRole,
+} from "../src/access-control";
+import {
+  createInvitation,
+  hashInvitationToken,
+  listInvitations,
+  renewInvitation,
+  restoreInvitation,
+  revokeInvitation,
+} from "../src/invitations";
+import {
+  cancelOrganizationDeletion,
+  deleteDueOrganizations,
+  listOrganizationsForUser,
+  ORGANIZATION_DELETION_DELAY_MS,
+  scheduleOrganizationDeletion,
+  updateOrganization,
+} from "../src/organizations";
+
+const organizationIds: string[] = [];
+const userIds: string[] = [];
+
+const createUser = async (label: string) => {
+  const user = await prisma.user.create({
+    data: {
+      email: `${label}-${randomUUID()}@example.com`,
+      emailVerified: true,
+      name: label,
+      status: "ACTIVE",
+    },
+  });
+  userIds.push(user.id);
+  return user;
+};
+
+/** An organization with an Owner and a Member. */
+const createOrganization = async () => {
+  const suffix = randomUUID();
+  const organization = await prisma.organization.create({
+    data: { name: `Org ${suffix}`, slug: `org-${suffix}` },
+  });
+  organizationIds.push(organization.id);
+  const roles = await prisma.$transaction((transaction) =>
+    syncSystemRoles(transaction, organization.id)
+  );
+  const owner = await createUser("owner");
+  const member = await createUser("member");
+  const ownerMembership = await prisma.membership.create({
+    data: {
+      organizationId: organization.id,
+      roleId: roles.Owner.id,
+      status: "ACTIVE",
+      userId: owner.id,
+    },
+  });
+  const memberMembership = await prisma.membership.create({
+    data: {
+      organizationId: organization.id,
+      roleId: roles.Member.id,
+      status: "ACTIVE",
+      userId: member.id,
+    },
+  });
+  return {
+    member,
+    memberMembership,
+    organization,
+    owner,
+    ownerMembership,
+    roles,
+  };
+};
+
+const auditActions = async (organizationId: string) =>
+  (
+    await prisma.auditLog.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { action: true },
+      where: { organizationId },
+    })
+  ).map(({ action }) => action);
+
+afterEach(async () => {
+  await prisma.organization.deleteMany({
+    where: { id: { in: organizationIds.splice(0) } },
+  });
+  await prisma.user.deleteMany({ where: { id: { in: userIds.splice(0) } } });
+});
+
+describe("roles", () => {
+  it("edits a custom role, refuses system roles, and deletes it once unused", async () => {
+    const { memberMembership, organization, owner, roles } =
+      await createOrganization();
+    const role = await createRole({
+      actorId: owner.id,
+      name: "Support",
+      organizationId: organization.id,
+      permissions: [{ action: "read", module: "members" }],
+    });
+    expect(role.isSystem).toBe(false);
+
+    const updated = await updateRole({
+      actorId: owner.id,
+      description: "Answers customers",
+      name: "Support team",
+      organizationId: organization.id,
+      permissions: [
+        { action: "read", module: "members" },
+        { action: "read", module: "roles" },
+      ],
+      roleId: role.id,
+    });
+    expect(updated).toMatchObject({
+      description: "Answers customers",
+      name: "Support team",
+      permissions: [
+        { action: "read", module: "members" },
+        { action: "read", module: "roles" },
+      ],
+    });
+
+    await expect(
+      updateRole({
+        actorId: owner.id,
+        name: "Boss",
+        organizationId: organization.id,
+        permissions: [{ action: "read", module: "members" }],
+        roleId: roles.Admin.id,
+      })
+    ).rejects.toMatchObject({ code: "SYSTEM_ROLE_LOCKED" });
+
+    await prisma.membership.update({
+      data: { roleId: role.id },
+      where: { id: memberMembership.id },
+    });
+    await expect(
+      deleteRole({
+        actorId: owner.id,
+        organizationId: organization.id,
+        roleId: role.id,
+      })
+    ).rejects.toMatchObject({ code: "ROLE_IN_USE" });
+
+    const listed = await listRoles({
+      limit: 20,
+      organizationId: organization.id,
+    });
+    expect(
+      listed.items.find(({ id }) => id === role.id)?._count.memberships
+    ).toBe(1);
+
+    await prisma.membership.update({
+      data: { roleId: roles.Member.id },
+      where: { id: memberMembership.id },
+    });
+    await deleteRole({
+      actorId: owner.id,
+      organizationId: organization.id,
+      roleId: role.id,
+    });
+    await expect(
+      prisma.role.findUnique({ where: { id: role.id } })
+    ).resolves.toBeNull();
+    expect(await auditActions(organization.id)).toEqual([
+      "role.created",
+      "role.updated",
+      "role.deleted",
+    ]);
+  });
+});
+
+describe("members", () => {
+  it("removes and restores a member, but never an Owner or oneself", async () => {
+    const { member, memberMembership, organization, owner, ownerMembership } =
+      await createOrganization();
+    await prisma.session.create({
+      data: {
+        expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+        token: randomUUID(),
+        updatedAt: new Date("2026-12-01T10:00:00.000Z"),
+        userId: member.id,
+      },
+    });
+
+    const before = await listMembers({
+      limit: 20,
+      organizationId: organization.id,
+    });
+    expect(
+      before.items.find(({ id }) => id === memberMembership.id)?.lastActiveAt
+    ).toEqual(new Date("2026-12-01T10:00:00.000Z"));
+    expect(
+      before.items.find(({ id }) => id === ownerMembership.id)?.lastActiveAt
+    ).toBeNull();
+
+    await expect(
+      removeMember({
+        actorId: owner.id,
+        membershipId: ownerMembership.id,
+        organizationId: organization.id,
+      })
+    ).rejects.toMatchObject({ code: "SELF_REMOVAL" });
+    await expect(
+      removeMember({
+        actorId: member.id,
+        membershipId: ownerMembership.id,
+        organizationId: organization.id,
+      })
+    ).rejects.toMatchObject({ code: "OWNER_CANNOT_BE_REMOVED" });
+
+    await removeMember({
+      actorId: owner.id,
+      membershipId: memberMembership.id,
+      organizationId: organization.id,
+    });
+    const after = await listMembers({
+      limit: 20,
+      organizationId: organization.id,
+    });
+    expect(after.items.map(({ id }) => id)).toEqual([ownerMembership.id]);
+
+    await restoreMember({
+      actorId: owner.id,
+      membershipId: memberMembership.id,
+      organizationId: organization.id,
+    });
+    await expect(
+      prisma.membership.findUnique({
+        select: { status: true },
+        where: { id: memberMembership.id },
+      })
+    ).resolves.toEqual({ status: "ACTIVE" });
+    expect(await auditActions(organization.id)).toEqual([
+      "member.removed",
+      "member.restored",
+    ]);
+  });
+
+  it("finds audit events by member or target", async () => {
+    const { member, memberMembership, organization, owner } =
+      await createOrganization();
+    await removeMember({
+      actorId: owner.id,
+      membershipId: memberMembership.id,
+      organizationId: organization.id,
+    });
+    await prisma.auditLog.create({
+      data: {
+        action: "flow.created",
+        actorId: member.id,
+        organizationId: organization.id,
+        targetId: "flow-1",
+        targetType: "Flow",
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        action: "invitation.created",
+        actorId: owner.id,
+        metadata: { email: "named-target@example.com" },
+        organizationId: organization.id,
+        targetId: "invitation-1",
+        targetType: "Invitation",
+      },
+    });
+
+    const byOwner = await listAuditLogs({
+      limit: 20,
+      organizationId: organization.id,
+      query: owner.email.toUpperCase(),
+    });
+    expect(byOwner.items.map(({ action }) => action)).toEqual([
+      "invitation.created",
+      "member.removed",
+    ]);
+    const byNamedTarget = await listAuditLogs({
+      limit: 20,
+      organizationId: organization.id,
+      query: "NAMED-TARGET",
+    });
+    expect(byNamedTarget.items.map(({ action }) => action)).toEqual([
+      "invitation.created",
+    ]);
+    const byTarget = await listAuditLogs({
+      limit: 20,
+      organizationId: organization.id,
+      query: "flow",
+    });
+    expect(byTarget.items.map(({ action }) => action)).toEqual([
+      "flow.created",
+    ]);
+  });
+});
+
+describe("invitations", () => {
+  it("invites with a role, renews the link, and restores a revoke", async () => {
+    const { organization, owner, roles } = await createOrganization();
+    const { invitation, token } = await createInvitation({
+      email: "New@Example.com",
+      expiresAt: new Date(Date.now() + 60_000),
+      invitedById: owner.id,
+      organizationId: organization.id,
+      roleId: roles.Viewer.id,
+    });
+    await expect(
+      createInvitation({
+        email: "boss@example.com",
+        expiresAt: new Date(Date.now() + 60_000),
+        invitedById: owner.id,
+        organizationId: organization.id,
+        roleId: roles.Owner.id,
+      })
+    ).rejects.toMatchObject({ code: "INVITATION_ROLE_INVALID" });
+
+    const listed = await listInvitations({
+      limit: 20,
+      organizationId: organization.id,
+    });
+    expect(listed.items[0]?.role).toEqual({
+      id: roles.Viewer.id,
+      name: "Viewer",
+    });
+
+    // An expired invitation gets a new link; the old one stops working.
+    await prisma.invitation.update({
+      data: { expiresAt: new Date(Date.now() - 1000), status: "EXPIRED" },
+      where: { id: invitation.id },
+    });
+    const later = new Date(Date.now() + ORGANIZATION_DELETION_DELAY_MS);
+    const renewed = await renewInvitation({
+      actorId: owner.id,
+      expiresAt: later,
+      invitationId: invitation.id,
+      organizationId: organization.id,
+    });
+    expect(renewed).toMatchObject({ email: "new@example.com" });
+    expect(renewed.token).not.toBe(token);
+    await expect(
+      prisma.invitation.findUnique({
+        select: { expiresAt: true, status: true, tokenHash: true },
+        where: { id: invitation.id },
+      })
+    ).resolves.toEqual({
+      expiresAt: later,
+      status: "PENDING",
+      tokenHash: hashInvitationToken(renewed.token),
+    });
+
+    await revokeInvitation({
+      actorId: owner.id,
+      invitationId: invitation.id,
+      organizationId: organization.id,
+    });
+    await restoreInvitation({
+      actorId: owner.id,
+      invitationId: invitation.id,
+      organizationId: organization.id,
+    });
+    await expect(
+      prisma.invitation.findUnique({
+        select: { revokedAt: true, status: true },
+        where: { id: invitation.id },
+      })
+    ).resolves.toEqual({ revokedAt: null, status: "PENDING" });
+
+    // A revoked invitation that has since expired stays revoked.
+    await revokeInvitation({
+      actorId: owner.id,
+      invitationId: invitation.id,
+      organizationId: organization.id,
+    });
+    await expect(
+      restoreInvitation({
+        actorId: owner.id,
+        invitationId: invitation.id,
+        now: new Date(later.getTime() + 1000),
+        organizationId: organization.id,
+      })
+    ).rejects.toMatchObject({ code: "INVITATION_NOT_PENDING" });
+    expect(await auditActions(organization.id)).toEqual([
+      "invitation.created",
+      "invitation.renewed",
+      "invitation.revoked",
+      "invitation.restored",
+      "invitation.revoked",
+    ]);
+  });
+});
+
+describe("organization", () => {
+  it("renames, schedules and cancels deletion", async () => {
+    const { organization, owner } = await createOrganization();
+    await updateOrganization({
+      actorId: owner.id,
+      name: "  Renamed  ",
+      organizationId: organization.id,
+    });
+
+    await expect(
+      scheduleOrganizationDeletion({
+        actorId: owner.id,
+        confirmSlug: "wrong",
+        organizationId: organization.id,
+      })
+    ).rejects.toMatchObject({ code: "SLUG_MISMATCH" });
+    const now = new Date("2026-12-07T00:00:00.000Z");
+    const scheduled = await scheduleOrganizationDeletion({
+      actorId: owner.id,
+      confirmSlug: organization.slug,
+      now,
+      organizationId: organization.id,
+    });
+    expect(scheduled.deletionScheduledFor).toEqual(
+      new Date("2026-12-14T00:00:00.000Z")
+    );
+    // Asking again keeps the first date.
+    await expect(
+      scheduleOrganizationDeletion({
+        actorId: owner.id,
+        confirmSlug: organization.slug,
+        organizationId: organization.id,
+      })
+    ).resolves.toEqual(scheduled);
+
+    const [listed] = await listOrganizationsForUser(owner.id);
+    expect(listed).toMatchObject({
+      deletionScheduledFor: scheduled.deletionScheduledFor,
+      name: "Renamed",
+    });
+
+    await cancelOrganizationDeletion({
+      actorId: owner.id,
+      organizationId: organization.id,
+    });
+    await expect(
+      cancelOrganizationDeletion({
+        actorId: owner.id,
+        organizationId: organization.id,
+      })
+    ).rejects.toMatchObject({ code: "DELETION_NOT_SCHEDULED" });
+    expect(await auditActions(organization.id)).toEqual([
+      "organization.renamed",
+      "organization.deletion_scheduled",
+      "organization.deletion_cancelled",
+    ]);
+  });
+
+  it("deletes due organizations with their stored files", async () => {
+    const due = await createOrganization();
+    const notDue = await createOrganization();
+    const now = new Date();
+    await prisma.organization.update({
+      data: { deletionScheduledFor: new Date(now.getTime() - 1000) },
+      where: { id: due.organization.id },
+    });
+    await prisma.organization.update({
+      data: { deletionScheduledFor: new Date(now.getTime() + 60_000) },
+      where: { id: notDue.organization.id },
+    });
+    // Stores using an app are deleted together with the app.
+    const app = await prisma.shopifyApp.create({
+      data: {
+        clientId: "client",
+        clientSecretEncrypted: "secret",
+        name: "App",
+        organizationId: due.organization.id,
+      },
+    });
+    await prisma.shopifyStore.create({
+      data: {
+        apiVersion: "2026-10",
+        appId: app.id,
+        name: "Store",
+        organizationId: due.organization.id,
+        shopDomain: `${randomUUID()}.myshopify.com`,
+        strategy: "OAUTH",
+      },
+    });
+    await prisma.fileAsset.create({
+      data: {
+        contentType: "text/csv",
+        fileName: "export.csv",
+        objectKey: `organizations/${due.organization.id}/flow-exports/a.csv`,
+        organizationId: due.organization.id,
+        provider: "local",
+        sizeBytes: 10,
+      },
+    });
+    await prisma.databaseBackup.create({
+      data: {
+        connectionName: "Main",
+        databaseName: "main",
+        engine: "POSTGRESQL",
+        objectKey: `organizations/${due.organization.id}/backups/b.dump`,
+        organizationId: due.organization.id,
+      },
+    });
+
+    const deletedKeys: string[] = [];
+    const result = await deleteDueOrganizations({
+      deleteObject: (key) => {
+        deletedKeys.push(key);
+        return Promise.resolve();
+      },
+      now,
+    });
+
+    expect(result).toEqual({ deleted: [due.organization.id], failed: [] });
+    expect(deletedKeys.sort()).toEqual([
+      `organizations/${due.organization.id}/backups/b.dump`,
+      `organizations/${due.organization.id}/flow-exports/a.csv`,
+    ]);
+    await expect(
+      prisma.organization.findUnique({ where: { id: due.organization.id } })
+    ).resolves.toBeNull();
+    await expect(
+      prisma.fileAsset.count({ where: { organizationId: due.organization.id } })
+    ).resolves.toBe(0);
+    await expect(
+      prisma.organization.findUnique({ where: { id: notDue.organization.id } })
+    ).resolves.not.toBeNull();
+  });
+
+  it("keeps an organization whose files couldn't be deleted", async () => {
+    const { organization } = await createOrganization();
+    const now = new Date();
+    await prisma.organization.update({
+      data: { deletionScheduledFor: new Date(now.getTime() - 1000) },
+      where: { id: organization.id },
+    });
+    await prisma.fileAsset.create({
+      data: {
+        contentType: "text/csv",
+        fileName: "export.csv",
+        objectKey: `organizations/${organization.id}/flow-exports/a.csv`,
+        organizationId: organization.id,
+        provider: "local",
+        sizeBytes: 10,
+      },
+    });
+
+    const result = await deleteDueOrganizations({
+      deleteObject: () => Promise.reject(new Error("storage down")),
+      now,
+    });
+
+    expect(result.failed).toContain(organization.id);
+    await expect(
+      prisma.organization.findUnique({ where: { id: organization.id } })
+    ).resolves.not.toBeNull();
+  });
+});

@@ -1,3 +1,5 @@
+import { purgeExpiredAuditLogs } from "@repo/auth/access-control";
+import { deleteDueOrganizations } from "@repo/auth/organizations";
 import {
   BACKUP_TIMEOUT_SECONDS,
   createDatabaseBackupJob,
@@ -23,6 +25,7 @@ import {
 } from "@repo/jobs";
 import { keys } from "@repo/jobs/keys";
 import { createPgBossJobProvider } from "@repo/jobs/pg-boss";
+import { getStorageProvider } from "@repo/storage";
 
 let provider: JobQueueProvider | undefined;
 
@@ -59,6 +62,54 @@ export const registerJobs = (target: JobQueueProvider): void => {
   target.register(createFlowScheduleJob(target));
   target.register(createDatabaseBackupJob());
   target.register(createFunctionScheduleJob());
+  target.register({
+    handler: async () => {
+      await runOrganizationMaintenance();
+    },
+    name: ORGANIZATION_MAINTENANCE_JOB,
+  });
+};
+
+export const ORGANIZATION_MAINTENANCE_JOB = "organizations.maintenance";
+
+/**
+ * Deletes organizations whose deletion date has passed, with their stored
+ * files, and audit events past their retention.
+ */
+export const runOrganizationMaintenance = async (now = new Date()) => {
+  const storage = getStorageProvider();
+  const [organizations, auditLogs] = await Promise.all([
+    deleteDueOrganizations({
+      deleteObject: (key) => storage.deleteObject({ key }),
+      now,
+    }),
+    purgeExpiredAuditLogs(now),
+  ]);
+  if (organizations.failed.length > 0) {
+    console.error("organizations.deletion_failed", {
+      organizationIds: organizations.failed,
+    });
+  }
+  return { auditLogs, organizations };
+};
+
+/**
+ * Runs organization maintenance every hour. Only durable providers keep
+ * schedules; with the in-memory one it runs at startup alone.
+ */
+export const scheduleOrganizationMaintenance = async (
+  target: JobQueueProvider
+): Promise<boolean> => {
+  if (getJobProviderStatus().mode === "ephemeral") {
+    return false;
+  }
+  await target.schedule({
+    cron: "0 * * * *",
+    key: "global",
+    name: ORGANIZATION_MAINTENANCE_JOB,
+    payload: {},
+  });
+  return true;
 };
 
 /**

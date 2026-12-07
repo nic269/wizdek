@@ -25,7 +25,7 @@ import { AuthSubmit } from "../../(auth)/auth-form";
 import { AuthHeading, AuthIcon } from "../../(auth)/auth-split";
 import { notifyLoad } from "../../lib/action-toast";
 import { rememberOrganization } from "../../lib/active-organization";
-import { plural } from "../../lib/format";
+import { formatDate, plural } from "../../lib/format";
 
 type Preview = Awaited<
   ReturnType<typeof apiClient.invitations.preview>
@@ -38,13 +38,6 @@ const ROLE_SUMMARIES: Record<string, string> = {
   Owner: "use every part of the organization",
   Viewer: "see stores, flows and runs without changing them",
 };
-
-const longDate = (value: Date | string) =>
-  new Date(value).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 
 const FULL_BUTTON = "h-[38px] flex-1 text-sm";
 
@@ -86,7 +79,7 @@ const EndedInvitation = ({ preview }: { preview: Preview }) => {
   }
   return (
     <Ended title="This invitation has expired">
-      It expired on {longDate(preview.expiresAt)}. Ask {inviter} to send a new
+      It expired on {formatDate(preview.expiresAt)}. Ask {inviter} to send a new
       one.
     </Ended>
   );
@@ -275,7 +268,7 @@ const PendingInvitation = ({
         </form>
       ) : null}
       <p className="text-muted-foreground text-sm leading-[1.4]">
-        Expires {longDate(preview.expiresAt)}.
+        Expires {formatDate(preview.expiresAt)}.
       </p>
     </>
   );

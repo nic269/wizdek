@@ -32,6 +32,7 @@ import { useState } from "react";
 import type { PublicProfile } from "../lib/contracts";
 import { request } from "./management-app";
 import { ErrorNotice, FormField, Panel, WritesNote } from "./oms-ui";
+import { formatLogDate } from "./workflow-types";
 
 interface Preview {
   action: string;
@@ -223,8 +224,7 @@ export function OperationButton({
                 </FormField>
               ) : null}
               <p className="text-wz-fg-4 m-0 text-[12px]">
-                Confirmation expires{" "}
-                {new Date(preview.expiresAt).toLocaleTimeString()}
+                Confirmation expires {formatLogDate(preview.expiresAt, true)}
               </p>
             </DialogBody>
             <DialogFooter>
@@ -389,7 +389,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
                 {op.revision}
               </TableCell>
               <TableCell className="text-wz-fg-4 tabular-nums">
-                {new Date(op.created_at).toLocaleString()}
+                {formatLogDate(op.created_at)}
               </TableCell>
               <TableCell className="text-right">
                 {op.action === "maintenance.update" &&

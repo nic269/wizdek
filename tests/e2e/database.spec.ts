@@ -6,6 +6,7 @@ import {
   createTestSuffix,
   DASHBOARD_URL_PATTERN,
   E2E_PASSWORD,
+  inviteMember,
   openShellNavigation,
   signUp,
 } from "./support/user-flows";
@@ -99,15 +100,8 @@ test("an owner backs up a database, downloads it, and a member has no access", a
   await expect(page.locator("body")).not.toContainText(url);
 
   // A member of the same organization sees neither the list nor the connection.
-  await page.goto("/settings/members");
-  await page.getByRole("textbox", { name: "Email address" }).fill(memberEmail);
-  await page.getByRole("button", { name: "Send invite" }).click();
-  const inviteLink = page.getByRole("link", { name: INVITE_URL_PATTERN });
-  await expect(inviteLink).toBeVisible();
-  const inviteUrl = await inviteLink.getAttribute("href");
-  if (!inviteUrl) {
-    throw new Error("Invitation URL was not returned.");
-  }
+  const inviteUrl = await inviteMember({ email: memberEmail, page });
+  expect(inviteUrl).toMatch(INVITE_URL_PATTERN);
   const memberContext = await browser.newContext();
   const memberPage = await memberContext.newPage();
   try {

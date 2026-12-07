@@ -1,10 +1,11 @@
 import { getCurrentSession } from "@repo/auth/session";
+import { authFeatureConfig } from "@repo/config";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShellLayout } from "../app-shell-layout";
 import { GeneralSettings } from "./general-settings";
-import { SettingsHeader } from "./settings-header";
+import { OrganizationHeader } from "./organization-header";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -16,7 +17,10 @@ export default async function SettingsPage() {
 
   return (
     <AppShellLayout>
-      <SettingsHeader tab="general" />
+      <OrganizationHeader
+        membersEnabled={authFeatureConfig.organizationInvitations}
+        tab="settings"
+      />
       <GeneralSettings
         user={{
           email: session.user.email,

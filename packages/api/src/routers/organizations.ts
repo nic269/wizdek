@@ -9,7 +9,6 @@ import {
 } from "@repo/auth/access-control";
 import {
   createInvitation,
-  InvitationError,
   listInvitations,
   revokeInvitation,
 } from "@repo/auth/invitations";
@@ -28,14 +27,17 @@ import { requireOrganizationInvitationsEnabled } from "../feature-guards";
 import { API_RATE_LIMITS, requireRateLimit } from "../rate-limit";
 import { requireOrganizationPermission, requireUser } from "./authz";
 import { os } from "./implementer";
+import {
+  INVITATION_TTL_MS,
+  memberRemoval,
+  organizationDeletion,
+  renewOrganizationInvitation,
+  restoreOrganizationInvitation,
+  roleEditing,
+  toInvitationApiError,
+  updateOrganizationHandler,
+} from "./organization-management";
 import { organizationOverview } from "./organization-overview";
-
-const invitationErrorStatus = {
-  INVITATION_EMAIL_MISMATCH: 403,
-  INVITATION_EXPIRED: 410,
-  INVITATION_NOT_FOUND: 404,
-  INVITATION_NOT_PENDING: 409,
-} as const;
 
 const getDomainErrorCode = (error: unknown) => {
   if (
@@ -130,17 +132,31 @@ const createOrganizationInvitation =
       "invite"
     );
 
+    // Inviting someone to anything but the default Member role is a role
+    // assignment, so it needs the same permission as changing a role.
+    if (input.roleId) {
+      await requireOrganizationPermission(
+        user.id,
+        input.organizationId,
+        "members",
+        "manage"
+      );
+    }
+
     await requireRateLimit(
       `invitations.create:user:${user.id}`,
       API_RATE_LIMITS.invitationCreate
     );
 
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
     const { invitation, organizationName, token } = await createInvitation({
       email: input.email,
       expiresAt,
       invitedById: user.id,
       organizationId: input.organizationId,
+      ...(input.roleId ? { roleId: input.roleId } : {}),
+    }).catch((error: unknown) => {
+      throw toInvitationApiError(error);
     });
     const acceptUrl = new URL(
       `/invite/${token}`,
@@ -191,14 +207,7 @@ const revokeOrganizationInvitation =
         organizationId: input.organizationId,
       });
     } catch (error) {
-      if (error instanceof InvitationError) {
-        throw new ApiError(
-          error.code,
-          error.message,
-          invitationErrorStatus[error.code]
-        );
-      }
-      throw error;
+      throw toInvitationApiError(error);
     }
   });
 
@@ -354,6 +363,7 @@ const listOrganizationAuditLogs = os.organizations.auditLogs.handler(
         ...(input.cursor ? { cursor: input.cursor } : {}),
         limit: input.limit,
         organizationId: input.organizationId,
+        ...(input.query ? { query: input.query } : {}),
       })
     );
     return { data: page.items, pageInfo: { nextCursor: page.nextCursor } };
@@ -363,9 +373,12 @@ const listOrganizationAuditLogs = os.organizations.auditLogs.handler(
 export const organizationsRouter = {
   auditLogs: listOrganizationAuditLogs,
   create: createOrganization,
+  deletion: organizationDeletion,
   invitations: {
     create: createOrganizationInvitation,
     list: listOrganizationInvitations,
+    renew: renewOrganizationInvitation,
+    restore: restoreOrganizationInvitation,
     revoke: revokeOrganizationInvitation,
   },
   list: os.organizations.list.handler(async ({ context }) => {
@@ -382,6 +395,7 @@ export const organizationsRouter = {
   }),
   members: {
     list: listOrganizationMembers,
+    ...memberRemoval,
     updateRole: updateOrganizationMemberRole,
   },
   overview: organizationOverview,
@@ -401,7 +415,9 @@ export const organizationsRouter = {
   roles: {
     create: createOrganizationRole,
     list: listOrganizationRoles,
+    ...roleEditing,
   },
+  update: updateOrganizationHandler,
 };
 
 export const createApiContext = (

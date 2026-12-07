@@ -94,13 +94,6 @@ export const PersonAvatar = ({
   );
 };
 
-/** "Mar 2025": the month a member joined. */
-export const formatJoined = (value: Date | string) =>
-  new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    year: "numeric",
-  });
-
 /** A bordered list with rounded corners that scrolls sideways on phones. */
 export const ListFrame = ({
   children,

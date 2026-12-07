@@ -42,6 +42,7 @@ export const invitationSchema = z.object({
   expiresAt: z.date(),
   id: z.string(),
   invitedBy: z.object({ name: z.string() }).nullable(),
+  role: z.object({ id: z.string(), name: z.string() }).nullable(),
   status: invitationStatusSchema,
 });
 
@@ -54,10 +55,22 @@ export const createdInvitationSchema = z.object({
   status: z.literal("PENDING"),
 });
 
+/** A new link for an invitation; `delivery` says whether it was emailed. */
+export const renewedInvitationSchema = z.object({
+  acceptUrl: z.url(),
+  delivery: z.enum(["sent", "failed", "not_sent"]),
+  email: z.email(),
+  expiresAt: z.date(),
+  id: z.string(),
+});
+
 export const roleSchema = z.object({
+  /** Active members holding the role. */
   _count: z.object({ memberships: z.number().int().nonnegative() }),
   description: z.string().nullable(),
   id: z.string(),
+  /** System roles (Owner, Admin, Member, Viewer) can't be changed. */
+  isSystem: z.boolean(),
   name: z.string(),
   permissions: z.array(permissionSchema),
 });
@@ -65,6 +78,8 @@ export const roleSchema = z.object({
 export const memberSchema = z.object({
   createdAt: z.date(),
   id: z.string(),
+  /** When they last used the app, from their latest session. */
+  lastActiveAt: z.date().nullable(),
   role: z.object({ id: z.string(), name: z.string() }).nullable(),
   status: z.literal("ACTIVE"),
   user: z.object({ email: z.email(), id: z.string(), name: z.string() }),
@@ -84,6 +99,18 @@ const AUDIT_ACTION_PREFIX_PATTERN =
   /^[a-z0-9_.]{1,64}(,[a-z0-9_.]{1,64}){0,5}$/;
 
 const organizationIdInput = z.object({ organizationId: z.string().min(1) });
+const invitationIdInput = organizationIdInput.extend({
+  invitationId: z.string().min(1),
+});
+const membershipIdInput = organizationIdInput.extend({
+  membershipId: z.string().min(1),
+});
+const roleIdInput = organizationIdInput.extend({ roleId: z.string().min(1) });
+const roleFieldsInput = {
+  description: z.string().trim().max(160).optional(),
+  name: z.string().trim().min(2).max(40),
+  permissions: z.array(permissionSchema).min(1),
+};
 const organizationPageInput = organizationIdInput.extend(
   cursorPaginationInputSchema.shape
 );
@@ -151,6 +178,8 @@ export const organizationsContract = {
           .trim()
           .regex(AUDIT_ACTION_PREFIX_PATTERN)
           .optional(),
+        /** Keeps events whose member (name or email) or target contains this. */
+        query: z.string().trim().min(1).max(120).optional(),
       })
     )
     .output(paginatedDataEnvelope(auditLogSchema)),
@@ -169,6 +198,32 @@ export const organizationsContract = {
       })
     )
     .output(dataEnvelope(organizationSchema)),
+  deletion: {
+    cancel: apiContract
+      .route({
+        method: "DELETE",
+        operationId: "organizations.deletion.cancel",
+        path: "/api/organizations/{organizationId}/deletion",
+        successStatus: 204,
+        summary: "Cancel a scheduled organization deletion",
+      })
+      .input(organizationIdInput)
+      .output(z.void()),
+    schedule: apiContract
+      .route({
+        method: "POST",
+        operationId: "organizations.deletion.schedule",
+        path: "/api/organizations/{organizationId}/deletion",
+        summary:
+          "Schedule the organization to be deleted in 7 days (Owner only; confirm with its slug)",
+      })
+      .input(
+        organizationIdInput.extend({
+          confirmSlug: z.string().trim().min(1).max(80),
+        })
+      )
+      .output(dataEnvelope(z.object({ deletionScheduledFor: z.date() }))),
+  },
   invitations: {
     create: apiContract
       .route({
@@ -178,7 +233,13 @@ export const organizationsContract = {
         successStatus: 201,
         summary: "Invite an organization member",
       })
-      .input(organizationIdInput.extend({ email: z.email().trim().max(254) }))
+      .input(
+        organizationIdInput.extend({
+          email: z.email().trim().max(254),
+          /** The role it grants; Member when left out. Never Owner. */
+          roleId: z.string().min(1).optional(),
+        })
+      )
       .output(dataEnvelope(createdInvitationSchema)),
     list: apiContract
       .route({
@@ -189,6 +250,31 @@ export const organizationsContract = {
       })
       .input(organizationPageInput)
       .output(paginatedDataEnvelope(invitationSchema)),
+    renew: apiContract
+      .route({
+        method: "POST",
+        operationId: "organizations.invitations.renew",
+        path: "/api/organizations/{organizationId}/invitations/{invitationId}/renew",
+        summary:
+          "Give a pending or expired invitation a new 7-day link; the old link stops working",
+      })
+      .input(
+        invitationIdInput.extend({
+          /** Email the new link to the invitee. */
+          send: z.boolean().default(false),
+        })
+      )
+      .output(dataEnvelope(renewedInvitationSchema)),
+    restore: apiContract
+      .route({
+        method: "POST",
+        operationId: "organizations.invitations.restore",
+        path: "/api/organizations/{organizationId}/invitations/{invitationId}/restore",
+        successStatus: 204,
+        summary: "Undo revoking an invitation that hasn't expired",
+      })
+      .input(invitationIdInput)
+      .output(z.void()),
     revoke: apiContract
       .route({
         method: "DELETE",
@@ -197,7 +283,7 @@ export const organizationsContract = {
         successStatus: 204,
         summary: "Revoke an organization invitation",
       })
-      .input(organizationIdInput.extend({ invitationId: z.string().min(1) }))
+      .input(invitationIdInput)
       .output(z.void()),
   },
   list: apiContract
@@ -212,6 +298,9 @@ export const organizationsContract = {
       dataEnvelope(
         z.array(
           organizationSchema.extend({
+            createdAt: z.date(),
+            /** Set while the organization is scheduled to be deleted. */
+            deletionScheduledFor: z.date().nullable(),
             memberCount: z.number().int(),
             storeCount: z.number().int(),
           })
@@ -228,6 +317,26 @@ export const organizationsContract = {
       })
       .input(organizationPageInput)
       .output(paginatedDataEnvelope(memberSchema)),
+    remove: apiContract
+      .route({
+        method: "DELETE",
+        operationId: "organizations.members.remove",
+        path: "/api/organizations/{organizationId}/members/{membershipId}",
+        successStatus: 204,
+        summary: "Remove a member; they lose access at once",
+      })
+      .input(membershipIdInput)
+      .output(z.void()),
+    restore: apiContract
+      .route({
+        method: "POST",
+        operationId: "organizations.members.restore",
+        path: "/api/organizations/{organizationId}/members/{membershipId}/restore",
+        successStatus: 204,
+        summary: "Give a removed member their access back",
+      })
+      .input(membershipIdInput)
+      .output(z.void()),
     updateRole: apiContract
       .route({
         method: "PATCH",
@@ -236,12 +345,7 @@ export const organizationsContract = {
         successStatus: 204,
         summary: "Update an organization member role",
       })
-      .input(
-        organizationIdInput.extend({
-          membershipId: z.string().min(1),
-          roleId: z.string().min(1),
-        })
-      )
+      .input(membershipIdInput.extend({ roleId: z.string().min(1) }))
       .output(z.void()),
   },
   overview: apiContract
@@ -279,14 +383,18 @@ export const organizationsContract = {
         successStatus: 201,
         summary: "Create an organization role",
       })
-      .input(
-        organizationIdInput.extend({
-          description: z.string().trim().max(160).optional(),
-          name: z.string().trim().min(2).max(40),
-          permissions: z.array(permissionSchema).min(1),
-        })
-      )
+      .input(organizationIdInput.extend(roleFieldsInput))
       .output(dataEnvelope(roleSchema)),
+    delete: apiContract
+      .route({
+        method: "DELETE",
+        operationId: "organizations.roles.delete",
+        path: "/api/organizations/{organizationId}/roles/{roleId}",
+        successStatus: 204,
+        summary: "Delete a custom role nobody holds",
+      })
+      .input(roleIdInput)
+      .output(z.void()),
     list: apiContract
       .route({
         method: "GET",
@@ -296,5 +404,25 @@ export const organizationsContract = {
       })
       .input(organizationPageInput)
       .output(paginatedDataEnvelope(roleSchema)),
+    update: apiContract
+      .route({
+        method: "PATCH",
+        operationId: "organizations.roles.update",
+        path: "/api/organizations/{organizationId}/roles/{roleId}",
+        summary: "Rename a custom role and replace its permissions",
+      })
+      .input(roleIdInput.extend(roleFieldsInput))
+      .output(dataEnvelope(roleSchema)),
   },
+  update: apiContract
+    .route({
+      method: "PATCH",
+      operationId: "organizations.update",
+      path: "/api/organizations/{organizationId}",
+      summary: "Rename an organization",
+    })
+    .input(
+      organizationIdInput.extend({ name: z.string().trim().min(2).max(80) })
+    )
+    .output(dataEnvelope(organizationSchema.omit({ role: true }))),
 };

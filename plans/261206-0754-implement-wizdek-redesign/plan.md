@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) 8 (`53ba6a9`) and 9 (`720f71f`) done.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) 8 (`53ba6a9`), 9 (`720f71f`) and 10 (`75fbab3`) done.
 
 ## Outcome
 
@@ -32,9 +32,10 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | done `1416b24` — [phase-07](phase-07-flows.md) |
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | done `53ba6a9` — [phase-08](phase-08-functions.md) |
 | 9 | Database | Database | `/database/*` | done `720f71f` — [phase-09](phase-09-database.md) |
-| 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | done — [phase-10](phase-10-works.md) |
-| 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | pending |
+| 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | done `75fbab3` — [phase-10](phase-10-works.md) |
+| 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | done — [phase-11](phase-11-organization.md) |
 | 12 | Auth | Auth | `(auth)/*`, `/invite/[token]` | pending |
+| 13 | Organization cleanup | — | deletion job | pending — when an organization is deleted, also delete its flow checkpoint files under `organizations/{id}/flow-checkpoints/` (needs a storage list or prefix delete, or tracking the files in the database). (User decision, 2026-12-07.) |
 
 Phases 3–12 depend on 1 and 2 and are independent of each other.
 
@@ -55,6 +56,8 @@ Phases 3–12 depend on 1 and 2 and are independent of each other.
 - Tooltips stay dark in light mode.
 - Build the backend for features the boards need instead of listing them as gaps.
 - The e2e suite may point the dev server at the fake Shopify server.
+- Dates use one format everywhere, whatever the browser locale: "7 Dec 2026", "7 Dec" when the year is clear, and a 24-hour time ("16:33"), in the viewer's time zone. App pages use the helpers in `apps/app/app/lib/format.ts`; the isolated OMS module uses `formatLogDate`. (User decision, 2026-12-07.)
+- Database backup e2e/integration tests that need `pg_dump` are not run on this machine for now. (User decision, 2026-12-07.)
 - Deleting a metafield definition lets the person choose, in the confirm, whether its stored values are deleted too.
 - Every page sits in the shared `PageFrame` column (1180px) and opens with the shared `PageTitle`; the old `PageHeader` is deleted once the last page that uses it (settings, members, access, database, functions, OMS, store OAuth callback) is redesigned. (User decision, 2026-12-06.)
 - Form controls come from the design system: `Input`, `SearchInput`, `OptionSelect` (shadcn Select), `Checkbox`, `RadioGroup`, `Switch`, `SegmentedControl`, `InputGroup`; never a native `<select>`, `<input>` or hand-drawn check box. Header store pickers use the shared `StorePicker`. (User decision, 2026-12-06.)

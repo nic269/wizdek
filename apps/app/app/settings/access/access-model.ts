@@ -131,21 +131,39 @@ export const sortRoles = <Role extends { name: string }>(roles: Role[]) =>
     return a.name.localeCompare(b.name);
   });
 
-export type AuditFilter = "all" | "stores" | "flows" | "database" | "members";
+export type AuditFilter = "all" | "access" | "data" | "settings";
 
-/** Each audit filter as the action prefixes it keeps. */
+/** Each audit category as the action prefixes it keeps. */
 export const AUDIT_FILTERS: readonly {
   label: string;
   prefixes: string;
   value: AuditFilter;
 }[] = [
   { label: "All", prefixes: "", value: "all" },
-  { label: "Stores", prefixes: "shopify.", value: "stores" },
-  { label: "Flows", prefixes: "flow.", value: "flows" },
-  { label: "Database", prefixes: "database.", value: "database" },
+  { label: "Access", prefixes: "member.,invitation.,role.", value: "access" },
   {
-    label: "Members",
-    prefixes: "member.,invitation.,role.,organization.",
-    value: "members",
+    label: "Data",
+    prefixes: "shopify.,flow.,function.,database.",
+    value: "data",
   },
+  { label: "Settings", prefixes: "organization.", value: "settings" },
 ];
+
+/** The permissions of a role, as the roles table lists them. */
+export const describePermissions = (
+  permissions: readonly { action: string; module: string }[]
+) => {
+  const keys = new Set<string>(
+    permissions.map(({ action, module }) => `${module}:${action}`)
+  );
+  const items = PERMISSION_GROUPS.flatMap(
+    (group): readonly { key: string; label: string }[] => group.items
+  );
+  if (items.every((item) => keys.has(item.key))) {
+    return "Everything";
+  }
+  return items
+    .filter((item) => keys.has(item.key))
+    .map((item) => item.label)
+    .join(", ");
+};

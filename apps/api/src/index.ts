@@ -7,6 +7,8 @@ import {
   failInterruptedFunctionRuns,
   getJobProvider,
   registerJobs,
+  runOrganizationMaintenance,
+  scheduleOrganizationMaintenance,
 } from "@repo/api/jobs";
 import { assertProductionAuthSecret } from "@repo/auth/keys";
 import { env } from "../env";
@@ -29,6 +31,12 @@ const main = async () => {
   });
   await failInterruptedFunctionRuns().catch((error: unknown) => {
     console.error("function_runs.sweep_failed", error);
+  });
+  await scheduleOrganizationMaintenance(jobs).catch((error: unknown) => {
+    console.error("organizations.maintenance_schedule_failed", error);
+  });
+  await runOrganizationMaintenance().catch((error: unknown) => {
+    console.error("organizations.maintenance_failed", error);
   });
 
   const server = serve({ fetch: app.fetch, hostname: "0.0.0.0", port });

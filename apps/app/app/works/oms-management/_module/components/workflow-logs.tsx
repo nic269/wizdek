@@ -125,7 +125,7 @@ export function WorkflowLogs({
   if (list.isFetching) {
     footerLabel = "Updating…";
   } else if (list.dataUpdatedAt) {
-    footerLabel = `Updated ${new Date(list.dataUpdatedAt).toLocaleTimeString()}`;
+    footerLabel = `Updated ${formatLogDate(list.dataUpdatedAt, true)}`;
   }
   const runId = selected ?? runs[0]?.id ?? null;
   return (

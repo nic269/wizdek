@@ -41,6 +41,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { formatTime } from "../../lib/format";
 import {
   type Activation,
   ActivationPopover,
@@ -89,9 +90,7 @@ const conflictText = (conflict: Conflict) => {
   if (conflict.version === null) {
     return "A newer version was saved.";
   }
-  const time = conflict.savedAt
-    ? ` at ${conflict.savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "";
+  const time = conflict.savedAt ? ` at ${formatTime(conflict.savedAt)}` : "";
   return `${conflict.by ?? "Someone"} saved v${conflict.version}${time}.`;
 };
 

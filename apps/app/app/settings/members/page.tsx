@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { AppShellLayout } from "../../app-shell-layout";
-import { SettingsHeader } from "../settings-header";
+import { OrganizationHeader } from "../organization-header";
 import { MembersPanel } from "./members-panel";
 
 export const metadata: Metadata = { title: "Members" };
@@ -20,7 +20,10 @@ export default async function MembersPage() {
 
   return (
     <AppShellLayout>
-      <SettingsHeader tab="members" />
+      <OrganizationHeader
+        membersEnabled={authFeatureConfig.organizationInvitations}
+        tab="members"
+      />
       <MembersPanel currentUserId={session.user.id} />
     </AppShellLayout>
   );

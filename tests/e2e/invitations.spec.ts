@@ -6,6 +6,7 @@ import {
   DASHBOARD_URL_PATTERN,
   E2E_PASSWORD,
   expectActiveOrganization,
+  inviteMember,
   signUp,
 } from "./support/user-flows";
 
@@ -24,15 +25,8 @@ test("owner can invite a member who signs up and accepts access", async ({
   await signUp({ email: ownerEmail, name: "Invite Owner", page });
   await createOrganization({ name: organizationName, page });
 
-  await page.goto("/settings/members");
-  await page.getByRole("textbox", { name: "Email address" }).fill(memberEmail);
-  await page.getByRole("button", { name: "Send invite" }).click();
-  const inviteLink = page.getByRole("link", { name: INVITE_URL_PATTERN });
-  await expect(inviteLink).toBeVisible();
-  const inviteUrl = await inviteLink.getAttribute("href");
-  if (!inviteUrl) {
-    throw new Error("Invitation URL was not returned.");
-  }
+  const inviteUrl = await inviteMember({ email: memberEmail, page });
+  expect(inviteUrl).toMatch(INVITE_URL_PATTERN);
 
   const memberContext = await browser.newContext();
   const memberPage = await memberContext.newPage();

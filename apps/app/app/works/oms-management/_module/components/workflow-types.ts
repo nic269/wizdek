@@ -58,33 +58,27 @@ export function formatDuration(value: number | null | undefined) {
   }
   return `${(value / 1000).toFixed(1)}s`;
 }
+/** "7 Dec 2026, 16:33:07", or "16:33:07" for the time alone. */
 export function formatLogDate(
-  value: string | null | undefined,
+  value: string | number | null | undefined,
   timeOnly = false,
   timeZone?: string
 ) {
-  if (!value || Number.isNaN(new Date(value).getTime())) {
+  if (value === null || value === undefined || value === "") {
     return "—";
   }
-  return new Intl.DateTimeFormat(
-    undefined,
-    timeOnly
-      ? {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          timeZone,
-        }
-      : {
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          month: "2-digit",
-          second: "2-digit",
-          timeZone,
-          year: "numeric",
-        }
-  ).format(new Date(value));
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return new Intl.DateTimeFormat("en-GB", {
+    ...(timeOnly ? {} : { day: "numeric", month: "short", year: "numeric" }),
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZone,
+  }).format(date);
 }
 export function formatLogLabel(value: string) {
   return value

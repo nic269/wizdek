@@ -51,6 +51,7 @@ export {
   LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
+  Link2,
   ListChecks,
   ListTree,
   Loader2,

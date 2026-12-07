@@ -1,20 +1,13 @@
 import {
   acceptInvitation,
   InvitationError,
-  type InvitationErrorCode,
   previewInvitation,
 } from "@repo/auth/invitations";
 import { getCurrentSession } from "@repo/auth/session";
 import { ApiError } from "../errors";
 import { requireOrganizationInvitationsEnabled } from "../feature-guards";
 import { os } from "./implementer";
-
-const errorStatus: Record<InvitationErrorCode, 403 | 404 | 409 | 410> = {
-  INVITATION_EMAIL_MISMATCH: 403,
-  INVITATION_EXPIRED: 410,
-  INVITATION_NOT_FOUND: 404,
-  INVITATION_NOT_PENDING: 409,
-};
+import { invitationErrorStatus as errorStatus } from "./organization-management";
 
 const toApiError = (error: unknown) =>
   error instanceof InvitationError

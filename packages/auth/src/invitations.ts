@@ -1,12 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
-import { prisma, syncSystemRoles } from "@repo/database";
+import { type Prisma, prisma, syncSystemRoles } from "@repo/database";
 import { cursorDate, decodeCursor, type PageInput, toPage } from "./pagination";
 
 export type InvitationErrorCode =
   | "INVITATION_NOT_FOUND"
   | "INVITATION_NOT_PENDING"
   | "INVITATION_EXPIRED"
-  | "INVITATION_EMAIL_MISMATCH";
+  | "INVITATION_EMAIL_MISMATCH"
+  | "INVITATION_ROLE_INVALID";
 
 export class InvitationError extends Error {
   readonly code: InvitationErrorCode;
@@ -45,6 +46,7 @@ export const listInvitations = async (input: PageInput) => {
       expiresAt: true,
       id: true,
       invitedBy: { select: { name: true } },
+      role: { select: { id: true, name: true } },
       status: true,
     },
     take: input.limit + 1,
@@ -67,11 +69,50 @@ export const listInvitations = async (input: PageInput) => {
   }));
 };
 
+/**
+ * The role an invitation grants: the one asked for, or Member. Never Owner,
+ * since ownership is handed over from the members table, not by email.
+ */
+const invitationRoleId = async (
+  transaction: Prisma.TransactionClient,
+  input: { organizationId: string; roleId?: string }
+) => {
+  if (input.roleId) {
+    const role = await transaction.role.findFirst({
+      select: { id: true, isSystem: true, name: true },
+      where: { id: input.roleId, organizationId: input.organizationId },
+    });
+    if (!role || (role.isSystem && role.name === "Owner")) {
+      throw new InvitationError(
+        "INVITATION_ROLE_INVALID",
+        "Choose a role this organization has, other than Owner."
+      );
+    }
+    return role.id;
+  }
+  const member = await transaction.role.findUnique({
+    select: { id: true },
+    where: {
+      organizationId_name: {
+        name: "Member",
+        organizationId: input.organizationId,
+      },
+    },
+  });
+  if (member) {
+    return member.id;
+  }
+  const roles = await syncSystemRoles(transaction, input.organizationId);
+  return roles.Member.id;
+};
+
 export const createInvitation = async (input: {
   organizationId: string;
   email: string;
   invitedById: string;
   expiresAt: Date;
+  /** Defaults to Member. */
+  roleId?: string;
 }) => {
   const token = createInvitationToken();
   const email = normalizeInvitationEmail(input.email);
@@ -82,19 +123,7 @@ export const createInvitation = async (input: {
         select: { name: true },
         where: { id: input.organizationId },
       });
-      let memberRole = await transaction.role.findUnique({
-        select: { id: true },
-        where: {
-          organizationId_name: {
-            name: "Member",
-            organizationId: input.organizationId,
-          },
-        },
-      });
-      if (!memberRole) {
-        const roles = await syncSystemRoles(transaction, input.organizationId);
-        memberRole = roles.Member;
-      }
+      const roleId = await invitationRoleId(transaction, input);
 
       const pending = await transaction.invitation.findFirst({
         select: { id: true },
@@ -108,7 +137,7 @@ export const createInvitation = async (input: {
       const data = {
         expiresAt: input.expiresAt,
         invitedById: input.invitedById,
-        roleId: memberRole.id,
+        roleId,
         tokenHash: hashInvitationToken(token),
       };
       const created = pending
@@ -124,7 +153,11 @@ export const createInvitation = async (input: {
         data: {
           action: "invitation.created",
           actorId: input.invitedById,
-          metadata: { email, expiresAt: input.expiresAt.toISOString() },
+          metadata: {
+            email,
+            expiresAt: input.expiresAt.toISOString(),
+            roleId,
+          },
           organizationId: input.organizationId,
           targetId: created.id,
           targetType: "Invitation",
@@ -174,6 +207,105 @@ export const revokeInvitation = (input: {
     await transaction.auditLog.create({
       data: {
         action: "invitation.revoked",
+        actorId: input.actorId,
+        organizationId: input.organizationId,
+        targetId: input.invitationId,
+        targetType: "Invitation",
+      },
+    });
+  });
+
+/**
+ * Gives a pending or expired invitation a new link that lasts until
+ * `expiresAt`. Tokens are stored hashed, so the old link stops working and
+ * the new token is only known to the caller, who copies or emails it.
+ */
+export const renewInvitation = async (input: {
+  actorId: string;
+  expiresAt: Date;
+  invitationId: string;
+  organizationId: string;
+}) => {
+  const token = createInvitationToken();
+  const result = await prisma.$transaction(async (transaction) => {
+    const invitation = await transaction.invitation.findFirst({
+      select: {
+        email: true,
+        id: true,
+        organization: { select: { name: true } },
+        role: { select: { name: true } },
+      },
+      where: {
+        id: input.invitationId,
+        organizationId: input.organizationId,
+        status: { in: ["PENDING", "EXPIRED"] },
+      },
+    });
+    if (!invitation) {
+      throw new InvitationError(
+        "INVITATION_NOT_PENDING",
+        "Pending invitation not found."
+      );
+    }
+    await transaction.invitation.update({
+      data: {
+        expiresAt: input.expiresAt,
+        status: "PENDING",
+        tokenHash: hashInvitationToken(token),
+      },
+      where: { id: invitation.id },
+    });
+    await transaction.auditLog.create({
+      data: {
+        action: "invitation.renewed",
+        actorId: input.actorId,
+        metadata: {
+          email: invitation.email,
+          expiresAt: input.expiresAt.toISOString(),
+        },
+        organizationId: input.organizationId,
+        targetId: invitation.id,
+        targetType: "Invitation",
+      },
+    });
+    return {
+      email: invitation.email,
+      organizationName: invitation.organization.name,
+      roleName: invitation.role?.name ?? null,
+    };
+  });
+  return { ...result, token };
+};
+
+/**
+ * Undoes a revoke: the invitation and its link work again until they expire.
+ * An invitation that expired meanwhile stays revoked; send a new one.
+ */
+export const restoreInvitation = (input: {
+  actorId: string;
+  invitationId: string;
+  now?: Date;
+  organizationId: string;
+}) =>
+  prisma.$transaction(async (transaction) => {
+    const result = await transaction.invitation.updateMany({
+      data: { revokedAt: null, status: "PENDING" },
+      where: {
+        expiresAt: { gt: input.now ?? new Date() },
+        id: input.invitationId,
+        organizationId: input.organizationId,
+        status: "REVOKED",
+      },
+    });
+    if (result.count === 0) {
+      throw new InvitationError(
+        "INVITATION_NOT_PENDING",
+        "This invitation can no longer be restored."
+      );
+    }
+    await transaction.auditLog.create({
+      data: {
+        action: "invitation.restored",
         actorId: input.actorId,
         organizationId: input.organizationId,
         targetId: input.invitationId,
@@ -306,9 +438,9 @@ export const acceptInvitation = async (input: {
       );
     }
 
-    // An invitation only grants the Member role, so it must never replace the
-    // role of an active member (e.g. demote an Owner). It may only create a
-    // membership or reactivate an inactive one.
+    // An invitation must never replace the role of an active member (e.g.
+    // demote an Owner). It may only create a membership or reactivate an
+    // inactive one with the role it grants.
     await transaction.membership.upsert({
       create: {
         organizationId: invitation.organizationId,

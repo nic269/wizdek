@@ -1,84 +1,128 @@
 "use client";
 
 import {
+  Button,
   EmptyState,
   Lock,
-  ReadOnlyBanner,
+  Plus,
+  SegmentedControl,
   SkeletonRows,
 } from "@repo/design-system";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { useActiveOrganization } from "../../lib/active-organization";
 import { usePermissions } from "../../lib/permissions";
-import { ListFrame, useRoles } from "../people";
-import { AuditLog } from "./audit-log";
-import { RoleAssignments } from "./role-assignments";
-import { RolesSection } from "./roles-section";
+import { peopleKeys, useRoles } from "../people";
+import { sortRoles } from "./access-model";
+import { AuditView } from "./audit-view";
+import { RoleDrawer, type RoleTarget } from "./role-drawer";
+import { RolesView } from "./roles-view";
 
-/** Roles, role assignments and the audit log, each shown to those allowed. */
-export function AccessPanel({ currentUserId }: { currentUserId: string }) {
+type AccessView = "roles" | "audit";
+
+/** Roles and the audit log, each shown to those allowed to read it. */
+export function AccessPanel() {
   const { organization } = useActiveOrganization();
   const { can, isLoading } = usePermissions();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const organizationId = organization?.id ?? null;
   const canReadRoles = can("roles:read");
-  // Assignments offer every role, so they read the roles list too.
+  const canReadAudit = can("audit:read");
   const roles = useRoles(organizationId, canReadRoles);
+  const [target, setTarget] = useState<RoleTarget | null>(null);
 
   if (!organizationId || isLoading) {
-    return (
-      <ListFrame minWidth={560}>
-        <SkeletonRows columns="minmax(0,1fr) 150px" count={4} />
-      </ListFrame>
-    );
+    return <SkeletonRows columns="minmax(0,1fr) 150px" count={4} />;
   }
-
-  const canReadMembers = can("members:read");
-  const canReadAudit = can("audit:read");
-  if (!(canReadRoles || canReadMembers || canReadAudit)) {
+  if (!(canReadRoles || canReadAudit)) {
     return (
       <EmptyState
-        description="Access needs the roles:read, members:read or audit:read permission. Ask an Owner for access."
+        description="Access needs the roles:read or audit:read permission. Ask an Owner for access."
         icon={<Lock />}
         title="You don't have permission to see access settings"
       />
     );
   }
 
-  const canManageMembers = can("members:manage");
+  const asked = searchParams.get("view") === "audit" ? "audit" : "roles";
+  const view: AccessView =
+    (asked === "audit" && canReadAudit) || !canReadRoles ? "audit" : "roles";
+  const show = (next: AccessView) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === "audit") {
+      params.set("view", "audit");
+    } else {
+      params.delete("view");
+    }
+    const search = params.toString();
+    router.replace(search ? `${pathname}?${search}` : pathname, {
+      scroll: false,
+    });
+  };
+  const canManageRoles = can("roles:manage");
+  const sorted = sortRoles(roles.data ?? []);
+  const views = [
+    ...(canReadRoles
+      ? [
+          {
+            count: roles.data?.length,
+            label: "Roles",
+            value: "roles" as const,
+          },
+        ]
+      : []),
+    ...(canReadAudit ? [{ label: "Audit log", value: "audit" as const }] : []),
+  ];
+
   return (
-    <div className="flex flex-col gap-6">
-      {canManageMembers && can("roles:manage") ? null : (
-        <ReadOnlyBanner>
-          You can view access settings but not change them. Changing roles needs{" "}
-          <strong>members:manage</strong>; creating roles needs{" "}
-          <strong>roles:manage</strong>.
-        </ReadOnlyBanner>
-      )}
-      <div className="grid items-start gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          {canReadMembers ? (
-            <RoleAssignments
-              canManage={canManageMembers && canReadRoles}
-              currentUserId={currentUserId}
-              organizationId={organizationId}
-              roles={roles.data ?? []}
-            />
-          ) : null}
-          {canReadRoles ? (
-            <RolesSection
-              canManage={can("roles:manage")}
-              organizationId={organizationId}
-            />
-          ) : null}
-        </div>
-        <div className="min-w-0">
-          {canReadAudit ? (
-            <AuditLog organizationId={organizationId} />
-          ) : (
-            <ReadOnlyBanner>
-              The audit log needs <strong>audit:read</strong>.
-            </ReadOnlyBanner>
-          )}
-        </div>
+    <>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SegmentedControl
+          aria-label="Access view"
+          onValueChange={show}
+          options={views}
+          value={view}
+        />
+        <span className="flex-1" />
+        {view === "roles" && canManageRoles ? (
+          <Button onClick={() => setTarget({ kind: "new" })}>
+            <Plus aria-hidden="true" />
+            Create role
+          </Button>
+        ) : null}
       </div>
-    </div>
+      {view === "roles" ? (
+        <RolesView
+          canManage={canManageRoles}
+          isPending={roles.isPending}
+          onEdit={(role) => setTarget({ kind: "edit", role })}
+          roles={sorted}
+        />
+      ) : (
+        <AuditView organizationId={organizationId} />
+      )}
+      {canManageRoles ? (
+        <RoleDrawer
+          onClose={() => setTarget(null)}
+          onSaved={() =>
+            Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: peopleKeys.roles(organizationId),
+              }),
+              queryClient.invalidateQueries({
+                queryKey: ["audit-log", organizationId],
+              }),
+            ])
+          }
+          organizationId={organizationId}
+          roles={sorted}
+          target={target}
+        />
+      ) : null}
+    </>
   );
 }

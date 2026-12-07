@@ -174,6 +174,29 @@ export const createOrganization = async ({
   await expectActiveOrganization(page, name);
 };
 
+/**
+ * Invites someone from the Members page and returns their invite link. Copy
+ * link makes a fresh link and puts it on the clipboard.
+ */
+export const inviteMember = async ({
+  email,
+  page,
+}: {
+  email: string;
+  page: Page;
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/settings/members");
+  await page.getByRole("textbox", { name: "Email address" }).fill(email);
+  await page.getByRole("button", { name: "Send invite" }).click();
+  const copyLink = page.getByRole("button", {
+    name: `Copy a new invite link for ${email}`,
+  });
+  await copyLink.click();
+  await expect(copyLink).toContainText("Copied");
+  return page.evaluate(() => navigator.clipboard.readText());
+};
+
 export const connectStoreWithToken = async ({
   accessToken,
   page,

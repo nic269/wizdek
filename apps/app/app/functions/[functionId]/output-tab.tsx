@@ -2,7 +2,7 @@
 
 import { CopyAction, cn, ErrorAlert } from "@repo/design-system";
 import { Fragment, useEffect, useRef } from "react";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatTimeWithSeconds } from "../../lib/format";
 import { actionLabel } from "./action-form";
 import { type LogLine, logLines } from "./log-lines";
 import { RUN_STATUS, TRIGGER_LABELS } from "./run-status";
@@ -68,14 +68,9 @@ const LogLines = ({ lines }: { lines: LogLine[] }) => (
   </div>
 );
 
+/** "16:33:07.042". */
 const formatLogTime = (time: number) =>
-  new Date(time).toLocaleTimeString(undefined, {
-    fractionalSecondDigits: 3,
-    hour: "2-digit",
-    hour12: false,
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  `${formatTimeWithSeconds(time)}.${String(new Date(time).getMilliseconds()).padStart(3, "0")}`;
 
 const SUBHEAD = "text-wz-fg-4 px-4 pt-4 pb-1.5 text-[12px]";
 const CODE_BOX =

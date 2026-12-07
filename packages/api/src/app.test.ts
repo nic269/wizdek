@@ -404,6 +404,8 @@ describe("api app", () => {
     vi.mocked(listOrganizationsForUser).mockResolvedValue([
       {
         _count: { memberships: 3, shopifyStores: 2 },
+        createdAt: new Date("2026-01-02T03:04:05.000Z"),
+        deletionScheduledFor: null,
         id: "org-1",
         memberships: [{ role: { name: "Owner" } }],
         name: "Acme",
@@ -417,6 +419,8 @@ describe("api app", () => {
     expect(await response.json()).toEqual({
       data: [
         {
+          createdAt: "2026-01-02T03:04:05.000Z",
+          deletionScheduledFor: null,
           id: "org-1",
           memberCount: 3,
           name: "Acme",
@@ -703,6 +707,7 @@ describe("api app", () => {
       _count: { memberships: 0 },
       description: null,
       id: "role-1",
+      isSystem: false,
       name: "Manager",
       permissions: [{ action: "read", module: "members" }],
     } as never);

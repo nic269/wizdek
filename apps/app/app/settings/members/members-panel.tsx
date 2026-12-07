@@ -1,401 +1,30 @@
 "use client";
 
-import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
-  Button,
-  CopyAction,
-  cn,
   EmptyState,
-  ErrorAlert,
   Lock,
-  Mail,
-  notifyAction,
   ReadOnlyBanner,
-  Send,
   SkeletonRows,
-  StatusBadge,
 } from "@repo/design-system";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@repo/design-system/components/ui/input-group";
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { notifyLoad } from "../../lib/action-toast";
 import { useActiveOrganization } from "../../lib/active-organization";
-import { formatRelative, plural } from "../../lib/format";
 import { usePermissions } from "../../lib/permissions";
-import {
-  formatJoined,
-  ListFrame,
-  ListTitle,
-  type Member,
-  PersonAvatar,
-  useMembers,
-} from "../people";
+import { sortRoles } from "../access/access-model";
+import { useRoles } from "../people";
+import { InvitationsTable } from "./invitations-table";
+import { InviteCard } from "./invite-card";
+import { MembersTable } from "./members-table";
 
-type InvitationsPage = Awaited<
-  ReturnType<typeof apiClient.organizations.invitations.list>
->;
-type Invitation = InvitationsPage["data"][number];
-
-const PAGE_SIZE = 20;
-const DAY = 24 * 60 * 60 * 1000;
-const MEMBER_COLUMNS = "minmax(240px,1fr) 110px 140px";
-const INVITATION_COLUMNS = "minmax(240px,1fr) 120px 170px 90px";
-
-const invitationsKey = (organizationId: string | null) => [
-  "invitations",
-  organizationId,
-];
-
-const shortDate = (value: Date | string) =>
-  new Date(value).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-  });
-
-/** "Expires in 5 days" while pending, "Expired Sep 8" once lapsed. */
-const expiryText = (invitation: Invitation, now = Date.now()) => {
-  if (invitation.status === "EXPIRED") {
-    return `Expired ${shortDate(invitation.expiresAt)}`;
-  }
-  if (invitation.status !== "PENDING") {
-    return "—";
-  }
-  const days = Math.ceil(
-    (new Date(invitation.expiresAt).getTime() - now) / DAY
-  );
-  return days <= 0 ? "Expires today" : `Expires in ${plural(days, "day")}`;
-};
-
-const InviteCard = ({
-  organizationId,
-  organizationName,
-}: {
-  organizationId: string;
-  organizationName: string;
-}) => {
-  const queryClient = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [acceptUrl, setAcceptUrl] = useState<string | null>(null);
-  const invite = useMutation({
-    mutationFn: (address: string) =>
-      notifyAction(
-        apiClient.organizations.invitations.create({
-          email: address,
-          organizationId,
-        }),
-        {
-          error: (cause) =>
-            getApiErrorMessage(cause, "Could not send the invitation."),
-          loading: "Sending invitation…",
-          success: ({ data }) =>
-            data.delivery === "failed"
-              ? "Invitation created. Email delivery failed. Share the invite link."
-              : "Invitation sent",
-        }
-      ),
-    onSuccess: ({ data }) => {
-      setAcceptUrl(data.acceptUrl);
-      setEmail("");
-      queryClient.invalidateQueries({
-        queryKey: invitationsKey(organizationId),
-      });
-    },
-  });
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setAcceptUrl(null);
-    invite.mutate(email.trim());
-  };
-
-  return (
-    <section className="rounded-card bg-sunken shadow-card flex flex-col gap-3 px-[18px] py-4">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h2 className="text-sm leading-[1.3] font-semibold">
-          Invite people to {organizationName}
-        </h2>
-        <p className="text-muted-foreground text-sm leading-[1.4]">
-          Invitations grant the Member role and expire after 7 days. Change
-          roles under Access.
-        </p>
-      </div>
-      <form className="flex flex-wrap gap-2" onSubmit={submit}>
-        <InputGroup className="bg-card h-9 min-w-[240px] flex-1">
-          <InputGroupAddon>
-            <Mail className="text-muted-foreground size-[15px]" />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Email address"
-            autoComplete="off"
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="name@company.com"
-            required
-            type="email"
-            value={email}
-          />
-        </InputGroup>
-        <Button className="h-9" disabled={invite.isPending} type="submit">
-          <Send />
-          {invite.isPending ? "Sending…" : "Send invite"}
-        </Button>
-      </form>
-      {acceptUrl ? (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-          <span>Invite link, if the email doesn't arrive:</span>
-          <a
-            className="text-foreground-2 min-w-0 break-all tabular-nums hover:underline"
-            href={acceptUrl}
-          >
-            {acceptUrl}
-          </a>
-          <CopyAction
-            iconOnly
-            label="Copy invite link"
-            onCopy={() => navigator.clipboard.writeText(acceptUrl)}
-          />
-        </div>
-      ) : null}
-    </section>
-  );
-};
-
-const MemberRow = ({ member, you }: { member: Member; you: boolean }) => (
-  <div
-    className="border-border grid items-center gap-4 border-b px-4 py-3 last:border-b-0"
-    style={{ gridTemplateColumns: MEMBER_COLUMNS }}
-  >
-    <div className="flex min-w-0 items-center gap-[11px]">
-      <PersonAvatar id={member.user.id} name={member.user.name} />
-      <div className="min-w-0">
-        <div className="truncate text-sm leading-[1.3] font-semibold">
-          {member.user.name}
-          {you ? (
-            <span className="text-muted-foreground font-normal"> · you</span>
-          ) : null}
-        </div>
-        <div className="text-muted-foreground truncate text-xs leading-[1.3]">
-          {member.user.email}
-        </div>
-      </div>
-    </div>
-    <span className="border-input text-foreground-2 justify-self-start rounded-full border px-2 py-[5px] text-xs leading-none font-medium">
-      {member.role?.name ?? "No role"}
-    </span>
-    <span className="text-muted-foreground text-sm leading-[1.3]">
-      Joined {formatJoined(member.createdAt)}
-    </span>
-  </div>
-);
-
-const MembersList = ({
-  currentUserId,
-  organizationId,
-}: {
-  currentUserId: string;
-  organizationId: string;
-}) => {
-  const members = useMembers(organizationId, true);
-  return (
-    <section className="flex flex-col gap-2.5">
-      <ListTitle count={members.data?.length} title="Members" />
-      {members.isError ? (
-        <ErrorAlert
-          message="Members keep their access."
-          onRetry={() =>
-            notifyLoad(members.refetch({ throwOnError: true }), "members")
-          }
-          title="Couldn't load members."
-        />
-      ) : (
-        <ListFrame minWidth={560}>
-          {members.isPending ? (
-            <SkeletonRows columns={MEMBER_COLUMNS} count={3} />
-          ) : (
-            members.data.map((member) => (
-              <MemberRow
-                key={member.id}
-                member={member}
-                you={member.user.id === currentUserId}
-              />
-            ))
-          )}
-        </ListFrame>
-      )}
-    </section>
-  );
-};
-
-const InvitationRow = ({
-  canRevoke,
-  invitation,
-  onRevoke,
-  revoking,
-}: {
-  canRevoke: boolean;
-  invitation: Invitation;
-  onRevoke: () => void;
-  revoking: boolean;
-}) => {
-  const pending = invitation.status === "PENDING";
-  return (
-    <div
-      className={cn(
-        "border-border grid items-center gap-4 border-b px-4 py-3",
-        !pending && "opacity-70"
-      )}
-      style={{ gridTemplateColumns: INVITATION_COLUMNS }}
-    >
-      <div className="min-w-0">
-        <div className="truncate text-sm leading-[1.3] font-medium">
-          {invitation.email}
-        </div>
-        <div className="text-muted-foreground truncate text-xs leading-[1.3]">
-          Invited by {invitation.invitedBy?.name ?? "a former member"} ·{" "}
-          {formatRelative(invitation.createdAt)}
-        </div>
-      </div>
-      <StatusBadge className="justify-self-start" status={invitation.status} />
-      <span className="text-muted-foreground text-sm leading-[1.3]">
-        {expiryText(invitation)}
-      </span>
-      <div className="flex justify-end">
-        {canRevoke && pending ? (
-          <Button
-            className="text-(--status-danger-fg) hover:bg-(--alert-danger-bg) hover:text-(--status-danger-fg)"
-            disabled={revoking}
-            onClick={onRevoke}
-            size="sm"
-            variant="ghost"
-          >
-            Revoke
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-};
-
-const InvitationsList = ({
-  canRevoke,
-  organizationId,
-}: {
-  canRevoke: boolean;
-  organizationId: string;
-}) => {
-  const queryClient = useQueryClient();
-  const invitations = useInfiniteQuery({
-    getNextPageParam: (lastPage: InvitationsPage) =>
-      lastPage.pageInfo.nextCursor ?? undefined,
-    // An empty cursor means the first page.
-    initialPageParam: "",
-    queryFn: ({ pageParam }): Promise<InvitationsPage> =>
-      apiClient.organizations.invitations.list({
-        limit: PAGE_SIZE,
-        organizationId,
-        ...(pageParam ? { cursor: pageParam } : {}),
-      }),
-    queryKey: invitationsKey(organizationId),
-  });
-  const revoke = useMutation({
-    mutationFn: (invitation: Invitation) =>
-      notifyAction(
-        apiClient.organizations.invitations.revoke({
-          invitationId: invitation.id,
-          organizationId,
-        }),
-        {
-          error: (cause) =>
-            getApiErrorMessage(cause, "Could not revoke the invitation."),
-          loading: "Revoking invitation…",
-          success: "Invitation revoked",
-        }
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: invitationsKey(organizationId),
-      });
-    },
-  });
-  const list = invitations.data?.pages.flatMap((page) => page.data) ?? [];
-  const pendingCount = list.filter((item) => item.status === "PENDING").length;
-
-  return (
-    <section className="flex flex-col gap-2.5">
-      <ListTitle
-        count={invitations.isPending ? undefined : `${pendingCount} pending`}
-        title="Invitations"
-      />
-      {invitations.isError ? (
-        <ErrorAlert
-          message="Sent invitations still work."
-          onRetry={() =>
-            notifyLoad(
-              invitations.refetch({ throwOnError: true }),
-              "invitations"
-            )
-          }
-          title="Couldn't load invitations."
-        />
-      ) : (
-        <ListFrame minWidth={680}>
-          {invitations.isPending ? (
-            <SkeletonRows columns={INVITATION_COLUMNS} count={3} />
-          ) : null}
-          {invitations.isSuccess && list.length === 0 ? (
-            <p className="text-muted-foreground px-4 py-5 text-center text-sm">
-              No invitations yet. People you invite show up here until they
-              accept.
-            </p>
-          ) : null}
-          {list.map((invitation) => (
-            <InvitationRow
-              canRevoke={canRevoke}
-              invitation={invitation}
-              key={invitation.id}
-              onRevoke={() => revoke.mutate(invitation)}
-              revoking={
-                revoke.isPending && revoke.variables?.id === invitation.id
-              }
-            />
-          ))}
-          {invitations.hasNextPage ? (
-            <Button
-              className="text-muted-foreground h-10 w-full rounded-none text-sm font-medium"
-              disabled={invitations.isFetchingNextPage}
-              onClick={() =>
-                notifyLoad(
-                  invitations.fetchNextPage({ throwOnError: true }),
-                  "invitations"
-                )
-              }
-              variant="ghost"
-            >
-              {invitations.isFetchingNextPage ? "Loading…" : "Load more"}
-            </Button>
-          ) : null}
-        </ListFrame>
-      )}
-    </section>
-  );
-};
+const isOwnerRole = (role: { isSystem: boolean; name: string }) =>
+  role.isSystem && role.name === "Owner";
 
 export function MembersPanel({ currentUserId }: { currentUserId: string }) {
   const { organization } = useActiveOrganization();
   const { can, isLoading } = usePermissions();
+  const organizationId = organization?.id ?? null;
+  const canReadRoles = can("roles:read");
+  const roles = useRoles(organizationId, canReadRoles);
   if (!organization || isLoading) {
-    return (
-      <ListFrame minWidth={560}>
-        <SkeletonRows columns={MEMBER_COLUMNS} count={3} />
-      </ListFrame>
-    );
+    return <SkeletonRows columns="minmax(0,1fr) 150px 120px" count={3} />;
   }
   if (!can("members:read")) {
     return (
@@ -407,24 +36,37 @@ export function MembersPanel({ currentUserId }: { currentUserId: string }) {
     );
   }
   const canInvite = can("members:invite");
+  const canManage = can("members:manage");
+  const sorted = sortRoles(roles.data ?? []);
+  // Only an Owner hands over ownership; invitations never grant it.
+  const assignable = sorted.filter(
+    (role) => organization.role === "Owner" || !isOwnerRole(role)
+  );
+  const invitable =
+    canManage && roles.data
+      ? sorted.filter((role) => !isOwnerRole(role))
+      : null;
   return (
-    <div className="flex flex-col gap-[22px]">
+    <>
       {canInvite ? (
-        <InviteCard
-          organizationId={organization.id}
-          organizationName={organization.name}
-        />
+        <InviteCard organizationId={organization.id} roles={invitable} />
       ) : (
         <ReadOnlyBanner>
           You can see members but not invite them. Inviting needs{" "}
           <strong>members:invite</strong>.
         </ReadOnlyBanner>
       )}
-      <MembersList
+      <MembersTable
+        canManage={canManage}
         currentUserId={currentUserId}
         organizationId={organization.id}
+        organizationName={organization.name}
+        roles={assignable}
       />
-      <InvitationsList canRevoke={canInvite} organizationId={organization.id} />
-    </div>
+      <InvitationsTable
+        canInvite={canInvite}
+        organizationId={organization.id}
+      />
+    </>
   );
 }

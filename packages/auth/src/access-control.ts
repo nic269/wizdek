@@ -12,9 +12,13 @@ const MAX_OWNER_UPDATE_ATTEMPTS = 3;
 export type AccessControlErrorCode =
   | "LAST_OWNER_REQUIRED"
   | "MEMBERSHIP_NOT_FOUND"
+  | "OWNER_CANNOT_BE_REMOVED"
   | "OWNER_ROLE_REQUIRES_OWNER"
   | "OWNER_UPDATE_CONFLICT"
-  | "ROLE_NOT_FOUND";
+  | "ROLE_IN_USE"
+  | "ROLE_NOT_FOUND"
+  | "SELF_REMOVAL"
+  | "SYSTEM_ROLE_LOCKED";
 
 export class AccessControlError extends Error {
   readonly code: AccessControlErrorCode;
@@ -150,20 +154,26 @@ export {
 } from "@repo/access-control";
 export { PaginationCursorError } from "./pagination";
 
+/** A role as the API answers it; only active members count as its members. */
+const ROLE_SELECT = {
+  _count: {
+    select: { memberships: { where: { status: "ACTIVE" as const } } },
+  },
+  description: true,
+  id: true,
+  isSystem: true,
+  name: true,
+  permissions: {
+    orderBy: [{ module: "asc" as const }, { action: "asc" as const }],
+    select: { action: true, module: true },
+  },
+} satisfies Prisma.RoleSelect;
+
 export const listRoles = async (input: PageInput) => {
   const cursor = decodeCursor(input.cursor, "roles");
   const rows = await prisma.role.findMany({
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: {
-      _count: { select: { memberships: true } },
-      description: true,
-      id: true,
-      name: true,
-      permissions: {
-        orderBy: [{ module: "asc" }, { action: "asc" }],
-        select: { action: true, module: true },
-      },
-    },
+    select: ROLE_SELECT,
     take: input.limit + 1,
     where: {
       organizationId: input.organizationId,
@@ -200,16 +210,7 @@ export const createRole = (input: {
         organizationId: input.organizationId,
         permissions: { createMany: { data: permissions } },
       },
-      select: {
-        _count: { select: { memberships: true } },
-        description: true,
-        id: true,
-        name: true,
-        permissions: {
-          orderBy: [{ module: "asc" }, { action: "asc" }],
-          select: { action: true, module: true },
-        },
-      },
+      select: ROLE_SELECT,
     });
 
     const permissionMetadata = permissions.map(({ module, action }) => ({
@@ -241,7 +242,19 @@ export const listMembers = async (input: PageInput) => {
       id: true,
       role: { select: { id: true, name: true } },
       status: true,
-      user: { select: { email: true, id: true, name: true } },
+      user: {
+        select: {
+          email: true,
+          id: true,
+          name: true,
+          // The latest session says when they last used the app.
+          sessions: {
+            orderBy: { updatedAt: "desc" },
+            select: { updatedAt: true },
+            take: 1,
+          },
+        },
+      },
     },
     take: input.limit + 1,
     where: {
@@ -257,11 +270,19 @@ export const listMembers = async (input: PageInput) => {
         : {}),
     },
   });
-  return toPage(rows, input.limit, (membership) => ({
+  const page = toPage(rows, input.limit, (membership) => ({
     id: membership.id,
     kind: "members",
     sort: membership.createdAt.toISOString(),
   }));
+  return {
+    ...page,
+    items: page.items.map(({ user: { sessions, ...user }, ...membership }) => ({
+      ...membership,
+      lastActiveAt: sessions[0]?.updatedAt ?? null,
+      user,
+    })),
+  };
 };
 
 export const updateMemberRole = async (input: UpdateMemberRoleInput) => {
@@ -282,6 +303,17 @@ export const updateMemberRole = async (input: UpdateMemberRoleInput) => {
   }
 };
 
+/** Metadata that names an event's target, as the audit log shows it. */
+const AUDIT_SEARCH_FIELDS = [
+  "connectionName",
+  "email",
+  "flowName",
+  "name",
+  "roleName",
+  "shopDomain",
+  "to",
+] as const;
+
 export const listAuditLogs = async (
   input: PageInput & {
     /**
@@ -289,6 +321,8 @@ export const listAuditLogs = async (
      * prefixes separated by commas match an action that starts with any.
      */
     actionPrefix?: string;
+    /** Keeps events whose member, target id, or named target contains this. */
+    query?: string;
   }
 ) => {
   const cursor = decodeCursor(input.cursor, "audit-logs");
@@ -298,6 +332,25 @@ export const listAuditLogs = async (
   if (prefixes.length > 0) {
     conditions.push({
       OR: prefixes.map((prefix) => ({ action: { startsWith: prefix } })),
+    });
+  }
+  const query = input.query?.trim();
+  if (query) {
+    const contains = { contains: query, mode: "insensitive" as const };
+    conditions.push({
+      OR: [
+        { actor: { name: contains } },
+        { actor: { email: contains } },
+        { targetId: contains },
+        { targetType: contains },
+        ...AUDIT_SEARCH_FIELDS.map((field) => ({
+          metadata: {
+            mode: "insensitive" as const,
+            path: [field],
+            string_contains: query,
+          },
+        })),
+      ],
     });
   }
   if (cursor && cursorCreatedAt) {
@@ -330,4 +383,205 @@ export const listAuditLogs = async (
     kind: "audit-logs",
     sort: auditLog.createdAt.toISOString(),
   }));
+};
+
+const findCustomRole = async (
+  transaction: Prisma.TransactionClient,
+  input: { organizationId: string; roleId: string }
+) => {
+  const role = await transaction.role.findFirst({
+    select: {
+      _count: {
+        select: { memberships: { where: { status: "ACTIVE" } } },
+      },
+      id: true,
+      isSystem: true,
+      name: true,
+    },
+    where: { id: input.roleId, organizationId: input.organizationId },
+  });
+  if (!role) {
+    throw new AccessControlError("ROLE_NOT_FOUND");
+  }
+  if (role.isSystem) {
+    throw new AccessControlError("SYSTEM_ROLE_LOCKED");
+  }
+  return role;
+};
+
+/**
+ * Renames a custom role and replaces its permissions. Everyone with the role
+ * gets the new permissions on their next request. System roles are fixed.
+ */
+export const updateRole = (input: {
+  actorId: string;
+  description?: string;
+  name: string;
+  organizationId: string;
+  permissions: PermissionInput[];
+  roleId: string;
+}) =>
+  prisma.$transaction(async (transaction) => {
+    await findCustomRole(transaction, input);
+    const permissions = normalizePermissions(input.permissions);
+    await transaction.rolePermission.deleteMany({
+      where: { roleId: input.roleId },
+    });
+    const role = await transaction.role.update({
+      data: {
+        description: input.description?.trim() || null,
+        name: input.name.trim(),
+        permissions: { createMany: { data: permissions } },
+      },
+      select: ROLE_SELECT,
+      where: { id: input.roleId },
+    });
+    await transaction.auditLog.create({
+      data: {
+        action: "role.updated",
+        actorId: input.actorId,
+        metadata: {
+          name: role.name,
+          permissions: permissions.map(({ action, module }) => ({
+            action,
+            module,
+          })),
+        },
+        organizationId: input.organizationId,
+        targetId: role.id,
+        targetType: "Role",
+      },
+    });
+    return role;
+  });
+
+/**
+ * Deletes a custom role nobody holds. Members with the role must be moved to
+ * another role first, so nobody is left without permissions by surprise.
+ */
+export const deleteRole = (input: {
+  actorId: string;
+  organizationId: string;
+  roleId: string;
+}) =>
+  prisma.$transaction(async (transaction) => {
+    const role = await findCustomRole(transaction, input);
+    if (role._count.memberships > 0) {
+      throw new AccessControlError("ROLE_IN_USE");
+    }
+    await transaction.role.delete({ where: { id: role.id } });
+    await transaction.auditLog.create({
+      data: {
+        action: "role.deleted",
+        actorId: input.actorId,
+        metadata: { name: role.name },
+        organizationId: input.organizationId,
+        targetId: role.id,
+        targetType: "Role",
+      },
+    });
+  });
+
+/**
+ * Removes a member: their membership is disabled, so they lose access to the
+ * organization at once, and it can be restored. Owners can't be removed (make
+ * them another role first), and nobody removes themselves here.
+ */
+export const removeMember = (input: {
+  actorId: string;
+  membershipId: string;
+  organizationId: string;
+}) =>
+  prisma.$transaction(async (transaction) => {
+    const membership = await transaction.membership.findFirst({
+      select: {
+        id: true,
+        role: { select: { isSystem: true, name: true } },
+        user: { select: { email: true, id: true, name: true } },
+      },
+      where: {
+        id: input.membershipId,
+        organizationId: input.organizationId,
+        status: "ACTIVE",
+      },
+    });
+    if (!membership) {
+      throw new AccessControlError("MEMBERSHIP_NOT_FOUND");
+    }
+    if (membership.user.id === input.actorId) {
+      throw new AccessControlError("SELF_REMOVAL");
+    }
+    if (isSystemOwnerRole(membership.role)) {
+      throw new AccessControlError("OWNER_CANNOT_BE_REMOVED");
+    }
+    await transaction.membership.update({
+      data: { status: "DISABLED" },
+      where: { id: membership.id },
+    });
+    await transaction.auditLog.create({
+      data: {
+        action: "member.removed",
+        actorId: input.actorId,
+        metadata: { email: membership.user.email, name: membership.user.name },
+        organizationId: input.organizationId,
+        targetId: membership.id,
+        targetType: "Membership",
+      },
+    });
+  });
+
+/** Gives a removed member their access back, with the role they had. */
+export const restoreMember = (input: {
+  actorId: string;
+  membershipId: string;
+  organizationId: string;
+}) =>
+  prisma.$transaction(async (transaction) => {
+    const membership = await transaction.membership.findFirst({
+      select: {
+        id: true,
+        role: { select: { isSystem: true, name: true } },
+        user: { select: { email: true, name: true } },
+      },
+      where: {
+        id: input.membershipId,
+        organizationId: input.organizationId,
+        status: "DISABLED",
+      },
+    });
+    if (!membership) {
+      throw new AccessControlError("MEMBERSHIP_NOT_FOUND");
+    }
+    // Only removable members can be restored, so never an Owner.
+    if (isSystemOwnerRole(membership.role)) {
+      throw new AccessControlError("OWNER_CANNOT_BE_REMOVED");
+    }
+    await transaction.membership.update({
+      data: { status: "ACTIVE" },
+      where: { id: membership.id },
+    });
+    await transaction.auditLog.create({
+      data: {
+        action: "member.restored",
+        actorId: input.actorId,
+        metadata: { email: membership.user.email, name: membership.user.name },
+        organizationId: input.organizationId,
+        targetId: membership.id,
+        targetType: "Membership",
+      },
+    });
+  });
+
+/** How long audit events are kept. */
+export const AUDIT_LOG_RETENTION_DAYS = 400;
+
+/** Deletes audit events older than the retention period. */
+export const purgeExpiredAuditLogs = async (now = new Date()) => {
+  const before = new Date(
+    now.getTime() - AUDIT_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  );
+  const result = await prisma.auditLog.deleteMany({
+    where: { createdAt: { lt: before } },
+  });
+  return result.count;
 };

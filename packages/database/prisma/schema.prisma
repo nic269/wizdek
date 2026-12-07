@@ -114,11 +114,14 @@ model Verification {
 }
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                   String    @id @default(cuid())
+  name                 String
+  slug                 String    @unique
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  /// When the organization and everything in it is deleted; null while not
+  /// scheduled. Owners can cancel until then.
+  deletionScheduledFor DateTime?
 
   memberships               Membership[]
   roles                     Role[]
@@ -138,6 +141,7 @@ model Organization {
   codeFunctionRuns          CodeFunctionRun[]
   codeFunctionGlobalEnvVars CodeFunctionGlobalEnvVar[]
 
+  @@index([deletionScheduledFor])
   @@map("organization")
 }
 
