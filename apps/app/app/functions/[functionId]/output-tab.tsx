@@ -1,15 +1,12 @@
 "use client";
 
-import {
-  Button,
-  CopyAction,
-  ErrorAlert,
-  InlineAlert,
-  Square,
-  StatusBadge,
-} from "@repo/design-system";
-import { useEffect, useRef } from "react";
+import { CopyAction, cn, ErrorAlert } from "@repo/design-system";
+import { Fragment, useEffect, useRef } from "react";
 import { formatDateTime } from "../../lib/format";
+import { actionLabel } from "./action-form";
+import { type LogLine, logLines } from "./log-lines";
+import { RUN_STATUS, TRIGGER_LABELS } from "./run-status";
+import type { CodeFunction } from "./use-function-editor";
 import type { FunctionRunState } from "./use-function-run";
 
 /** "850 ms", "12.4 s" or "3 m 05 s". */
@@ -27,23 +24,73 @@ export const formatRunDuration = (ms: number | null) => {
   return `${Math.floor(seconds / 60)} m ${String(seconds % 60).padStart(2, "0")} s`;
 };
 
-const Fact = ({ label, value }: { label: string; value: string }) => (
-  <div className="min-w-0">
-    <dt className="text-muted-foreground text-xs">{label}</dt>
-    <dd className="truncate text-sm font-medium tabular-nums">{value}</dd>
+const Metric = ({
+  label,
+  tone,
+  value,
+}: {
+  label: string;
+  tone?: string | undefined;
+  value: string;
+}) => (
+  <div className="bg-wz-panel flex flex-col gap-0.5 px-3 py-2.5">
+    <dt className="text-wz-fg-4 text-[12px]">{label}</dt>
+    <dd className={cn("m-0 font-mono text-[15px] tabular-nums", tone)}>
+      {value}
+    </dd>
   </div>
 );
 
-/** The followed run's output, result and facts; all shown as plain text. */
+const exitTone = (code: number | null) => {
+  if (code === null) {
+    return "text-wz-fg-4";
+  }
+  if (code === 0) {
+    return "text-wz-green-2";
+  }
+  return code === 130 ? "text-wz-amber-2" : "text-wz-red-2";
+};
+
+const LogLines = ({ lines }: { lines: LogLine[] }) => (
+  <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+    {lines.map((line, index) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: output only grows, so a line keeps its index
+      <Fragment key={index}>
+        <span
+          className="text-wz-dim text-right tabular-nums select-none"
+          title={line.time === null ? undefined : formatLogTime(line.time)}
+        >
+          {line.elapsed}
+        </span>
+        <span className="break-words whitespace-pre-wrap">{line.text}</span>
+      </Fragment>
+    ))}
+  </div>
+);
+
+const formatLogTime = (time: number) =>
+  new Date(time).toLocaleTimeString(undefined, {
+    fractionalSecondDigits: 3,
+    hour: "2-digit",
+    hour12: false,
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+const SUBHEAD = "text-wz-fg-4 px-4 pt-4 pb-1.5 text-[12px]";
+const CODE_BOX =
+  "bg-wz-bg border-wz-line-1 mx-4 rounded-[10px] border px-3 py-2.5 font-mono text-[12px] leading-[1.7] break-words whitespace-pre-wrap";
+
+/** The followed run: its state, numbers, output and return value. */
 export function OutputTab({
-  canRun,
+  fn,
   state,
 }: {
-  canRun: boolean;
+  fn: CodeFunction;
   state: FunctionRunState;
 }) {
-  const { output, run } = state;
-  const outputRef = useRef<HTMLPreElement>(null);
+  const { lineTimes, output, run } = state;
+  const outputRef = useRef<HTMLDivElement>(null);
 
   // Stay at the bottom while new output arrives.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when output grows
@@ -56,68 +103,84 @@ export function OutputTab({
 
   if (!run) {
     return (
-      <p className="text-muted-foreground p-4 text-sm">
+      <div className="text-wz-fg-4 grid flex-1 place-items-center p-6 text-center">
         {state.runId
           ? "Loading the run…"
           : "Run the function to see its output here."}
-      </p>
+      </div>
     );
   }
 
+  const status = RUN_STATUS[run.status];
   const resultText =
     run.result === undefined || run.result === null
       ? null
       : JSON.stringify(run.result, null, 2);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold">Run #{run.number}</span>
-          <StatusBadge status={run.status} />
-        </div>
-        {canRun && state.isActive ? (
-          <Button
-            disabled={state.isCanceling || run.cancelRequestedAt !== null}
-            onClick={state.cancel}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            <Square className="size-3" />
-            {run.cancelRequestedAt ? "Stopping…" : "Cancel"}
-          </Button>
-        ) : null}
+    <div className="flex flex-col pb-5">
+      <div className="flex items-center gap-2 px-4 pt-3.5 pb-3 text-[13px]">
+        <span className={cn("size-[7px] rounded-full", status.dot)} />
+        <span className="font-medium">
+          {run.cancelRequestedAt && state.isActive ? "Stopping" : status.label}
+        </span>
+        <span className="text-wz-fg-4 min-w-0 truncate">
+          · Run #{run.number} · {actionLabel(fn, run.actionKey)} ·{" "}
+          {TRIGGER_LABELS[run.trigger]}
+        </span>
       </div>
-      <dl className="grid grid-cols-3 gap-3">
-        {run.actionKey ? <Fact label="Action" value={run.actionKey} /> : null}
-        <Fact label="Duration" value={formatRunDuration(run.durationMs)} />
-        <Fact
+      <dl className="bg-wz-line-2 border-wz-line-2 mx-4 my-0 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border">
+        <Metric
           label="Exit code"
+          tone={exitTone(run.exitCode)}
           value={run.exitCode === null ? "—" : String(run.exitCode)}
         />
-        <Fact label="Started" value={formatDateTime(run.createdAt)} />
-        {run.dbCallCount > 0 || run.shopifyCallCount > 0 ? (
-          <>
-            <Fact label="Database calls" value={String(run.dbCallCount)} />
-            <Fact label="Shopify calls" value={String(run.shopifyCallCount)} />
-          </>
-        ) : null}
+        <Metric label="Duration" value={formatRunDuration(run.durationMs)} />
+        <Metric label="Shopify calls" value={String(run.shopifyCallCount)} />
+        <Metric label="Database calls" value={String(run.dbCallCount)} />
       </dl>
-      {state.error ? <ErrorAlert message={state.error} /> : null}
+      <span className="text-wz-fg-4 px-4 pt-2 text-[12px]">
+        Started {formatDateTime(run.createdAt)}
+      </span>
+      {state.error ? (
+        <ErrorAlert className="mx-4 mt-3" message={state.error} />
+      ) : null}
       {run.error ? (
-        <InlineAlert title="Error" tone="danger">
-          <span className="font-mono text-xs whitespace-pre-wrap">
-            {run.error}
+        <>
+          <div className={SUBHEAD}>Error</div>
+          <pre className={cn(CODE_BOX, "text-wz-red-2 my-0")}>{run.error}</pre>
+        </>
+      ) : null}
+      <div className={SUBHEAD}>Logs</div>
+      <div
+        aria-live="polite"
+        className={cn(
+          CODE_BOX,
+          "text-wz-fg-2 my-0 max-h-[320px] min-h-16 overflow-auto"
+        )}
+        data-testid="run-output"
+        ref={outputRef}
+        role="log"
+      >
+        {output && lineTimes.length > 0 ? (
+          <LogLines lines={logLines(output, lineTimes, run.startedAt)} />
+        ) : null}
+        {output && lineTimes.length === 0 ? output : null}
+        {output ? null : (
+          <span className={cn("text-wz-fg-4", state.isActive && "wz-pulse")}>
+            {state.isActive ? "Waiting for output…" : "No output."}
           </span>
-        </InlineAlert>
+        )}
+      </div>
+      {run.outputTruncated ? (
+        <p className="text-wz-fg-4 mx-4 mt-1.5 mb-0 text-[12px]">
+          The output was cut off at the size limit; the rest was not kept.
+        </p>
       ) : null}
       {resultText === null ? null : (
-        <section className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
-              Return value
-            </h3>
+        <>
+          <div className="text-wz-fg-4 flex items-center justify-between pt-4 pr-3 pb-1.5 pl-4 text-[12px]">
+            Return value
             <CopyAction
               iconOnly
               label="Copy return value"
@@ -125,30 +188,16 @@ export function OutputTab({
             />
           </div>
           <pre
-            className="rounded-menu border-border bg-sunken max-h-[240px] overflow-auto border p-3 font-mono text-xs break-words whitespace-pre-wrap"
+            className={cn(
+              CODE_BOX,
+              "text-wz-fg-2 my-0 max-h-[240px] overflow-auto"
+            )}
             data-testid="run-result"
           >
             {resultText}
           </pre>
-        </section>
+        </>
       )}
-      <section className="flex min-h-[160px] flex-1 flex-col gap-1.5">
-        <h3 className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
-          Output
-        </h3>
-        <pre
-          className="rounded-menu border-border bg-sunken min-h-0 flex-1 overflow-auto border p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap"
-          data-testid="run-output"
-          ref={outputRef}
-        >
-          {output || (state.isActive ? "Waiting for output…" : "No output.")}
-        </pre>
-        {run.outputTruncated ? (
-          <p className="text-muted-foreground text-xs">
-            The output was cut off at the size limit; the rest was not kept.
-          </p>
-        ) : null}
-      </section>
     </div>
   );
 }

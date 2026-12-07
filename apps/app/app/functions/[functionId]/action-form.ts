@@ -42,3 +42,14 @@ export function paramsToSend(
     })
   );
 }
+
+/** "Tag order" for an action's key, "main" for the main entry point. */
+export function actionLabel(
+  fn: Pick<CodeFunction, "actions">,
+  key: string | null
+) {
+  if (!key) {
+    return "main";
+  }
+  return fn.actions.find((action) => action.key === key)?.label ?? key;
+}

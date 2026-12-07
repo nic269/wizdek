@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Functions" };
 
 export default function FunctionsPage() {
   return (
-    <AppShellLayout>
+    <AppShellLayout width="full">
       <Suspense>
         <FunctionsList />
       </Suspense>

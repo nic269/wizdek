@@ -1,32 +1,26 @@
 "use client";
 
+import { getApiErrorMessage } from "@repo/api/client";
 import {
   Button,
-  EmptyState,
-  ErrorAlert,
-  notifyAction,
-  PageHeader,
+  ChevronRight,
+  cn,
+  KeyRound,
+  PageFrame,
+  PageTitle,
   Plus,
   ReadOnlyBanner,
-  Settings,
-  SkeletonRows,
+  ShellHeader,
   SquareCode,
-  StatusBadge,
+  StateCard,
+  TriangleAlert,
 } from "@repo/design-system";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/design-system/components/ui/table";
 import { RUNTIME_LABELS } from "@repo/functions/definition";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
-import { formatRelative, formatWhen } from "../lib/format";
+import { formatRelative } from "../lib/format";
 import { usePermissions } from "../lib/permissions";
 import {
   type FunctionListItem,
@@ -34,89 +28,97 @@ import {
   useFunctionsStatus,
 } from "../lib/queries";
 import { GlobalSettingsDrawer } from "./global-settings-drawer";
-import { NewFunctionDialog } from "./new-function-dialog";
+import { NewFunctionDrawer } from "./new-function-drawer";
 import { FunctionsNotEnabled, RunnerUnreachable } from "./not-enabled";
 
-const COLUMNS = "minmax(260px,2fr) minmax(220px,1.4fr) 140px";
+const GRID =
+  "grid grid-cols-[minmax(0,2fr)_170px_minmax(0,1.3fr)_minmax(0,1fr)_60px] gap-3";
 
-const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
-  const router = useRouter();
-  const href = `/functions/${fn.id}`;
-  return (
-    <TableRow
-      className="cursor-pointer"
-      data-testid={`function-row-${fn.id}`}
-      onClick={() => router.push(href)}
-    >
-      <TableCell className="h-[62px]">
-        <div className="flex min-w-0 items-center gap-[11px]">
-          <span className="bg-sunken text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[7px] shadow-[inset_0_0_0_1px_var(--border)]">
-            <SquareCode className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <Link
-              className="text-foreground block truncate text-sm leading-[1.3] font-semibold hover:underline"
-              href={href}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {fn.name}
-            </Link>
-            <div className="text-muted-foreground truncate text-xs leading-[1.4]">
-              {RUNTIME_LABELS[fn.runtime]}
-              {fn.description ? ` · ${fn.description}` : ""}
-            </div>
-          </div>
-        </div>
-      </TableCell>
-      <TableCell>
-        <div className="flex min-w-0 items-center gap-2">
-          {fn.lastRun ? (
-            <>
-              <StatusBadge status={fn.lastRun.status} />
-              <span className="text-muted-foreground truncate text-xs">
-                {formatRelative(fn.lastRun.createdAt)}
-              </span>
-            </>
-          ) : (
-            <StatusBadge tone="neutral">Never run</StatusBadge>
-          )}
-        </div>
-      </TableCell>
-      <TableCell className="text-muted-foreground text-sm">
-        {formatWhen(fn.updatedAt)}
-      </TableCell>
-    </TableRow>
-  );
+const DESCRIPTION =
+  "Write a script with a main function, fill in its parameters and run it — like checking an API response or fixing a batch of records.";
+
+const CRUMBS = [{ label: "Automation" }, { label: "Functions" }];
+
+type Tone = "ok" | "err" | "live" | "none";
+
+const TONES: Record<Tone, { dot: string; text: string }> = {
+  err: { dot: "bg-wz-red", text: "text-wz-red-3" },
+  live: { dot: "bg-wz-accent wz-pulse", text: "text-wz-fg-3" },
+  none: { dot: "bg-wz-faint", text: "text-wz-fg-4" },
+  ok: { dot: "bg-wz-green", text: "text-wz-fg-3" },
 };
 
-const FunctionsTable = ({
-  functions,
-  isLoading,
-}: {
-  functions: FunctionListItem[];
-  isLoading: boolean;
-}) => (
-  <Table className="min-w-[720px] table-fixed">
-    <TableHeader>
-      <TableRow>
-        <TableHead>Function</TableHead>
-        <TableHead className="w-[34%]">Last run</TableHead>
-        <TableHead className="w-[156px]">Updated</TableHead>
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {isLoading ? (
-        <TableRow className="hover:bg-transparent">
-          <TableCell className="h-auto p-0" colSpan={3}>
-            <SkeletonRows columns={COLUMNS} label="Loading functions" />
-          </TableCell>
-        </TableRow>
-      ) : (
-        functions.map((fn) => <FunctionRow fn={fn} key={fn.id} />)
+/** "Exit 0 · 1 h ago", "Running", or "Never run". */
+export const lastRunLine = (
+  run: FunctionListItem["lastRun"]
+): { text: string; tone: Tone } => {
+  if (!run) {
+    return { text: "Never run", tone: "none" };
+  }
+  const when = formatRelative(run.createdAt);
+  switch (run.status) {
+    case "QUEUED":
+      return { text: "Queued", tone: "live" };
+    case "RUNNING":
+      return { text: "Running", tone: "live" };
+    case "CANCELED":
+      return { text: `Canceled · ${when}`, tone: "none" };
+    default: {
+      const failed = run.status !== "SUCCEEDED";
+      let exit = `Exit ${run.exitCode}`;
+      if (run.exitCode === null) {
+        exit = failed ? "Failed" : "Succeeded";
+      }
+      return { text: `${exit} · ${when}`, tone: failed ? "err" : "ok" };
+    }
+  }
+};
+
+const updatedLine = (fn: FunctionListItem) => {
+  const when = formatRelative(fn.updatedAt);
+  return fn.updatedByName ? `${fn.updatedByName} · ${when}` : when;
+};
+
+const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
+  const last = lastRunLine(fn.lastRun);
+  const tone = TONES[last.tone];
+  return (
+    <Link
+      className={cn(
+        GRID,
+        "border-wz-line-1 text-wz-fg hover:bg-wz-hover focus-visible:ring-wz-accent min-h-14 items-center border-t px-4 no-underline outline-none focus-visible:ring-2 focus-visible:ring-inset"
       )}
-    </TableBody>
-  </Table>
-);
+      data-testid={`function-row-${fn.id}`}
+      href={`/functions/${fn.id}`}
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-mono text-[13px] font-medium">
+          {fn.name}
+        </span>
+        <span className="text-wz-fg-4 truncate text-[12.5px]">
+          {fn.description || "No description"}
+        </span>
+      </span>
+      <span>
+        <span className="bg-wz-raised text-wz-fg-3 inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap">
+          {RUNTIME_LABELS[fn.runtime]}
+        </span>
+      </span>
+      <span
+        className={cn("flex min-w-0 items-center gap-2 text-[13px]", tone.text)}
+      >
+        <span className={cn("size-[7px] flex-none rounded-full", tone.dot)} />
+        <span className="truncate">{last.text}</span>
+      </span>
+      <span className="text-wz-fg-4 truncate text-[13px]">
+        {updatedLine(fn)}
+      </span>
+      <span className="text-wz-fg-4 flex justify-end [&_svg]:size-4">
+        <ChevronRight aria-hidden="true" />
+      </span>
+    </Link>
+  );
+};
 
 const FunctionsReadOnlyBanner = ({ canRun }: { canRun: boolean }) => (
   <ReadOnlyBanner>
@@ -135,34 +137,81 @@ const FunctionsReadOnlyBanner = ({ canRun }: { canRun: boolean }) => (
   </ReadOnlyBanner>
 );
 
-const FunctionsEmpty = ({
+const Body = ({
+  all,
   canManage,
+  error,
+  isLoading,
   onCreate,
+  onRetry,
 }: {
+  all: FunctionListItem[];
   canManage: boolean;
+  error: unknown;
+  isLoading: boolean;
   onCreate: () => void;
-}) => (
-  <EmptyState
-    action={
-      canManage ? (
-        <Button onClick={onCreate} type="button">
-          Create your first function
-        </Button>
-      ) : undefined
-    }
-    description="Write a script with a main function, fill in its parameters and run it — like checking an API response or fixing a batch of records."
-    icon={<SquareCode />}
-    note={
-      canManage
-        ? undefined
-        : "Only people who can manage functions can create them."
-    }
-    title="No functions yet"
-  />
-);
-
-const DESCRIPTION =
-  "Small Node.js and Python scripts you write here and run on Wizdek's runner.";
+  onRetry: () => void;
+}): ReactNode => {
+  if (error) {
+    return (
+      <StateCard
+        actions={
+          <Button onClick={onRetry} variant="secondary">
+            Try again
+          </Button>
+        }
+        icon={<TriangleAlert />}
+        title="Couldn't load functions"
+      >
+        {getApiErrorMessage(error, "Runs in progress are not affected.")}
+      </StateCard>
+    );
+  }
+  if (isLoading) {
+    return (
+      <p className="text-wz-fg-4" role="status">
+        Loading functions…
+      </p>
+    );
+  }
+  if (all.length === 0) {
+    return (
+      <StateCard
+        actions={
+          canManage ? (
+            <Button onClick={onCreate}>
+              <Plus aria-hidden="true" />
+              Create your first function
+            </Button>
+          ) : null
+        }
+        icon={<SquareCode />}
+        title="No functions yet"
+      >
+        {canManage
+          ? DESCRIPTION
+          : `${DESCRIPTION} Only people who can manage functions can create them.`}
+      </StateCard>
+    );
+  }
+  return (
+    <section
+      aria-label="Functions"
+      className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border"
+    >
+      <div className={cn(GRID, "text-wz-fg-4 px-4 py-2.5 text-[12px]")}>
+        <span>Function</span>
+        <span>Runtime</span>
+        <span>Last run</span>
+        <span>Updated</span>
+        <span />
+      </div>
+      {all.map((fn) => (
+        <FunctionRow fn={fn} key={fn.id} />
+      ))}
+    </section>
+  );
+};
 
 export function FunctionsList() {
   const router = useRouter();
@@ -179,7 +228,7 @@ export function FunctionsList() {
   const canRun = can("functions:run");
   const isEnabled = status.data?.enabled ?? true;
 
-  // "Create a function" elsewhere in the app lands here with the dialog open.
+  // "Create a function" elsewhere in the app lands here with the drawer open.
   useEffect(() => {
     if (searchParams.get("new") && canManage && isEnabled) {
       setIsCreateOpen(true);
@@ -188,75 +237,62 @@ export function FunctionsList() {
   }, [canManage, isEnabled, pathname, router, searchParams]);
 
   const all = functions.data ?? [];
-  const isLoading = functions.isLoading || permissionsLoading;
 
   if (status.data && !status.data.enabled) {
     return (
-      <>
-        <PageHeader description={DESCRIPTION} title="Functions" />
+      <PageFrame>
+        <ShellHeader crumbs={CRUMBS} />
+        <PageTitle description={DESCRIPTION} title="Functions" />
         <FunctionsNotEnabled />
-      </>
+      </PageFrame>
     );
   }
 
   return (
     <>
-      <PageHeader
+      <ShellHeader
         actions={
-          <>
-            {organizationId ? (
-              <Button
-                onClick={() => setIsSettingsOpen(true)}
-                title="Variables shared by every function"
-                type="button"
-                variant="outline"
-              >
-                <Settings />
-                Global variables
-              </Button>
-            ) : null}
-            {canManage ? (
-              <Button onClick={() => setIsCreateOpen(true)} type="button">
-                <Plus />
+          organizationId ? (
+            <Button
+              className="h-8"
+              onClick={() => setIsSettingsOpen(true)}
+              variant="secondary"
+            >
+              <KeyRound aria-hidden="true" />
+              Global variables
+            </Button>
+          ) : null
+        }
+        crumbs={CRUMBS}
+      />
+      <PageFrame>
+        <PageTitle
+          actions={
+            canManage ? (
+              <Button className="h-8" onClick={() => setIsCreateOpen(true)}>
+                <Plus aria-hidden="true" />
                 New function
               </Button>
-            ) : null}
-          </>
-        }
-        description={DESCRIPTION}
-        title="Functions"
-      />
-
-      {permissionsLoading || canManage ? null : (
-        <FunctionsReadOnlyBanner canRun={canRun} />
-      )}
-      {status.data?.enabled && !status.data.reachable ? (
-        <RunnerUnreachable />
-      ) : null}
-      {functions.isError ? (
-        <ErrorAlert
-          onRetry={() =>
-            notifyAction(functions.refetch({ throwOnError: true }), {
-              error: "Could not load functions",
-              loading: "Refreshing functions…",
-              success: "Functions refreshed",
-            })
+            ) : null
           }
-          title="Couldn't load functions."
+          description={DESCRIPTION}
+          title="Functions"
         />
-      ) : null}
-
-      {!(isLoading || functions.isError) && all.length === 0 ? (
-        <FunctionsEmpty
+        {permissionsLoading || canManage ? null : (
+          <FunctionsReadOnlyBanner canRun={canRun} />
+        )}
+        {status.data?.enabled && !status.data.reachable ? (
+          <RunnerUnreachable />
+        ) : null}
+        <Body
+          all={all}
           canManage={canManage}
+          error={functions.isError ? functions.error : null}
+          isLoading={functions.isPending || permissionsLoading}
           onCreate={() => setIsCreateOpen(true)}
+          onRetry={() => functions.refetch()}
         />
-      ) : null}
-
-      {functions.isError || (!isLoading && all.length === 0) ? null : (
-        <FunctionsTable functions={all} isLoading={isLoading} />
-      )}
-
+      </PageFrame>
       {organizationId ? (
         <GlobalSettingsDrawer
           canManage={canManage}
@@ -265,7 +301,8 @@ export function FunctionsList() {
           organizationId={organizationId}
         />
       ) : null}
-      <NewFunctionDialog
+      <NewFunctionDrawer
+        existingNames={all.map((fn) => fn.name)}
         onOpenChange={setIsCreateOpen}
         open={isCreateOpen}
         organizationId={organizationId}

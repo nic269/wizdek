@@ -32,15 +32,15 @@ const replaceEditorText = async (page: Page, text: string) => {
 const createFunction = async (page: Page, name: string) => {
   await page.goto("/functions");
   await page.getByRole("button", { name: "New function" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Function name").fill(name);
-  await dialog.getByRole("button", { name: "Create function" }).click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByLabel("Name").fill(name);
+  await drawer.getByRole("button", { name: "Create and open" }).click();
   await expect(page).toHaveURL(WORKBENCH_URL_PATTERN, { timeout: 30_000 });
   await expect(editorText(page)).toContainText("main");
 };
 
 const saveButton = (page: Page) =>
-  page.getByRole("button", { exact: true, name: "Save" });
+  page.getByRole("button", { exact: true, name: "Save · ⌘S" });
 
 // The workbench with its file tree, editor and side panel is a desktop surface.
 test.skip(
@@ -112,8 +112,7 @@ test("an author writes, saves, reopens and runs a TypeScript function", async ({
     { times: 1 }
   );
   await page
-    .getByRole("button", { exact: true, name: "Run ⌘↵" })
-    .last()
+    .getByRole("button", { exact: true, name: "Save and run ⌘↵" })
     .click();
   const pending = page.locator('[data-sonner-toast][data-type="loading"]');
   try {
@@ -131,7 +130,7 @@ test("an author writes, saves, reopens and runs a TypeScript function", async ({
   await expect(page.getByTestId("run-output")).toContainText("hello");
   await expect(page.getByTestId("run-result")).toContainText('"ok": true');
 
-  await page.getByRole("button", { exact: true, name: "History" }).click();
+  await page.getByRole("tab", { exact: true, name: "History" }).click();
   await expect(page.getByTestId("history-run-1")).toContainText("Succeeded");
 
   expect(errors).toEqual([]);
@@ -173,11 +172,11 @@ test("named actions change the form, run by key and appear in Flows when enabled
   await expect(orderId).toHaveValue("order-42");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page.getByText("Run #1")).toBeVisible();
-  await expect(
-    page.getByRole("definition").filter({ hasText: "inspectOrder" })
-  ).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "History" }).click();
-  await expect(page.getByTestId("history-run-1")).toContainText("inspectOrder");
+  await expect(page.getByText("Run #1 · Inspect order")).toBeVisible();
+  await page.getByRole("tab", { exact: true, name: "History" }).click();
+  await expect(page.getByTestId("history-run-1")).toContainText(
+    "Inspect order"
+  );
   await page.getByRole("button", { exact: true, name: "Settings" }).click();
   const useInFlows = page.getByRole("checkbox", { name: "Inspect order" });
   await useInFlows.click();
@@ -273,12 +272,9 @@ test("packages from package.json install, show their log and are used by runs", 
   await page.getByText("Install log").click();
   await expect(page.getByTestId("packages-log")).not.toBeEmpty();
 
-  await page
-    .getByRole("button", { exact: true, name: "Run ⌘↵" })
-    .last()
-    .click();
+  await page.getByRole("button", { exact: true, name: "Run ⌘↵" }).click();
   await expect(page.getByText("Run #1")).toBeVisible();
-  await page.getByRole("button", { exact: true, name: "History" }).click();
+  await page.getByRole("tab", { exact: true, name: "History" }).click();
   await expect(page.getByTestId("history-run-1")).toContainText("Succeeded", {
     timeout: 30_000,
   });
@@ -304,17 +300,28 @@ test("variables, the HTTP trigger and schedules are set up from the side panel",
 
   // A variable shows by name only. Variables and triggers live in settings.
   await page.getByRole("button", { exact: true, name: "Settings" }).click();
-  await page.getByRole("button", { exact: true, name: "Variables" }).click();
+  await page.getByRole("tab", { exact: true, name: "Variables" }).click();
+  await page.getByRole("button", { name: "Add variable" }).click();
   await page.getByLabel("Variable name").fill("api_key");
   await expect(page.getByLabel("Variable name")).toHaveValue("API_KEY");
   await page.getByLabel("Variable value").fill(secret);
-  await page.getByRole("button", { name: "Save variable" }).click();
+  await page.getByRole("button", { name: "Add variable" }).click();
   await expect(page.getByTestId("env-var")).toContainText("API_KEY");
   await expect(page.getByText(secret)).toHaveCount(0);
 
+  // A plain variable shows its value.
+  await page.getByRole("button", { name: "Add variable" }).click();
+  await page.getByLabel("Variable name").fill("REGION");
+  await page.getByLabel("Variable value").fill("eu-west");
+  await page.getByRole("switch", { name: "Secret" }).click();
+  await page.getByRole("button", { name: "Add variable" }).click();
+  await expect(
+    page.getByTestId("env-var").filter({ hasText: "REGION" })
+  ).toContainText("eu-west");
+
   // The token is shown once, and calling the URL with it runs the function.
-  await page.getByRole("button", { exact: true, name: "Triggers" }).click();
-  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("tab", { exact: true, name: "Triggers" }).click();
+  await page.getByRole("switch", { name: "HTTP trigger" }).click();
   const token = (await page.getByTestId("http-token").textContent()) ?? "";
   expect(token).toMatch(TOKEN_PREFIX);
   await page.getByRole("button", { name: "Done" }).click();
@@ -344,15 +351,15 @@ test("variables, the HTTP trigger and schedules are set up from the side panel",
   const schedule = page.getByTestId("schedule");
   await expect(schedule).toContainText("0 6 * * *");
   await expect(schedule).toContainText("Asia/Ho_Chi_Minh");
-  await schedule.getByRole("checkbox", { name: "Enabled" }).click();
-  await expect(
-    schedule.getByRole("checkbox", { name: "Enabled" })
-  ).not.toBeChecked();
+  const enabled = schedule.getByRole("switch", { name: "Schedule 0 6 * * *" });
+  await expect(enabled).toBeChecked();
+  await enabled.click();
+  await expect(enabled).not.toBeChecked();
   await page.getByRole("button", { name: "Delete schedule 0 6 * * *" }).click();
   await expect(schedule).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Close settings" }).click();
-  await page.getByRole("button", { exact: true, name: "History" }).click();
+  await page.getByRole("button", { exact: true, name: "Close" }).click();
+  await page.getByRole("tab", { exact: true, name: "History" }).click();
   await expect(page.getByTestId("history-run-1")).toContainText("HTTP");
 
   expect(errors).toEqual([]);

@@ -162,7 +162,11 @@ const paramsColumnsFor = async (
 };
 
 export type CodeFunctionListItem = CodeFunctionRecord & {
-  lastRun: { createdAt: Date; status: CodeFunctionRunStatus } | null;
+  lastRun: {
+    createdAt: Date;
+    exitCode: number | null;
+    status: CodeFunctionRunStatus;
+  } | null;
 };
 
 type CodeFunctionRunStatus = Prisma.CodeFunctionRunGetPayload<object>["status"];
@@ -175,7 +179,7 @@ export const listFunctions = async (
     include: {
       runs: {
         orderBy: { number: "desc" },
-        select: { createdAt: true, status: true },
+        select: { createdAt: true, exitCode: true, status: true },
         take: 1,
       },
     },

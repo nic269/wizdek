@@ -235,7 +235,13 @@ describe("the public HTTP trigger", () => {
     });
     const listed = await call(owner, "GET", `/api/functions/${id}/env`);
     expect(listed.json.data).toEqual([
-      { name: "API_KEY", updatedAt: expect.any(String) },
+      {
+        name: "API_KEY",
+        secret: true,
+        updatedAt: expect.any(String),
+        updatedByName: "owner",
+        value: null,
+      },
     ]);
     const fn = await call(owner, "GET", `/api/functions/${id}`);
     expect(fn.json.data.httpTrigger).toEqual({

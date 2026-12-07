@@ -99,10 +99,10 @@ function GrantList({
     }
   };
   if (grants.length === 0) {
-    return <p className="text-muted-foreground text-sm">No connections yet.</p>;
+    return <p className="text-wz-fg-4 m-0 text-[13px]">No connections yet.</p>;
   }
   return (
-    <ul className="divide-border border-border divide-y rounded-md border">
+    <ul className="divide-wz-active border-wz-fill divide-y overflow-hidden rounded-[12px] border">
       {grants.map((grant) => (
         <li
           className="flex items-center justify-between gap-2 px-3 py-2"
@@ -110,8 +110,8 @@ function GrantList({
           key={grant.id}
         >
           <div className="min-w-0">
-            <p className="truncate font-mono text-sm">{grant.alias}</p>
-            <p className="text-muted-foreground truncate text-xs">
+            <p className="truncate font-mono text-[12.5px]">{grant.alias}</p>
+            <p className="text-wz-fg-4 truncate text-[12px]">
               {KIND_LABELS[grant.kind]} · {grant.resourceName ?? "Deleted"}
               {grant.detail ? ` · ${grant.detail}` : ""}
             </p>
@@ -157,7 +157,7 @@ function AddGrantForm({
   const kind = picked || kinds[0];
   if (!kind) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-wz-fg-4 m-0 text-[13px]">
         You need permission to view stores and run GraphQL mutations, or to view
         database connections, to add one.
       </p>
@@ -276,11 +276,11 @@ export function ConnectionsSection({
 
   return (
     <section
-      className="border-border space-y-3 border-t pt-4"
+      className="border-wz-active flex flex-col gap-3 border-t pt-[18px]"
       data-testid="function-connections"
     >
-      <h3 className="text-sm font-semibold">Connections</h3>
-      <p className="text-muted-foreground text-sm">
+      <h3 className="m-0 text-[13px] font-medium">Connections</h3>
+      <p className="text-wz-fg-4 m-0 text-[13px]">
         Stores and databases this function may use, whatever starts it, e.g.{" "}
         <code className="font-mono">db("analytics")</code> or{" "}
         <code className="font-mono">shopify("main-store")</code> from{" "}

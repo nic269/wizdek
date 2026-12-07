@@ -1,6 +1,7 @@
 import { Prisma, prisma } from "@repo/database";
 import { FUNCTION_LIMITS } from "../definition";
 import { FunctionsError } from "../errors";
+import { createLineTimes } from "../line-times";
 import { createOutputBuffer } from "../output-buffer";
 import { createStreamScrubber, scrubJson, scrubText } from "../redact";
 import {
@@ -102,6 +103,8 @@ export const pruneRuns = async (functionId: string): Promise<void> => {
 };
 
 export interface ExecuteOptions {
+  /** Variables whose values may stay in the stored output. */
+  plainNames?: readonly string[];
   /**
    * Installs the packages again when the runner no longer has them, and
    * resolves with the new key, or null when the install failed.
@@ -151,8 +154,9 @@ const streamRun = async (
 
 /**
  * Runs a queued run on the runner and records everything it reports. Output
- * is appended to the row about every 500 ms; the final status, result and
- * timing are written when the runner reports the exit. The values of the
+ * is appended to the row about every 500 ms, with the time each line began;
+ * the final status, result and timing are written when the runner reports
+ * the exit. The values of the
  * run's variables are scrubbed from everything stored. Never throws.
  */
 export const executeRun = async (
@@ -162,15 +166,19 @@ export const executeRun = async (
   const { runId } = request;
   const controller = new AbortController();
   const buffer = createOutputBuffer(FUNCTION_LIMITS.outputBytes);
-  const secrets = secretValuesOf(request.env);
+  const lineTimes = createLineTimes();
+  const secrets = secretValuesOf(request.env, options.plainNames);
   const scrubber = createStreamScrubber(secrets);
   let writes = Promise.resolve();
   const flush = (final = false) => {
     const text = scrubber.push(buffer.take()) + (final ? scrubber.end() : "");
-    if (text) {
+    const times = JSON.stringify(lineTimes.take());
+    if (text || times !== "[]") {
       writes = writes.then(async () => {
         await prisma.$executeRaw`
-          UPDATE "code_function_run" SET "output" = "output" || ${text}
+          UPDATE "code_function_run"
+          SET "output" = "output" || ${text},
+            "outputLineTimes" = "outputLineTimes" || ${times}::jsonb
           WHERE "id" = ${runId}`;
       });
     }
@@ -197,6 +205,9 @@ export const executeRun = async (
         controller.signal,
         (event) => {
           if (event.type === "output") {
+            if (!buffer.truncated()) {
+              lineTimes.push(event.data, Date.now());
+            }
             buffer.append(event.data);
           } else if (event.type === "exit") {
             outcome = outcomeOfExit(event);

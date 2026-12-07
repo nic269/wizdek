@@ -1,10 +1,12 @@
 "use client";
 
-import { Button, NavTabs, X } from "@repo/design-system";
+import { SegmentedControl } from "@repo/design-system";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetHeader,
   SheetTitle,
 } from "@repo/design-system/components/ui/sheet";
 import { useState } from "react";
@@ -15,10 +17,10 @@ import { VariablesTab } from "./variables-tab";
 
 type SettingsSection = "general" | "triggers" | "variables";
 
-const SECTIONS: { key: SettingsSection; label: string }[] = [
-  { key: "general", label: "General" },
-  { key: "triggers", label: "Triggers" },
-  { key: "variables", label: "Variables" },
+const SECTIONS: { label: string; value: SettingsSection }[] = [
+  { label: "General", value: "general" },
+  { label: "Triggers", value: "triggers" },
+  { label: "Variables", value: "variables" },
 ];
 
 /** The function's settings, triggers and variables, in one drawer. */
@@ -40,55 +42,44 @@ export function SettingsDrawer({
   const [section, setSection] = useState<SettingsSection>("general");
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
-      <SheetContent
-        className="gap-0 p-0 data-[side=right]:w-[calc(100%_-_1rem)] data-[side=right]:sm:max-w-[480px]"
-        showCloseButton={false}
-        side="right"
-      >
-        <div className="border-border flex shrink-0 items-start gap-3 border-b px-5 pt-4 pb-3">
-          <div className="min-w-0 flex-1">
-            <SheetTitle className="text-base leading-[1.25] font-semibold">
-              Function settings
-            </SheetTitle>
-            <SheetDescription className="truncate">{fn.name}</SheetDescription>
-          </div>
-          <Button
-            aria-label="Close settings"
-            onClick={() => onOpenChange(false)}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            <X />
-          </Button>
+      <SheetContent className="gap-0 p-0" side="right">
+        <SheetHeader className="gap-0.5 border-b-0 px-5 pb-0">
+          <SheetTitle>Function settings</SheetTitle>
+          <SheetDescription className="truncate">
+            Settings, triggers and variables for {fn.name}.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="border-wz-active flex-none border-b px-5 pt-3.5 pb-3">
+          <SegmentedControl
+            aria-label="Settings sections"
+            onValueChange={setSection}
+            options={SECTIONS}
+            value={section}
+          />
         </div>
-        <NavTabs
-          aria-label="Function settings"
-          className="shrink-0 px-5"
-          tabs={SECTIONS.map(({ key, label }) => ({
-            current: section === key,
-            key,
-            label,
-            onSelect: () => setSection(key),
-          }))}
-        />
-        {/* Positioned, so hidden form inputs scroll with the drawer. */}
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
-          {section === "general" ? (
-            <SettingsTab
-              canManage={canManage}
-              canRun={canRun}
-              editor={editor}
-              fn={fn}
-            />
-          ) : null}
-          {section === "triggers" ? (
-            <TriggersTab canManage={canManage} fn={fn} />
-          ) : null}
-          {section === "variables" ? (
-            <VariablesTab canManage={canManage} functionId={fn.id} />
-          ) : null}
-        </div>
+        {section === "general" ? (
+          <SettingsTab
+            canManage={canManage}
+            canRun={canRun}
+            editor={editor}
+            fn={fn}
+            onClose={() => onOpenChange(false)}
+          />
+        ) : (
+          // Positioned, so hidden form inputs scroll with the drawer.
+          <SheetBody className="relative p-5">
+            {section === "triggers" ? (
+              <TriggersTab canManage={canManage} fn={fn} />
+            ) : (
+              <VariablesTab
+                canManage={canManage}
+                functionId={fn.id}
+                functionName={fn.name}
+                organizationId={fn.organizationId}
+              />
+            )}
+          </SheetBody>
+        )}
       </SheetContent>
     </Sheet>
   );

@@ -5,11 +5,56 @@ import { ENV_VAR_LIMITS, envVarNameProblem } from "../definition";
 import { FunctionsError } from "../errors";
 import { type FunctionScope, getFunction } from "./functions";
 
-/** What the API shows of a variable: never its value. */
+/** What the API shows of a variable: a secret's value never. */
 export interface EnvVarSummary {
   name: string;
+  secret: boolean;
   updatedAt: Date;
+  /** Who set the current value, when known. */
+  updatedById: string | null;
+  /** A plain variable's value; null for a secret. */
+  value: string | null;
 }
+
+const SUMMARY_SELECT = {
+  name: true,
+  secret: true,
+  updatedAt: true,
+  updatedById: true,
+  valueEncrypted: true,
+} as const;
+
+const summaryOf = ({
+  valueEncrypted,
+  ...row
+}: {
+  name: string;
+  secret: boolean;
+  updatedAt: Date;
+  updatedById: string | null;
+  valueEncrypted: string;
+}): EnvVarSummary => ({
+  ...row,
+  value: row.secret ? null : decryptSecret(valueEncrypted),
+});
+
+/**
+ * Whether a set leaves the variable secret: a new one is secret unless asked
+ * otherwise, an existing one keeps its kind. A secret never becomes plain,
+ * since that would show a value that was meant to stay hidden.
+ */
+const secretAfterSet = (
+  existing: { secret: boolean } | null,
+  secret: boolean | undefined
+): boolean => {
+  if (existing?.secret && secret === false) {
+    throw new FunctionsError(
+      "INVALID_ENV_VAR",
+      "A secret can't be made plain. Delete it and add it again as a plain variable."
+    );
+  }
+  return secret ?? existing?.secret ?? true;
+};
 
 const envVarNotFound = () =>
   new FunctionsError("ENV_VAR_NOT_FOUND", "Variable not found.");
@@ -35,16 +80,22 @@ export const listEnvVars = async (
   scope: FunctionScope
 ): Promise<EnvVarSummary[]> => {
   const fn = await getFunction(scope);
-  return prisma.codeFunctionEnvVar.findMany({
+  const rows = await prisma.codeFunctionEnvVar.findMany({
     orderBy: { name: "asc" },
-    select: { name: true, updatedAt: true },
+    select: SUMMARY_SELECT,
     where: { functionId: fn.id },
   });
+  return rows.map(summaryOf);
 };
 
 /** Creates or replaces a variable; the value is stored encrypted. */
 export const setEnvVar = async (
-  input: FunctionScope & { actorId: string; name: string; value: string }
+  input: FunctionScope & {
+    actorId: string;
+    name: string;
+    secret?: boolean | undefined;
+    value: string;
+  }
 ): Promise<EnvVarSummary> => {
   assertValidEnvVar(input.name, input.value);
   const fn = await getFunction(input);
@@ -52,9 +103,10 @@ export const setEnvVar = async (
   return prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT 1 FROM "code_function" WHERE "id" = ${fn.id} FOR UPDATE`;
     const existing = await db.codeFunctionEnvVar.findUnique({
-      select: { id: true },
+      select: { secret: true },
       where: { functionId_name: { functionId: fn.id, name: input.name } },
     });
+    const secret = secretAfterSet(existing, input.secret);
     if (!existing) {
       const count = await db.codeFunctionEnvVar.count({
         where: { functionId: fn.id },
@@ -70,22 +122,28 @@ export const setEnvVar = async (
       create: {
         functionId: fn.id,
         name: input.name,
+        secret,
         updatedById: input.actorId,
         valueEncrypted,
       },
-      select: { name: true, updatedAt: true },
-      update: { updatedById: input.actorId, valueEncrypted },
+      select: SUMMARY_SELECT,
+      update: { secret, updatedById: input.actorId, valueEncrypted },
       where: { functionId_name: { functionId: fn.id, name: input.name } },
     });
     await recordFunctionAudit(db, {
       action: "function.env.set",
       actorId: input.actorId,
-      metadata: { created: !existing, name: fn.name, variable: input.name },
+      metadata: {
+        created: !existing,
+        name: fn.name,
+        secret,
+        variable: input.name,
+      },
       organizationId: fn.organizationId,
       targetId: fn.id,
       targetType: "CodeFunction",
     });
-    return saved;
+    return summaryOf(saved);
   });
 };
 
@@ -112,14 +170,16 @@ export const deleteEnvVar = async (
 };
 
 /** An organization's global variable names, alphabetically. */
-export const listGlobalEnvVars = (
+export const listGlobalEnvVars = async (
   organizationId: string
-): Promise<EnvVarSummary[]> =>
-  prisma.codeFunctionGlobalEnvVar.findMany({
+): Promise<EnvVarSummary[]> => {
+  const rows = await prisma.codeFunctionGlobalEnvVar.findMany({
     orderBy: { name: "asc" },
-    select: { name: true, updatedAt: true },
+    select: SUMMARY_SELECT,
     where: { organizationId },
   });
+  return rows.map(summaryOf);
+};
 
 /**
  * Creates or replaces a variable every function of the organization reads;
@@ -129,6 +189,7 @@ export const setGlobalEnvVar = async (input: {
   actorId: string;
   name: string;
   organizationId: string;
+  secret?: boolean | undefined;
   value: string;
 }): Promise<EnvVarSummary> => {
   assertValidEnvVar(input.name, input.value);
@@ -137,9 +198,10 @@ export const setGlobalEnvVar = async (input: {
   const saved = await prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT 1 FROM "organization" WHERE "id" = ${organizationId} FOR UPDATE`;
     const existing = await db.codeFunctionGlobalEnvVar.findUnique({
-      select: { id: true },
+      select: { secret: true },
       where: { organizationId_name: { name: input.name, organizationId } },
     });
+    const secret = secretAfterSet(existing, input.secret);
     if (!existing) {
       const count = await db.codeFunctionGlobalEnvVar.count({
         where: { organizationId },
@@ -155,24 +217,25 @@ export const setGlobalEnvVar = async (input: {
       create: {
         name: input.name,
         organizationId,
+        secret,
         updatedById: input.actorId,
         valueEncrypted,
       },
-      select: { name: true, updatedAt: true },
-      update: { updatedById: input.actorId, valueEncrypted },
+      select: SUMMARY_SELECT,
+      update: { secret, updatedById: input.actorId, valueEncrypted },
       where: { organizationId_name: { name: input.name, organizationId } },
     });
     await recordFunctionAudit(db, {
       action: "function.global_env.set",
       actorId: input.actorId,
-      metadata: { created: !existing, variable: input.name },
+      metadata: { created: !existing, secret, variable: input.name },
       organizationId,
       targetId: organizationId,
       targetType: "Organization",
     });
     return row;
   });
-  return saved;
+  return summaryOf(saved);
 };
 
 export const deleteGlobalEnvVar = async (input: {
@@ -199,24 +262,20 @@ export const deleteGlobalEnvVar = async (input: {
   });
 };
 
-const decrypted = (rows: { name: string; valueEncrypted: string }[]) =>
-  Object.fromEntries(
-    rows.map(({ name, valueEncrypted }) => [
-      name,
-      decryptSecret(valueEncrypted),
-    ])
-  );
-
 /**
  * The variables for one run, decrypted: the organization's global variables,
  * then the function's own, which take the place of a global one of the same
- * name. Never store the result.
+ * name. `plainNames` are the ones whose values need not be scrubbed from
+ * what the run stores. Never store the variables.
  */
 export const loadEnvForRun = async (fn: {
   id: string;
   organizationId: string;
-}): Promise<Record<string, string>> => {
-  const select = { name: true, valueEncrypted: true } as const;
+}): Promise<{
+  plainNames: string[];
+  variables: Record<string, string>;
+}> => {
+  const select = { name: true, secret: true, valueEncrypted: true } as const;
   const [globals, own] = await Promise.all([
     prisma.codeFunctionGlobalEnvVar.findMany({
       select,
@@ -227,5 +286,14 @@ export const loadEnvForRun = async (fn: {
       where: { functionId: fn.id },
     }),
   ]);
-  return { ...decrypted(globals), ...decrypted(own) };
+  const winners = new Map(
+    [...globals, ...own].map((row) => [row.name, row] as const)
+  );
+  const rows = [...winners.values()];
+  return {
+    plainNames: rows.filter((row) => !row.secret).map((row) => row.name),
+    variables: Object.fromEntries(
+      rows.map((row) => [row.name, decryptSecret(row.valueEncrypted)])
+    ),
+  };
 };

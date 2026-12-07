@@ -2,18 +2,25 @@
 
 import {
   Button,
-  ChevronDown,
+  Check,
   cn,
+  Dock,
+  DockButton,
+  DockSeparator,
   ErrorAlert,
+  LoaderCircle,
   Lock,
   notifyAction,
   PanelLeft,
   PanelRight,
   Play,
+  Save,
   Settings,
   ShellHeader,
   Shimmer,
   Square,
+  TriangleAlert,
+  WandSparkles,
 } from "@repo/design-system";
 import {
   Dialog,
@@ -23,30 +30,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@repo/design-system/components/ui/dropdown-menu";
 import { RUNTIME_LABELS } from "@repo/functions/definition";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  actionOptions,
-  actionSchema,
-  paramsToSend,
-  selectedActionKey,
-} from "./action-form";
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { actionSchema, paramsToSend, selectedActionKey } from "./action-form";
 import { EditorTabs } from "./editor-tabs";
 import { FileTree } from "./file-tree";
 import { FileTreeResizer } from "./file-tree-resizer";
 import { HistoryTab } from "./history-tab";
-import { OutputTab } from "./output-tab";
+import { formatRunDuration, OutputTab } from "./output-tab";
 import { PackagesStatus } from "./packages-status";
 import { RunTab } from "./run-tab";
 import { SettingsDrawer } from "./settings-drawer";
@@ -57,6 +57,9 @@ import {
   useWorkbenchLayout,
   type WorkbenchLayoutState,
 } from "./use-workbench-layout";
+
+/** Files Monaco can format: TypeScript, JavaScript and JSON. */
+const FORMATTABLE = /\.(m?[jt]s|json)$/;
 
 // Monaco needs the browser.
 const CodeEditor = dynamic(() => import("./code-editor"), {
@@ -120,186 +123,328 @@ const ConflictDialog = ({ editor }: { editor: FunctionEditor }) => (
 const packagesAllowRun = (fn: FunctionEditor["fn"]) =>
   fn?.depsStatus !== "BUILDING" && fn?.depsStatus !== "FAILED";
 
-/** Runs the chosen action; with more than one, a menu picks which. */
-const RunButton = ({
-  actionKey,
+const RESULT_MS = 3000;
+
+/** Seconds since a time, ticking while `active`. */
+const useElapsed = (
+  since: Date | string | null | undefined,
+  active: boolean
+) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [active]);
+  if (!(active && since)) {
+    return null;
+  }
+  return Math.max(0, (now - new Date(since).getTime()) / 1000);
+};
+
+/** The run's outcome for a few seconds after it ends, else null. */
+const useJustFinished = (run: FunctionRunState) => {
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const wasActive = useRef(false);
+  const finished = run.run;
+  const runId = finished?.id ?? null;
+  useEffect(() => {
+    if (run.isActive) {
+      wasActive.current = true;
+      setShownFor(null);
+    } else if (wasActive.current && runId) {
+      wasActive.current = false;
+      setShownFor(runId);
+    }
+  }, [run.isActive, runId]);
+  useEffect(() => {
+    if (!shownFor) {
+      return;
+    }
+    const timer = setTimeout(() => setShownFor(null), RESULT_MS);
+    return () => clearTimeout(timer);
+  }, [shownFor]);
+  return shownFor && finished?.id === shownFor ? finished : null;
+};
+
+const resultLabel = (run: NonNullable<FunctionRunState["run"]>) => {
+  if (run.status === "CANCELED") {
+    return "Canceled";
+  }
+  const duration =
+    run.durationMs === null ? "" : ` · ${formatRunDuration(run.durationMs)}`;
+  if (run.exitCode === null) {
+    return `${run.status === "SUCCEEDED" ? "Succeeded" : "Failed"}${duration}`;
+  }
+  return `Exit ${run.exitCode}${duration}`;
+};
+
+/** The dock's main button: run, then how the run is going, then its result. */
+const RunDockButton = ({
   disabled,
   editor,
-  onActionChange,
+  isDirty,
   onRun,
+  run,
 }: {
-  actionKey: string;
   disabled: boolean;
   editor: FunctionEditor;
-  onActionChange: (key: string) => void;
+  isDirty: boolean;
   onRun: () => void;
+  run: FunctionRunState;
 }) => {
-  const options = editor.fn ? actionOptions(editor.fn) : [];
-  const current = options.find((option) => option.value === actionKey);
-  const runButton = (
+  const elapsed = useElapsed(
+    run.run?.startedAt ?? run.run?.createdAt,
+    run.isActive
+  );
+  const finished = useJustFinished(run);
+  let content: ReactNode;
+  let key = "idle";
+  if (editor.isSaving) {
+    key = "saving";
+    content = (
+      <>
+        <LoaderCircle aria-hidden="true" className="animate-spin" />
+        Saving…
+      </>
+    );
+  } else if (run.isStarting) {
+    key = "starting";
+    content = (
+      <>
+        <LoaderCircle aria-hidden="true" className="animate-spin" />
+        Starting run…
+      </>
+    );
+  } else if (run.isActive) {
+    key = "running";
+    content = (
+      <>
+        <LoaderCircle aria-hidden="true" className="animate-spin" />
+        {run.run?.cancelRequestedAt
+          ? "Stopping…"
+          : `Running ${(elapsed ?? 0).toFixed(1)} s`}
+      </>
+    );
+  } else if (finished) {
+    key = "done";
+    const ok = finished.status === "SUCCEEDED";
+    content = (
+      <>
+        {ok ? (
+          <Check aria-hidden="true" className="text-wz-green-2" />
+        ) : (
+          <TriangleAlert aria-hidden="true" className="text-wz-red-2" />
+        )}
+        {resultLabel(finished)}
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <Play aria-hidden="true" className="size-[13px]" />
+        {isDirty ? "Save and run" : "Run"}
+        <kbd className="text-wz-dim rounded-[4px] px-[5px] font-[inherit] text-[11px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--wz-shadow)_15%,transparent)]">
+          ⌘↵
+        </kbd>
+      </>
+    );
+  }
+  return (
     <Button
+      aria-busy={key !== "idle" && key !== "done"}
       aria-keyshortcuts="Meta+Enter"
-      className={cn("h-8 text-sm", options.length > 1 && "rounded-r-none")}
+      className="h-9 min-w-[164px] rounded-[10px] pr-2.5 pl-3 tabular-nums"
       disabled={disabled}
       onClick={onRun}
       type="button"
     >
-      <Play className="size-[13px]" />
-      Run
-      {current && options.length > 1 ? (
-        <span className="hidden max-w-[160px] truncate font-normal opacity-80 xl:inline">
-          · {current.label}
-        </span>
-      ) : null}
-      <kbd className="text-xs font-medium opacity-70">⌘↵</kbd>
+      <span className="wz-swap gap-1.5" key={key}>
+        {content}
+      </span>
     </Button>
-  );
-  if (options.length < 2) {
-    return runButton;
-  }
-  return (
-    <div className="flex">
-      {runButton}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label="Choose the action to run"
-              className="border-l-background/25 h-8 rounded-l-none border-l px-2"
-              disabled={disabled}
-              type="button"
-            />
-          }
-        >
-          <ChevronDown className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          <DropdownMenuRadioGroup
-            onValueChange={(value) => onActionChange(String(value))}
-            value={actionKey}
-          >
-            <DropdownMenuLabel>Action to run</DropdownMenuLabel>
-            {options.map((option) => (
-              <DropdownMenuRadioItem key={option.value} value={option.value}>
-                <span className="truncate">{option.label}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
   );
 };
 
-/** Shows or hides the file tree and the run panel. */
-const PaneToggles = ({ layout }: { layout: WorkbenchLayoutState }) => (
-  <div className="flex">
-    <Button
-      aria-label={layout.showFiles ? "Hide files" : "Show files"}
-      aria-pressed={layout.showFiles}
-      className="rounded-r-none"
-      onClick={layout.toggleFiles}
-      size="icon"
-      title={layout.showFiles ? "Hide files" : "Show files"}
-      type="button"
-      variant="outline"
-    >
-      <PanelLeft className="size-4" />
-    </Button>
-    <Button
-      aria-label={layout.showPanel ? "Hide run panel" : "Show run panel"}
-      aria-pressed={layout.showPanel}
-      className="-ml-px rounded-l-none"
-      onClick={layout.togglePanel}
-      size="icon"
-      title={layout.showPanel ? "Hide run panel" : "Show run panel"}
-      type="button"
-      variant="outline"
-    >
-      <PanelRight className="size-4" />
-    </Button>
-  </div>
-);
-
-const HeaderActions = ({
-  actionKey,
+/** The floating tools under the editor: run, stop, save, format, panes. */
+const EditorDock = ({
+  canFormat,
   canManage,
   canRun,
   editor,
   layout,
-  onActionChange,
-  onOpenSettings,
+  onFormat,
   onRun,
   onSave,
   run,
 }: {
-  actionKey: string;
-  layout: WorkbenchLayoutState;
+  canFormat: boolean;
   canManage: boolean;
   canRun: boolean;
   editor: FunctionEditor;
-  onActionChange: (key: string) => void;
-  onOpenSettings: () => void;
+  layout: WorkbenchLayoutState;
+  onFormat: () => void;
   onRun: () => void;
   onSave: () => void;
   run: FunctionRunState;
 }) => (
-  <>
-    <PaneToggles layout={layout} />
-    {canManage ? (
-      <Button
-        aria-keyshortcuts="Meta+S"
-        aria-label={editor.isSaving ? "Saving" : "Save"}
-        className={cn(
-          "h-8 text-sm",
-          !editor.isDirty && "text-muted-foreground"
-        )}
-        disabled={editor.isSaving || !editor.isDirty}
-        onClick={onSave}
-        type="button"
-        variant="outline"
-      >
-        {editor.isSaving ? "Saving…" : "Save"}
-        <kbd className="text-muted-foreground text-xs font-medium tabular-nums">
-          ⌘S
-        </kbd>
-      </Button>
-    ) : null}
-    <Button
-      aria-label="Settings"
-      onClick={onOpenSettings}
-      size="icon"
-      title="Settings, triggers and variables"
-      type="button"
-      variant="outline"
-    >
-      <Settings className="size-4" />
-    </Button>
-    {canRun && run.isActive ? (
-      <Button
-        className="h-8 text-sm"
-        disabled={run.isCanceling || Boolean(run.run?.cancelRequestedAt)}
-        onClick={run.cancel}
-        type="button"
-        variant="outline"
-      >
-        <Square className="size-3" />
-        Cancel
-      </Button>
-    ) : null}
-    {canRun && !run.isActive ? (
-      <RunButton
-        actionKey={actionKey}
+  <Dock
+    aria-label="Editor tools"
+    className="absolute inset-x-0 bottom-4 z-10 mx-auto"
+  >
+    {canRun ? (
+      <RunDockButton
         disabled={
-          run.isStarting || editor.isSaving || !packagesAllowRun(editor.fn)
+          run.isStarting ||
+          run.isActive ||
+          editor.isSaving ||
+          !packagesAllowRun(editor.fn)
         }
         editor={editor}
-        onActionChange={onActionChange}
+        isDirty={editor.isDirty && canManage}
         onRun={onRun}
+        run={run}
       />
     ) : null}
-  </>
+    {canRun && run.isActive ? (
+      <DockButton
+        danger
+        disabled={run.isCanceling || Boolean(run.run?.cancelRequestedAt)}
+        label="Stop run"
+        onClick={run.cancel}
+      >
+        <Square />
+      </DockButton>
+    ) : null}
+    {canRun ? <DockSeparator /> : null}
+    {canManage ? (
+      <DockButton
+        disabled={editor.isSaving || !editor.isDirty}
+        label="Save · ⌘S"
+        onClick={onSave}
+      >
+        <Save />
+      </DockButton>
+    ) : null}
+    {canManage ? (
+      <DockButton disabled={!canFormat} label="Format" onClick={onFormat}>
+        <WandSparkles />
+      </DockButton>
+    ) : null}
+    <DockButton
+      label={layout.showFiles ? "Hide files" : "Show files"}
+      onClick={layout.toggleFiles}
+      pressed={layout.showFiles}
+    >
+      <PanelLeft />
+    </DockButton>
+    <DockButton
+      label={layout.showPanel ? "Hide run panel" : "Show run panel"}
+      onClick={layout.togglePanel}
+      pressed={layout.showPanel}
+    >
+      <PanelRight />
+    </DockButton>
+  </Dock>
 );
+
+const DEPS_CHIPS = {
+  BUILDING: {
+    className:
+      "text-wz-amber-2 bg-[color-mix(in_srgb,var(--wz-amber)_12%,transparent)]",
+    dot: "bg-wz-amber wz-pulse",
+    label: "Installing packages",
+  },
+  FAILED: {
+    className:
+      "text-wz-red-3 bg-[color-mix(in_srgb,var(--wz-red)_12%,transparent)]",
+    dot: "bg-wz-red",
+    label: "Packages failed",
+  },
+  READY: {
+    className:
+      "text-wz-green-3 bg-[color-mix(in_srgb,var(--wz-green)_12%,transparent)]",
+    dot: "bg-wz-green",
+    label: "Ready",
+  },
+} as const;
+
+const CHIP =
+  "inline-flex h-5 items-center gap-1.5 rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap";
+
+/** Whether runs can start, and whether this person may edit. */
+const HeaderChips = ({
+  canManage,
+  fn,
+}: {
+  canManage: boolean;
+  fn: NonNullable<FunctionEditor["fn"]>;
+}) => {
+  const chip = DEPS_CHIPS[fn.depsStatus === "NONE" ? "READY" : fn.depsStatus];
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className={cn(CHIP, chip.className)}>
+        <span className={cn("size-1.5 rounded-full", chip.dot)} />
+        {chip.label}
+      </span>
+      <span className={cn(CHIP, "bg-wz-raised text-wz-fg-3")}>
+        {RUNTIME_LABELS[fn.runtime]}
+      </span>
+      {canManage ? null : (
+        <span className={cn(CHIP, "bg-wz-raised text-wz-fg-3")}>
+          <Lock aria-hidden="true" className="size-[11px]" />
+          Read-only
+        </span>
+      )}
+    </span>
+  );
+};
+
+/** "Unsaved · 2 files" or "Saved", then the settings button. */
+const HeaderActions = ({
+  canManage,
+  editor,
+  onOpenSettings,
+}: {
+  canManage: boolean;
+  editor: FunctionEditor;
+  onOpenSettings: () => void;
+}) => {
+  const count = editor.dirtyPaths.size;
+  return (
+    <>
+      {canManage ? (
+        <span
+          className="text-wz-fg-4 inline-flex items-center gap-1.5 text-[12px]"
+          role="status"
+        >
+          {count > 0 ? (
+            <span className="wz-swap gap-1.5" key="dirty">
+              <span className="bg-wz-amber size-1.5 rounded-full" />
+              Unsaved · {count} {count === 1 ? "file" : "files"}
+            </span>
+          ) : (
+            <span className="wz-swap gap-1.5" key="clean">
+              <Check aria-hidden="true" className="size-3.5" />
+              Saved
+            </span>
+          )}
+        </span>
+      ) : null}
+      <Button
+        className="h-8 gap-2 pr-3 pl-2.5"
+        onClick={onOpenSettings}
+        type="button"
+        variant="secondary"
+      >
+        <Settings aria-hidden="true" />
+        Settings
+      </Button>
+    </>
+  );
+};
 
 export function FunctionWorkbench({
   canManage,
@@ -310,6 +455,7 @@ export function FunctionWorkbench({
   const run = useFunctionRun(functionId);
   const [tab, setTab] = useState<SidePanelTab>("run");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [formatRequest, setFormatRequest] = useState(0);
   const layout = useWorkbenchLayout();
   const { openPanel } = layout;
   /** Shows a panel tab, opening the panel if it was hidden. */
@@ -478,51 +624,28 @@ export function FunctionWorkbench({
       <ShellHeader
         actions={
           <HeaderActions
-            actionKey={actionKey}
             canManage={canManage}
-            canRun={canRun}
             editor={editor}
-            layout={layout}
-            onActionChange={(key) => {
-              setRequestedAction(key);
-              showTab("run");
-            }}
             onOpenSettings={() => setSettingsOpen(true)}
-            onRun={startRun}
-            onSave={saveFiles}
-            run={run}
           />
         }
         crumbs={[
-          { label: "Automation" },
           { href: "/functions", label: "Functions" },
           {
             label: (
-              <h1 className="text-foreground truncate text-sm font-[550]">
+              <h1 className="m-0 truncate font-mono text-[13px] font-medium">
                 {fn.name}
               </h1>
             ),
           },
         ]}
-        lead={
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="border-input text-foreground-2 inline-flex h-[22px] items-center rounded-full border px-2 text-xs font-medium">
-              {RUNTIME_LABELS[fn.runtime]}
-            </span>
-            {canManage ? null : (
-              <span className="border-input text-foreground-2 inline-flex h-[22px] items-center gap-[5px] rounded-full border px-2 text-xs font-medium">
-                <Lock className="size-[11px]" />
-                Read-only
-              </span>
-            )}
-          </div>
-        }
+        lead={<HeaderChips canManage={canManage} fn={fn} />}
         linkComponent={Link}
       />
 
       {editor.error ? (
         <ErrorAlert
-          className="m-3 mb-0"
+          className="m-3 mb-0 flex-none"
           message={editor.error}
           title="Not saved."
         />
@@ -531,7 +654,7 @@ export function FunctionWorkbench({
       <div className="flex min-h-0 flex-1">
         {layout.showFiles ? (
           <div
-            className="border-border bg-card relative flex flex-none flex-col border-r"
+            className="border-wz-line-1 relative flex flex-none flex-col border-r"
             style={{ width: layout.filesWidth }}
           >
             <FileTree canManage={canManage} editor={editor} />
@@ -541,27 +664,44 @@ export function FunctionWorkbench({
             />
           </div>
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <section
+          aria-label="Code editor"
+          className="relative flex min-w-0 flex-1 flex-col"
+        >
           <EditorTabs editor={editor} />
           <div className="min-h-0 flex-1">
             {editor.activePath ? (
               <CodeEditor
                 activePath={editor.activePath}
                 files={editor.drafts}
+                formatRequest={formatRequest}
                 modelScope={fn.id}
                 onChange={editor.updateFile}
                 readOnly={!canManage}
                 revision={editor.revision}
               />
             ) : (
-              <p className="text-muted-foreground p-6 text-sm">
+              <p className="text-wz-fg-4 p-6 text-[13px]">
                 Choose a file to open it.
               </p>
             )}
           </div>
-        </div>
+          <EditorDock
+            canFormat={Boolean(
+              editor.activePath && FORMATTABLE.test(editor.activePath)
+            )}
+            canManage={canManage}
+            canRun={canRun}
+            editor={editor}
+            layout={layout}
+            onFormat={() => setFormatRequest((count) => count + 1)}
+            onRun={startRun}
+            onSave={saveFiles}
+            run={run}
+          />
+        </section>
         {layout.showPanel ? (
-          <SidePanel onTabChange={setTab} tab={tab}>
+          <SidePanel isRunning={run.isActive} onTabChange={setTab} tab={tab}>
             {tab === "run" ? (
               <RunTab
                 actionKey={actionKey}
@@ -574,10 +714,8 @@ export function FunctionWorkbench({
                   editor.isSaving ||
                   !packagesAllowRun(fn)
                 }
-                isDirty={isDirty && canManage}
                 key={actionKey}
                 onActionChange={setRequestedAction}
-                onRun={startRun}
                 onValuesChange={setValues}
                 packages={
                   <PackagesStatus
@@ -590,12 +728,10 @@ export function FunctionWorkbench({
                 values={actionValues.get(actionKey) ?? {}}
               />
             ) : null}
-            {tab === "output" ? (
-              <OutputTab canRun={canRun} state={run} />
-            ) : null}
+            {tab === "output" ? <OutputTab fn={fn} state={run} /> : null}
             {tab === "history" ? (
               <HistoryTab
-                functionId={fn.id}
+                fn={fn}
                 onSelect={(runId) => {
                   run.select(runId);
                   setTab("output");

@@ -13,12 +13,14 @@ import {
   deleteGlobalEnvVar,
   deleteSchedule,
   disableHttpTrigger,
+  type EnvVarSummary,
   enableHttpTrigger,
   functionsEnabled,
   getFunction,
   getRun,
   getRunner,
   httpTriggerStateOf,
+  lineTimesFrom,
   listEnvVars,
   listFlowActions,
   listFunctions,
@@ -84,24 +86,48 @@ const toPublicFunction = (fn: CodeFunctionWithFiles) => ({
   sourceHash: fn.sourceHash,
 });
 
-/** Display names of the people who started some runs. */
-const starterNamesOf = async (
-  runs: readonly Pick<CodeFunctionRunSummary, "startedById">[]
+/** Display names of the people with these ids; unknown ids are left out. */
+const userNamesOf = async (
+  ids: readonly (string | null)[]
 ): Promise<Map<string, string>> => {
-  const ids = [
-    ...new Set(
-      runs.flatMap((run) => (run.startedById ? [run.startedById] : []))
-    ),
-  ];
-  if (ids.length === 0) {
+  const known = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (known.length === 0) {
     return new Map();
   }
   const users = await prisma.user.findMany({
     select: { id: true, name: true },
-    where: { id: { in: ids } },
+    where: { id: { in: known } },
   });
   return new Map(users.map((user) => [user.id, user.name]));
 };
+
+/** Display names of the people who started some runs. */
+const starterNamesOf = (
+  runs: readonly Pick<CodeFunctionRunSummary, "startedById">[]
+) => userNamesOf(runs.map((run) => run.startedById));
+
+const nameOf = (names: Map<string, string>, id: string | null) =>
+  id ? (names.get(id) ?? null) : null;
+
+const publicEnvVar = (
+  { name, secret, updatedAt, updatedById, value }: EnvVarSummary,
+  names: Map<string, string>
+) => ({
+  name,
+  secret,
+  updatedAt,
+  updatedByName: nameOf(names, updatedById),
+  value,
+});
+
+/** Variables as the API shows them: the name of who set each one. */
+const toPublicEnvVars = async (variables: readonly EnvVarSummary[]) => {
+  const names = await userNamesOf(variables.map((v) => v.updatedById));
+  return variables.map((variable) => publicEnvVar(variable, names));
+};
+
+const toPublicEnvVar = async (variable: EnvVarSummary) =>
+  publicEnvVar(variable, await userNamesOf([variable.updatedById]));
 
 const toPublicRunSummary = (
   run: CodeFunctionRunSummary,
@@ -126,7 +152,7 @@ const toPublicRunSummary = (
   shopifyCallCount: run.shopifyCallCount,
   sourceHash: run.sourceHash,
   startedAt: run.startedAt,
-  startedByName: run.startedById ? (names.get(run.startedById) ?? null) : null,
+  startedByName: nameOf(names, run.startedById),
   status: run.status,
   trigger: run.trigger,
 });
@@ -322,10 +348,12 @@ export const functionsRouter = {
       "read"
     );
     const functions = await listFunctions(input.organizationId);
+    const names = await userNamesOf(functions.map((fn) => fn.updatedById));
     return {
       data: functions.map((fn) => ({
         ...toPublicSummary(fn),
         lastRun: fn.lastRun,
+        updatedByName: nameOf(names, fn.updatedById),
       })),
     };
   }),
@@ -336,7 +364,9 @@ export const functionsRouter = {
       "read"
     );
     return {
-      data: await withFunctionErrors(() => listEnvVars(scopeOf(fn))),
+      data: await toPublicEnvVars(
+        await withFunctionErrors(() => listEnvVars(scopeOf(fn)))
+      ),
     };
   }),
   listGlobalEnvVars: os.functions.listGlobalEnvVars.handler(
@@ -347,7 +377,11 @@ export const functionsRouter = {
         "functions",
         "read"
       );
-      return { data: await listGlobalEnvVars(input.organizationId) };
+      return {
+        data: await toPublicEnvVars(
+          await listGlobalEnvVars(input.organizationId)
+        ),
+      };
     }
   ),
   listFlowActions: os.functions.listFlowActions.handler(
@@ -439,10 +473,11 @@ export const functionsRouter = {
         ...scopeOf(fn),
         actorId: user.id,
         name: input.name,
+        secret: input.secret,
         value: input.value,
       })
     );
-    return { data: saved };
+    return { data: await toPublicEnvVar(saved) };
   }),
   setGlobalEnvVar: os.functions.setGlobalEnvVar.handler(
     async ({ context, input }) => {
@@ -457,10 +492,11 @@ export const functionsRouter = {
           actorId: user.id,
           name: input.name,
           organizationId: input.organizationId,
+          secret: input.secret,
           value: input.value,
         })
       );
-      return { data: saved };
+      return { data: await toPublicEnvVar(saved) };
     }
   ),
   setFlowActions: os.functions.setFlowActions.handler(
@@ -537,14 +573,19 @@ export const functionRunsRouter = {
       input.runId,
       "read"
     );
-    const { output, ...summary } = await withFunctionErrors(() =>
-      getRun(runScopeOf(run))
+    const { output, outputLineTimes, ...summary } = await withFunctionErrors(
+      () => getRun(runScopeOf(run))
     );
     return {
       data: {
         ...toPublicRunSummary(summary, await starterNamesOf([summary])),
         output: output.slice(input.outputOffset),
         outputLength: output.length,
+        outputLineTimes: lineTimesFrom(
+          output,
+          outputLineTimes,
+          input.outputOffset
+        ),
       },
     };
   }),

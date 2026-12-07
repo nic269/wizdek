@@ -27,7 +27,10 @@ import {
 import { newRuntimeToken, runtimeEnvOf } from "./run-token";
 
 export type { CodeFunctionRunRecord } from "./execute";
-export type CodeFunctionRunSummary = Omit<CodeFunctionRunRecord, "output">;
+export type CodeFunctionRunSummary = Omit<
+  CodeFunctionRunRecord,
+  "output" | "outputLineTimes"
+>;
 
 export type RunTrigger = CodeFunctionRunRecord["trigger"];
 
@@ -44,7 +47,7 @@ export const findRunById = (
   runId: string
 ): Promise<CodeFunctionRunSummary | null> =>
   prisma.codeFunctionRun.findUnique({
-    omit: { output: true },
+    omit: { output: true, outputLineTimes: true },
     where: { id: runId },
   });
 
@@ -69,7 +72,7 @@ export const listRuns = async (
   const limit = Math.min(page.limit ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
   const runs = await prisma.codeFunctionRun.findMany({
     ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
-    omit: { output: true },
+    omit: { output: true, outputLineTimes: true },
     orderBy: { number: "desc" },
     take: limit + 1,
     where: {
@@ -264,7 +267,7 @@ export const startRun = async (
     );
   }
 
-  const variables = await loadEnvForRun(fn);
+  const { plainNames, variables } = await loadEnvForRun(fn);
   const helpersUrl = runtimeUrl();
   const runtimeToken = helpersUrl ? newRuntimeToken() : null;
   const { run, replay } = await prisma.$transaction(async (db) => {
@@ -348,7 +351,10 @@ export const startRun = async (
       ...(schema ? { paramOrder: schema["x-order"] } : {}),
       ...(fn.depsKey ? { depsKey: fn.depsKey } : {}),
     },
-    fn.depsKey ? { reinstallDeps: () => reinstallForRun(fn) } : {}
+    {
+      plainNames,
+      ...(fn.depsKey ? { reinstallDeps: () => reinstallForRun(fn) } : {}),
+    }
   );
   return { completion, run };
 };
@@ -446,7 +452,11 @@ export const cancelRun = async (
       where: { id: run.id, status: { in: [...ACTIVE_RUN_STATUSES] } },
     });
   }
-  const { output: _output, ...summary } = await getRun(input);
+  const {
+    output: _output,
+    outputLineTimes: _outputLineTimes,
+    ...summary
+  } = await getRun(input);
   return summary;
 };
 

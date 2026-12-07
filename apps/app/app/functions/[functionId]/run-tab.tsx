@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ErrorAlert, InlineAlert, Play } from "@repo/design-system";
+import { ErrorAlert, InlineAlert } from "@repo/design-system";
 import type { ReactNode } from "react";
 import { Field } from "../../lib/form-parts";
 import { OptionSelect } from "../../lib/option-select";
@@ -36,6 +36,7 @@ const ParamsNotice = ({ fn }: { fn: CodeFunction }) => {
   return null;
 };
 
+/** What the next run does: its action and parameters. The dock runs it. */
 export function RunTab({
   actionKey,
   onActionChange,
@@ -43,8 +44,6 @@ export function RunTab({
   error,
   fn,
   isBusy,
-  isDirty,
-  onRun,
   onValuesChange,
   packages,
   values,
@@ -55,8 +54,6 @@ export function RunTab({
   error: string | null;
   fn: CodeFunction;
   isBusy: boolean;
-  isDirty: boolean;
-  onRun: () => void;
   onValuesChange: (values: Params) => void;
   /** How the function's packages stand, shown above the form. */
   packages?: ReactNode;
@@ -67,17 +64,21 @@ export function RunTab({
   const hasFields = schema && Object.keys(schema.properties).length > 0;
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="flex flex-col gap-[18px] p-4">
       {packages}
       {fn.actions.length > 0 ? (
         <Field label="Action">
           <OptionSelect
             aria-label="Action"
+            className="h-9"
             disabled={isBusy}
             onValueChange={onActionChange}
             options={options}
             value={actionKey}
           />
+          <span className="text-wz-fg-4 font-mono text-[12px]">
+            {actionKey || "main"}
+          </span>
         </Field>
       ) : null}
       <ParamsNotice fn={fn} />
@@ -105,26 +106,14 @@ export function RunTab({
         />
       ) : null}
       {schema && !hasFields ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-wz-fg-4 m-0 text-[13px]">
           <code className="font-mono">{actionKey || "main"}</code> takes no
           parameters.
         </p>
       ) : null}
       {error ? <ErrorAlert message={error} title="Not started." /> : null}
-      {canRun ? (
-        <Button
-          aria-keyshortcuts="Meta+Enter"
-          className="w-full"
-          disabled={isBusy}
-          onClick={onRun}
-          type="button"
-        >
-          <Play className="size-[13px]" />
-          {isDirty ? "Save and run" : "Run"}
-          <kbd className="text-xs font-medium opacity-70">⌘↵</kbd>
-        </Button>
-      ) : (
-        <p className="text-muted-foreground text-sm">
+      {canRun ? null : (
+        <p className="text-wz-fg-4 m-0 text-[13px]">
           You need the <strong>Run functions</strong> permission to run it.
         </p>
       )}

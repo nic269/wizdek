@@ -831,6 +831,8 @@ model CodeFunctionRun {
   result            Json?
   output            String                 @default("") @db.Text
   outputTruncated   Boolean                @default(false)
+  /// When each line of `output` began, in epoch milliseconds, in line order.
+  outputLineTimes   Json                   @default("[]")
   exitCode          Int?
   error             String?                @db.Text
   durationMs        Int?
@@ -860,12 +862,14 @@ model CodeFunctionRun {
 }
 
 /// A variable a function's runs read from their environment. The value is
-/// encrypted and never returned.
+/// stored encrypted; a secret's value is never returned or logged.
 model CodeFunctionEnvVar {
   id             String   @id @default(cuid())
   functionId     String
   name           String
   valueEncrypted String   @db.Text
+  /// False for a plain variable, whose value the app shows and edits.
+  secret         Boolean  @default(true)
   updatedById    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -878,12 +882,14 @@ model CodeFunctionEnvVar {
 
 /// A variable every function of an organization reads from its environment.
 /// A function's own variable with the same name takes its place. The value is
-/// encrypted and never returned.
+/// stored encrypted; a secret's value is never returned or logged.
 model CodeFunctionGlobalEnvVar {
   id             String   @id @default(cuid())
   organizationId String
   name           String
   valueEncrypted String   @db.Text
+  /// False for a plain variable, whose value the app shows and edits.
+  secret         Boolean  @default(true)
   updatedById    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

@@ -76,6 +76,7 @@ describe("running a function", () => {
     });
     expect(finished.startedAt).not.toBeNull();
     expect(finished.finishedAt).not.toBeNull();
+    expect(finished.outputLineTimes).toEqual([expect.any(Number)]);
     expect(fake.state.requests.at(-1)).toMatchObject({
       paramOrder: ["name", "times"],
       runId: queued.id,

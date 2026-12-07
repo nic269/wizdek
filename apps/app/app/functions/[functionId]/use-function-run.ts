@@ -43,6 +43,7 @@ export const useFunctionRun = (functionId: string) => {
   const [runId, setRunId] = useState<string | null>(null);
   const [run, setRun] = useState<FunctionRunSummary | null>(null);
   const [output, setOutput] = useState("");
+  const [lineTimes, setLineTimes] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
@@ -62,6 +63,7 @@ export const useFunctionRun = (functionId: string) => {
     let offset = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setOutput("");
+    setLineTimes([]);
 
     const poll = async () => {
       try {
@@ -72,10 +74,18 @@ export const useFunctionRun = (functionId: string) => {
         if (stopped) {
           return;
         }
-        const { output: tail, outputLength, ...summary } = data;
+        const {
+          output: tail,
+          outputLength,
+          outputLineTimes,
+          ...summary
+        } = data;
         offset = outputLength;
         if (tail) {
           setOutput((current) => current + tail);
+        }
+        if (outputLineTimes.length > 0) {
+          setLineTimes((current) => [...current, ...outputLineTimes]);
         }
         setRun(summary);
         setError(null);
@@ -166,6 +176,7 @@ export const useFunctionRun = (functionId: string) => {
     isActive: run ? isActiveRunStatus(run.status) : false,
     isCanceling,
     isStarting,
+    lineTimes,
     output,
     run,
     runId,

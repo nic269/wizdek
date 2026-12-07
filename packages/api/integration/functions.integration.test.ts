@@ -208,13 +208,19 @@ describe("a function's life cycle", () => {
       trigger: "MANUAL",
     });
     expect(finished.startedByName).toBe("owner");
+    expect(finished.outputLineTimes).toEqual([expect.any(Number)]);
 
     const tail = await call(
       owner,
       "GET",
       `/api/function-runs/${started.json.data.id}?outputOffset=4`
     );
-    expect(tail.json.data).toMatchObject({ output: "o\n", outputLength: 6 });
+    // The tail starts inside the line, so that line's time was sent already.
+    expect(tail.json.data).toMatchObject({
+      output: "o\n",
+      outputLength: 6,
+      outputLineTimes: [],
+    });
 
     fake.state.script = async function* (context) {
       yield { type: "started" };

@@ -35,11 +35,19 @@ export const runtimeEnvOf = (input: {
   [RUNTIME_ENV.url]: input.url,
 });
 
-/** The values of a run's environment to scrub from what it stores. */
-export const secretValuesOf = (env: Record<string, string>): string[] =>
+/**
+ * The values of a run's environment to scrub from what it stores: every
+ * variable but the plain ones, and the helper token.
+ */
+export const secretValuesOf = (
+  env: Record<string, string>,
+  plainNames: readonly string[] = []
+): string[] =>
   Object.entries(env)
     .filter(
-      ([name]) => !name.startsWith("WIZDEK_") || name === RUNTIME_ENV.token
+      ([name]) =>
+        !plainNames.includes(name) &&
+        (!name.startsWith("WIZDEK_") || name === RUNTIME_ENV.token)
     )
     .map(([, value]) => value);
 
@@ -62,7 +70,7 @@ export const authenticateRuntimeToken = async (token: string | null) => {
         },
       },
     },
-    omit: { output: true },
+    omit: { output: true, outputLineTimes: true },
     where: { runtimeTokenHash: hashRuntimeToken(token) },
   });
   return run && (ACTIVE_RUN_STATUSES as readonly string[]).includes(run.status)

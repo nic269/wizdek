@@ -18,10 +18,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
+import { Switch } from "@repo/design-system/components/ui/switch";
 import { HTTP_TRIGGER, SCHEDULE_LIMITS } from "@repo/functions/definition";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
-import { Checkbox, Field } from "../../lib/form-parts";
+import { Field } from "../../lib/form-parts";
 import { JsonField, SchemaForm } from "../../lib/schema-form";
 import { paramsToSend } from "./action-form";
 import type { CodeFunction } from "./use-function-editor";
@@ -31,6 +32,38 @@ type HttpTrigger = CodeFunction["httpTrigger"];
 type Schedule = Awaited<
   ReturnType<typeof apiClient.functionSchedules.list>
 >["data"][number];
+
+const CARD = "border-wz-fill flex flex-col gap-3 rounded-[12px] border p-3.5";
+
+/** A trigger card's title, note and on/off switch. */
+const CardHead = ({
+  checked,
+  disabled,
+  label,
+  note,
+  onCheckedChange,
+  title,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  note: string;
+  onCheckedChange: (checked: boolean) => void;
+  title: string;
+}) => (
+  <div className="flex items-center gap-3">
+    <span className="flex flex-1 flex-col gap-0.5">
+      <span className="font-medium">{title}</span>
+      <span className="text-wz-fg-3 text-[13px]">{note}</span>
+    </span>
+    <Switch
+      aria-label={label}
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={onCheckedChange}
+    />
+  </div>
+);
 
 const hasMain = (fn: CodeFunction) =>
   fn.paramsSchema !== null || fn.actions.length === 0;
@@ -159,20 +192,27 @@ const HttpTriggerSection = ({
   };
 
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold">HTTP trigger</h3>
+    <section className={CARD}>
+      <CardHead
+        checked={state.enabled}
+        disabled={!canManage || isWorking || !(state.enabled || hasMain(fn))}
+        label="HTTP trigger"
+        note={
+          state.enabled
+            ? "POST JSON parameters with the token. The call waits up to 90 seconds for the result, then answers with the run id."
+            : "Run this function with a POST request from outside Wizdek."
+        }
+        onCheckedChange={(on) => act(on ? "enable" : "disable")}
+        title="HTTP trigger"
+      />
       {state.enabled ? (
         <>
-          <p className="text-muted-foreground text-sm">
-            On. POST JSON parameters to this URL with the token. The call waits
-            up to 90 seconds for the result, then answers with the run id.
-          </p>
-          <div className="flex items-center gap-2">
+          <div className="bg-wz-panel border-wz-border flex h-9 items-center gap-1.5 rounded-[8px] border pr-1 pl-2.5">
             <code
-              className="min-w-0 flex-1 truncate font-mono text-xs"
+              className="text-wz-fg-3 min-w-0 flex-1 truncate font-mono text-[12px]"
               data-testid="http-url"
             >
-              {HTTP_TRIGGER.pathPrefix}/{fn.id}
+              POST {HTTP_TRIGGER.pathPrefix}/{fn.id}
             </code>
             <CopyAction
               iconOnly
@@ -180,51 +220,24 @@ const HttpTriggerSection = ({
               onCopy={() => navigator.clipboard.writeText(triggerUrlOf(fn.id))}
             />
           </div>
-          <p className="text-muted-foreground text-xs">
-            Token ending in{" "}
-            <code className="font-mono">…{state.tokenHint}</code>
-          </p>
-          {canManage ? (
-            <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-wz-fg-4 flex-1 text-[12px]">
+              Token ending in{" "}
+              <code className="font-mono">…{state.tokenHint}</code>
+            </span>
+            {canManage ? (
               <Button
+                className="h-7 px-2.5 text-[12.5px]"
                 disabled={isWorking}
                 onClick={() => act("rotate")}
-                size="sm"
-                type="button"
-                variant="outline"
+                variant="secondary"
               >
                 New token
               </Button>
-              <Button
-                disabled={isWorking}
-                onClick={() => act("disable")}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                Turn off
-              </Button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </>
-      ) : (
-        <>
-          <p className="text-muted-foreground text-sm">
-            Off. Turn it on to call this function from outside Wizdek with its
-            own token.
-          </p>
-          {canManage ? (
-            <Button
-              disabled={isWorking || !hasMain(fn)}
-              onClick={() => act("enable")}
-              size="sm"
-              type="button"
-            >
-              Turn on
-            </Button>
-          ) : null}
-        </>
-      )}
+      ) : null}
       <TokenDialog
         functionId={fn.id}
         onClose={() => setToken(null)}
@@ -244,9 +257,11 @@ const localTimeZone = () => {
 
 const ScheduleForm = ({
   fn,
+  onCancel,
   onCreated,
 }: {
   fn: CodeFunction;
+  onCancel: () => void;
   onCreated: () => Promise<unknown>;
 }) => {
   const [cron, setCron] = useState("0 * * * *");
@@ -285,10 +300,8 @@ const ScheduleForm = ({
   };
 
   return (
-    <form
-      className="border-border space-y-3 rounded-md border p-3"
-      onSubmit={submit}
-    >
+    <form className={`${CARD} wz-up`} onSubmit={submit}>
+      <span className="font-medium">New schedule</span>
       <div className="grid grid-cols-2 gap-3">
         <Field hint="Minute hour day month weekday." label="Cron">
           <Input
@@ -330,9 +343,24 @@ const ScheduleForm = ({
         />
       )}
       {error ? <ErrorAlert message={error} title="Not added." /> : null}
-      <Button disabled={isSaving || !cron.trim()} size="sm" type="submit">
-        {isSaving ? "Adding…" : "Add schedule"}
-      </Button>
+      <div className="flex justify-end gap-2">
+        <Button
+          className="h-8"
+          onClick={onCancel}
+          type="button"
+          variant="ghost"
+        >
+          Cancel
+        </Button>
+        <Button
+          aria-busy={isSaving}
+          className="h-8"
+          disabled={isSaving || !cron.trim()}
+          type="submit"
+        >
+          {isSaving ? "Adding…" : "Add schedule"}
+        </Button>
+      </div>
     </form>
   );
 };
@@ -367,61 +395,69 @@ const ScheduleRow = ({
     ? JSON.stringify(schedule.params)
     : null;
   return (
-    <li
-      className="flex items-start justify-between gap-2 px-3 py-2"
-      data-testid="schedule"
-    >
-      <div className="min-w-0 space-y-1">
-        <p className="font-mono text-sm">{schedule.cron}</p>
-        <p className="text-muted-foreground text-xs">
-          {schedule.timezone}
-          {params ? ` · ${params}` : ""}
-        </p>
-        <Checkbox
-          checked={schedule.enabled}
-          disabled={
-            !canManage || isWorking || !(allowEnable || schedule.enabled)
-          }
-          label="Enabled"
-          onChange={(enabled) =>
-            change(
-              () =>
-                apiClient.functionSchedules.update({
-                  enabled,
-                  scheduleId: schedule.id,
-                }),
-              {
-                error: "Could not change the schedule",
-                loading: "Updating schedule…",
-                success: enabled ? "Schedule enabled" : "Schedule paused",
-              }
-            )
-          }
-        />
+    <section className={CARD} data-testid="schedule">
+      <CardHead
+        checked={schedule.enabled}
+        disabled={!canManage || isWorking || !(allowEnable || schedule.enabled)}
+        label={`Schedule ${schedule.cron}`}
+        note={params ? `Runs with ${params}.` : "Runs with no parameters."}
+        onCheckedChange={(enabled) =>
+          change(
+            () =>
+              apiClient.functionSchedules.update({
+                enabled,
+                scheduleId: schedule.id,
+              }),
+            {
+              error: "Could not change the schedule",
+              loading: "Updating schedule…",
+              success: enabled ? "Schedule enabled" : "Schedule paused",
+            }
+          )
+        }
+        title="Schedule"
+      />
+      <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+        <span className="flex flex-col gap-1.5">
+          <span className="text-wz-fg-3 text-[13px]">Cron</span>
+          <span className="bg-wz-panel border-wz-border flex h-[34px] items-center rounded-[8px] border px-2.5 font-mono text-[13px]">
+            {schedule.cron}
+          </span>
+        </span>
+        <span className="flex flex-col gap-1.5">
+          <span className="text-wz-fg-3 text-[13px]">Time zone</span>
+          <span className="bg-wz-panel border-wz-border flex h-[34px] items-center truncate rounded-[8px] border px-2.5 text-[13px]">
+            {schedule.timezone}
+          </span>
+        </span>
+        {canManage ? (
+          <Button
+            aria-label={`Delete schedule ${schedule.cron}`}
+            className="text-wz-red-3 size-[34px] p-0"
+            disabled={isWorking}
+            onClick={() =>
+              change(
+                () =>
+                  apiClient.functionSchedules.delete({
+                    scheduleId: schedule.id,
+                  }),
+                {
+                  error: "Could not delete the schedule",
+                  loading: "Deleting schedule…",
+                  success: "Schedule deleted",
+                }
+              )
+            }
+            variant="ghost"
+          >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        ) : null}
       </div>
-      {canManage ? (
-        <Button
-          aria-label={`Delete schedule ${schedule.cron}`}
-          disabled={isWorking}
-          onClick={() =>
-            change(
-              () =>
-                apiClient.functionSchedules.delete({ scheduleId: schedule.id }),
-              {
-                error: "Could not delete the schedule",
-                loading: "Deleting schedule…",
-                success: "Schedule deleted",
-              }
-            )
-          }
-          size="sm"
-          type="button"
-          variant="ghost"
-        >
-          <Trash2 className="size-3.5" />
-        </Button>
-      ) : null}
-    </li>
+      <span className="text-wz-fg-4 text-[12px]">
+        Minute hour day month weekday.
+      </span>
+    </section>
   );
 };
 
@@ -444,12 +480,7 @@ const SchedulesSection = ({
   const count = schedules.data?.length ?? 0;
 
   return (
-    <section className="border-border space-y-2 border-t pt-4">
-      <h3 className="text-sm font-semibold">Schedules</h3>
-      <p className="text-muted-foreground text-sm">
-        Each schedule starts a run with its own parameters, at most once a
-        minute.
-      </p>
+    <>
       {schedules.error ? (
         <ErrorAlert
           message={getApiErrorMessage(
@@ -459,25 +490,19 @@ const SchedulesSection = ({
           title="Not loaded."
         />
       ) : null}
-      {count > 0 ? (
-        <ul className="divide-border border-border divide-y rounded-md border">
-          {schedules.data?.map((schedule) => (
-            <ScheduleRow
-              allowEnable={hasMain(fn)}
-              canManage={canManage}
-              key={schedule.id}
-              onChanged={refresh}
-              schedule={schedule}
-            />
-          ))}
-        </ul>
-      ) : null}
-      {schedules.data && count === 0 ? (
-        <p className="text-muted-foreground text-sm">No schedules yet.</p>
-      ) : null}
+      {schedules.data?.map((schedule) => (
+        <ScheduleRow
+          allowEnable={hasMain(fn)}
+          canManage={canManage}
+          key={schedule.id}
+          onChanged={refresh}
+          schedule={schedule}
+        />
+      ))}
       {canManage && isAdding && hasMain(fn) ? (
         <ScheduleForm
           fn={fn}
+          onCancel={() => setIsAdding(false)}
           onCreated={async () => {
             setIsAdding(false);
             await refresh();
@@ -486,17 +511,22 @@ const SchedulesSection = ({
       ) : null}
       {canManage && !isAdding && count < SCHEDULE_LIMITS.perFunction ? (
         <Button
+          className="h-8 self-start"
           disabled={!hasMain(fn)}
           onClick={() => setIsAdding(true)}
-          size="sm"
-          type="button"
-          variant="outline"
+          variant="secondary"
         >
-          <Plus className="size-3" />
+          <Plus aria-hidden="true" />
           Add schedule
         </Button>
       ) : null}
-    </section>
+      {schedules.data && count === 0 && !(canManage && isAdding) ? (
+        <p className="text-wz-fg-4 m-0 text-[12.5px]">
+          A schedule starts a run with its own parameters, at most once a
+          minute.
+        </p>
+      ) : null}
+    </>
   );
 };
 
@@ -509,15 +539,15 @@ export function TriggersTab({
   fn: CodeFunction;
 }) {
   return (
-    <div className="space-y-4 p-4">
-      {!hasMain(fn) && (
-        <p className="text-muted-foreground text-sm">
+    <>
+      {hasMain(fn) ? null : (
+        <p className="text-wz-fg-4 m-0 text-[13px]">
           Add a main entry point to run this function over HTTP or on a
           schedule.
         </p>
       )}
       <HttpTriggerSection canManage={canManage} fn={fn} />
       <SchedulesSection canManage={canManage} fn={fn} />
-    </div>
+    </>
   );
 }

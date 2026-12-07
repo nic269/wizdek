@@ -130,9 +130,18 @@
   outline-offset: 2px;
 }
 
+/* Dim the icon, not the button: its tooltip stays readable. */
 .wz-dk:disabled {
   cursor: not-allowed;
+}
+
+.wz-dk:disabled > * {
   opacity: 0.45;
+}
+
+.wz-dk:disabled:hover {
+  color: var(--wz-fg-3);
+  background: transparent;
 }
 
 .wz-dk-red:hover {

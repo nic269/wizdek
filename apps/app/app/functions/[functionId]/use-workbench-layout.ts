@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "wizdek.functions.workbench-layout";
 
-export const FILE_TREE_WIDTH = { default: 200, max: 480, min: 140 } as const;
+export const FILE_TREE_WIDTH = { default: 216, max: 480, min: 140 } as const;
 
 interface WorkbenchLayout {
   filesWidth: number;

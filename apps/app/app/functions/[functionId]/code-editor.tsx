@@ -14,6 +14,8 @@ export interface CodeEditorProps {
   activePath: string;
   /** Every file of the function, so imports between them resolve. */
   files: readonly { content: string; path: string }[];
+  /** Each new number formats the shown file. */
+  formatRequest?: number;
   /** Keeps models of different functions apart. */
   modelScope: string;
   onChange: (path: string, content: string) => void;
@@ -36,6 +38,7 @@ const uriOf = (scope: string, path: string) =>
 export default function CodeEditor({
   activePath,
   files,
+  formatRequest = 0,
   modelScope,
   onChange,
   readOnly,
@@ -65,7 +68,10 @@ export default function CodeEditor({
       automaticLayout: true,
       fixedOverflowWidgets: true,
       fontSize: 13,
+      lineHeight: 22,
       minimap: { enabled: false },
+      // Room under the last line for the floating editor tools.
+      padding: { bottom: 96, top: 14 },
       model: null,
       scrollBeyondLastLine: false,
       tabSize: 2,
@@ -148,6 +154,18 @@ export default function CodeEditor({
   useEffect(() => {
     editorRef.current?.updateOptions({ readOnly });
   }, [readOnly]);
+
+  const formattedRef = useRef(formatRequest);
+  useEffect(() => {
+    if (formattedRef.current === formatRequest) {
+      return;
+    }
+    formattedRef.current = formatRequest;
+    editorRef.current
+      ?.getAction("editor.action.formatDocument")
+      ?.run()
+      .catch(() => undefined);
+  }, [formatRequest]);
 
   // Monaco themes are global, so follow the app's mode with setTheme.
   useEffect(() => {

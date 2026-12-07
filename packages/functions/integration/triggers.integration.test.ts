@@ -186,6 +186,60 @@ describe("function variables", () => {
     expect(failed.error).toBe("Error: bad key [redacted]");
   });
 
+  it("shows plain values, keeps them in output and never turns a secret plain", async () => {
+    const fn = await newFunction("Plain variables");
+    const set = (name: string, value: string, secret?: boolean) =>
+      setEnvVar({
+        ...scopeOf(fn.id),
+        actorId: organization.actorId,
+        name,
+        secret,
+        value,
+      });
+    await set("REGION", "eu-west", false);
+    await set("TOKEN", SECRET);
+
+    expect(await listEnvVars(scopeOf(fn.id))).toMatchObject([
+      { name: "REGION", secret: false, value: "eu-west" },
+      { name: "TOKEN", secret: true, value: null },
+    ]);
+    const row = await prisma.codeFunctionEnvVar.findFirstOrThrow({
+      where: { functionId: fn.id, name: "REGION" },
+    });
+    expect(row.valueEncrypted).not.toContain("eu-west");
+
+    fake.state.script = function* ({ request }) {
+      yield { type: "started" };
+      yield {
+        data: `${request.env.REGION} ${request.env.TOKEN}\n`,
+        stream: "stdout",
+        type: "output",
+      };
+      yield fakeExit();
+    };
+    const finished = await (
+      await startRun({
+        ...scopeOf(fn.id),
+        params: STARTER_PARAMS,
+        trigger: "MANUAL",
+      })
+    ).completion;
+    expect(finished.output).toBe("eu-west [redacted]\n");
+
+    // Replacing without saying keeps the kind; a plain one can become secret.
+    expect(await set("TOKEN", "another-secret-value")).toMatchObject({
+      secret: true,
+      value: null,
+    });
+    expect((await failureOf(set("TOKEN", "shown", false))).failure).toBe(
+      "INVALID_ENV_VAR"
+    );
+    expect(await set("REGION", "us-east", true)).toMatchObject({
+      secret: true,
+      value: null,
+    });
+  });
+
   it("passes global variables to every run, under a function's own of the same name", async () => {
     const fn = await newFunction("Global variables reach runs");
     const global = (name: string, value: string) =>

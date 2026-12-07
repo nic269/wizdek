@@ -86,8 +86,14 @@ export const functionSummarySchema = z.object({
 
 export const functionListItemSchema = functionSummarySchema.extend({
   lastRun: z
-    .object({ createdAt: z.date(), status: functionRunStatusSchema })
+    .object({
+      createdAt: z.date(),
+      exitCode: z.number().int().nullable(),
+      status: functionRunStatusSchema,
+    })
     .nullable(),
+  /** Who last saved the function's files or settings, when known. */
+  updatedByName: z.string().nullable(),
 });
 
 export const httpTriggerSchema = z.object({
@@ -138,6 +144,11 @@ export const functionRunSchema = functionRunSummarySchema.extend({
   output: z.string(),
   /** Length of the whole output; pass it as the next `outputOffset`. */
   outputLength: z.number().int(),
+  /**
+   * When each line that begins in `output` began, in epoch milliseconds, in
+   * line order. Empty for runs recorded before times were kept.
+   */
+  outputLineTimes: z.array(z.number()),
 });
 
 export const functionsStatusSchema = z.object({
@@ -156,8 +167,20 @@ export const functionsStatusSchema = z.object({
 
 export const functionEnvVarSchema = z.object({
   name: z.string(),
+  /** A secret's value is never returned and is scrubbed from run output. */
+  secret: z.boolean(),
   updatedAt: z.date(),
+  /** Who set the current value, when known. */
+  updatedByName: z.string().nullable(),
+  /** A plain variable's value; null for a secret. */
+  value: z.string().nullable(),
 });
+
+/**
+ * Omitted, a new variable is a secret and an existing one keeps its kind. A
+ * secret can't be made plain.
+ */
+const envVarSecret = z.boolean().optional();
 
 export const functionGrantKindSchema = z.enum(GRANT_KINDS);
 
@@ -434,6 +457,7 @@ export const functionsContract = {
     .input(
       functionIdInput.extend({
         name: envVarName,
+        secret: envVarSecret,
         value: z.string().min(1).max(ENV_VAR_LIMITS.valueBytes),
       })
     )
@@ -449,6 +473,7 @@ export const functionsContract = {
     .input(
       organizationIdInput.extend({
         name: envVarName,
+        secret: envVarSecret,
         value: z.string().min(1).max(ENV_VAR_LIMITS.valueBytes),
       })
     )

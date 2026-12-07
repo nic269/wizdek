@@ -177,26 +177,24 @@ export function FileTree({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="border-border flex h-9 items-center justify-between border-b pr-1.5 pl-3">
-        <span className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
-          Files
-        </span>
+      <div className="border-wz-line-1 text-wz-fg-4 flex h-10 flex-none items-center justify-between border-b pr-2 pl-3.5 text-[12px]">
+        Files
         {canManage ? (
           <Button
             aria-label="New file"
-            className="text-muted-foreground size-7"
+            className="size-[26px] rounded-[6px] p-0"
             onClick={() => setIsAdding(true)}
             size="icon-sm"
             title="New file"
             variant="ghost"
           >
-            <FilePlus className="size-4" />
+            <FilePlus className="size-[15px]" />
           </Button>
         ) : null}
       </div>
       <nav
         aria-label="Function files"
-        className="min-h-0 flex-1 overflow-y-auto py-1"
+        className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-1.5 py-2"
       >
         {isAdding ? (
           <PathForm
@@ -211,11 +209,11 @@ export function FileTree({
           />
         ) : null}
         {rows.map((row) => {
-          const indent = { paddingLeft: `${12 + row.depth * 12}px` };
+          const indent = { paddingLeft: `${8 + row.depth * 14}px` };
           if (row.kind === "folder") {
             return (
               <div
-                className="text-muted-foreground flex h-7 items-center truncate text-sm"
+                className="text-wz-fg-4 flex h-7 items-center truncate text-[13px]"
                 key={`folder:${row.path}`}
                 style={indent}
               >
@@ -249,26 +247,26 @@ export function FileTree({
           return (
             <div
               className={cn(
-                "group hover:bg-hover flex h-7 items-center gap-1 pr-1.5 text-sm",
-                isActive && "bg-hover text-foreground font-medium"
+                "group hover:bg-wz-hover text-wz-fg-2 flex h-7 items-center gap-1 rounded-[6px] pr-1 text-[13px]",
+                isActive && "bg-wz-active text-wz-fg"
               )}
               key={row.path}
               style={indent}
             >
               <button
                 aria-current={isActive ? "true" : undefined}
-                className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:underline"
+                className="flex min-w-0 flex-1 items-center gap-[7px] text-left outline-none focus-visible:underline"
                 data-testid={`file-${row.path}`}
                 onClick={() => editor.open(row.path)}
                 type="button"
               >
-                <FileCode className="text-muted-foreground size-3.5 shrink-0" />
+                <FileCode className="text-wz-fg-4 size-3.5 shrink-0" />
                 <span className="truncate">{row.name}</span>
                 {editor.dirtyPaths.has(row.path) ? (
                   <>
                     <span
                       aria-hidden="true"
-                      className="bg-foreground-2 size-1.5 shrink-0 rounded-full"
+                      className="bg-wz-amber size-1.5 shrink-0 rounded-full"
                     />
                     <span className="sr-only">(unsaved)</span>
                   </>
@@ -276,7 +274,7 @@ export function FileTree({
               </button>
               {isEntry ? (
                 <span
-                  className="text-faint text-xs"
+                  className="text-wz-fg-4 border-wz-border rounded-[4px] border px-1 text-[10px]"
                   title="The runtime starts from this file"
                 >
                   entry

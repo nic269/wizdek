@@ -5,6 +5,7 @@ export {
   functionsEnabled,
   runtimeUrl,
 } from "./keys";
+export { lineTimesFrom } from "./line-times";
 export { REDACTED } from "./redact";
 export {
   createHttpRunner,
