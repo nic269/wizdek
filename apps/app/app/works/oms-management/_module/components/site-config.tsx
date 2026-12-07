@@ -1,9 +1,5 @@
 "use client";
-import { Button, RefreshCw } from "@repo/design-system";
-import {
-  Alert,
-  AlertDescription,
-} from "@repo/design-system/components/ui/alert";
+import { Button, InlineAlert, RefreshCw } from "@repo/design-system";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -22,13 +18,12 @@ export function SiteConfig({
   profile,
   actor,
   setDirty,
-  cronOnly = false,
 }: {
   profile: PublicProfile;
   actor: Actor;
   setDirty: (dirty: boolean) => void;
-  cronOnly?: boolean;
 }) {
+  const [syntaxOpen, setSyntaxOpen] = useState(false);
   const dirtySections = useRef(new Set<string>());
   const queryClient = useQueryClient();
   const [hasDirtySections, setLocalDirty] = useState(false);
@@ -69,18 +64,18 @@ export function SiteConfig({
       ? query.data.data
       : null;
   if (query.isPending) {
-    return <Skeleton className="h-64 w-full" />;
+    return <Skeleton className="h-64 w-full rounded-[12px]" />;
   }
   if (query.error) {
     return (
       <Panel title="Unable to load Site config">
         <ErrorNotice message={query.error.message} />
         <Button
-          className="mt-3"
+          className="h-8 self-start"
           onClick={() =>
             refreshView(query.refetch({ throwOnError: true }), "site settings")
           }
-          variant="outline"
+          variant="secondary"
         >
           Try again
         </Button>
@@ -92,59 +87,39 @@ export function SiteConfig({
   }
   const cronJobs = data.cron ? mergeCronJobs(data.cron) : [];
   return (
-    <div className="space-y-6">
+    <>
       {profile.hasApi ? null : (
-        <Alert>
-          <AlertDescription>
-            Settings are read and saved directly in the selected database. Add
-            the OMS API connection only to run scheduled jobs immediately.
-          </AlertDescription>
-        </Alert>
+        <InlineAlert
+          title="Settings are read and saved directly in the selected database."
+          tone="info"
+        >
+          Add the OMS API connection only to run scheduled jobs immediately.
+        </InlineAlert>
       )}
-      {!cronOnly && (
-        <>
-          <div className="grid items-start gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
-            {data.maintenance ? (
-              <MaintenanceEditor
-                data={data.maintenance}
-                key={data.maintenance.version ?? "initial"}
-                profile={profile}
-                setDirty={(dirty) => sectionDirty("maintenance", dirty)}
-              />
-            ) : (
-              <ErrorNotice message="Maintenance settings are unavailable with this database's schema or permissions." />
-            )}
-            <OperationHistory profile={profile} />
-          </div>
-          {!!data.maintenance && (
-            <GeneralSiteSettings
-              key={data.settingsVersion}
-              profile={profile}
-              setDirty={(dirty) => sectionDirty("general", dirty)}
-              settings={data.settings}
-              version={data.settingsVersion}
-            />
-          )}
-          <ShopifyAppsSettings
-            apiVersion={data.settings.shopifyApiVersion}
-            apps={data.apps}
-            available={data.appsAvailable}
-            profile={profile}
-            requiredScopes={data.settings.shopifyRequiredScopes}
-            setDirty={(dirty) => sectionDirty("apps", dirty)}
-          />
-        </>
+      {data.maintenance ? (
+        <MaintenanceEditor
+          data={data.maintenance}
+          key={data.maintenance.version ?? "initial"}
+          profile={profile}
+          setDirty={(dirty) => sectionDirty("maintenance", dirty)}
+        />
+      ) : (
+        <ErrorNotice message="Maintenance settings are unavailable with this database's schema or permissions." />
       )}
-      <div
-        className={
-          cronOnly
-            ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]"
-            : undefined
-        }
-      >
-        <Panel
-          action={
+      <Panel
+        action={
+          <div className="flex items-center gap-1">
+            <button
+              aria-expanded={syntaxOpen}
+              className="text-wz-accent-2 hover:text-wz-accent-3 border-0 bg-transparent px-1.5 text-[13px] whitespace-nowrap"
+              onClick={() => setSyntaxOpen((open) => !open)}
+              type="button"
+            >
+              Cron syntax help
+            </button>
             <Button
+              aria-label="Refresh cron jobs"
+              className="wz-tip wz-tip-end size-8"
               disabled={query.isFetching || dirtySections.current.size > 0}
               onClick={() =>
                 refreshView(
@@ -152,44 +127,69 @@ export function SiteConfig({
                   "site settings"
                 )
               }
-              size="sm"
-              variant="outline"
+              size="icon"
+              variant="ghost"
             >
-              <RefreshCw className={query.isFetching ? "animate-spin" : ""} />
-              Refresh
+              <RefreshCw
+                aria-hidden="true"
+                className={query.isFetching ? "animate-spin" : ""}
+              />
             </Button>
-          }
-          bodyClassName="px-0"
-          description={`Schedules use ${data.cron?.timeZone ?? data.settings.siteTimezone}. Changes are loaded dynamically and do not require a restart.`}
-          title="Cron jobs"
-        >
-          {data.cron ? (
-            <div className="-my-4">
-              {cronJobs.map((job) => (
-                <CronControls
-                  job={job}
-                  key={`${String(job.jobKey ?? job.key)}:${String(job.updatedAt ?? "initial")}`}
-                  profile={profile}
-                  setDirty={(dirty) =>
-                    sectionDirty(`cron:${String(job.jobKey ?? job.key)}`, dirty)
-                  }
-                  timeZone={data.cron?.timeZone ?? data.settings.siteTimezone}
-                />
-              ))}
-              {!cronJobs.length && (
-                <p className="text-muted-foreground py-6 text-center text-sm">
-                  No cronjobs are registered.
-                </p>
-              )}
-            </div>
-          ) : (
-            <ErrorNotice message="Cronjobs are unavailable with this database's schema or permissions." />
-          )}
-        </Panel>
-        {cronOnly ? <CronSyntaxHelp /> : null}
-      </div>
-      {cronOnly ? <OperationHistory profile={profile} /> : null}
-    </div>
+          </div>
+        }
+        bodyClassName="px-0 pb-0 gap-0"
+        description={`Schedules use ${data.cron?.timeZone ?? data.settings.siteTimezone}. Changes are loaded dynamically and do not require a restart.`}
+        title="Cron jobs"
+      >
+        {syntaxOpen ? (
+          <div className="px-[18px] pb-3.5">
+            <CronSyntaxHelp />
+          </div>
+        ) : null}
+        {data.cron ? (
+          <div className="border-wz-line-1 border-t">
+            {cronJobs.map((job) => (
+              <CronControls
+                job={job}
+                key={`${String(job.jobKey ?? job.key)}:${String(job.updatedAt ?? "initial")}`}
+                profile={profile}
+                setDirty={(dirty) =>
+                  sectionDirty(`cron:${String(job.jobKey ?? job.key)}`, dirty)
+                }
+                timeZone={data.cron?.timeZone ?? data.settings.siteTimezone}
+              />
+            ))}
+            {cronJobs.length ? null : (
+              <p className="text-wz-fg-4 m-0 px-[18px] py-4 text-[13px]">
+                No cron jobs are registered.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="px-[18px] pb-[18px]">
+            <ErrorNotice message="Cron jobs are unavailable with this database's schema or permissions." />
+          </div>
+        )}
+      </Panel>
+      {data.maintenance ? (
+        <GeneralSiteSettings
+          key={data.settingsVersion}
+          profile={profile}
+          setDirty={(dirty) => sectionDirty("general", dirty)}
+          settings={data.settings}
+          version={data.settingsVersion}
+        />
+      ) : null}
+      <ShopifyAppsSettings
+        apiVersion={data.settings.shopifyApiVersion}
+        apps={data.apps}
+        available={data.appsAvailable}
+        profile={profile}
+        requiredScopes={data.settings.shopifyRequiredScopes}
+        setDirty={(dirty) => sectionDirty("apps", dirty)}
+      />
+      <OperationHistory profile={profile} />
+    </>
   );
 }
 
@@ -198,12 +198,12 @@ function CronSyntaxHelp() {
   return (
     <aside
       aria-label="Cron syntax help"
-      className="rounded-card bg-sunken flex flex-col gap-3 p-4 shadow-[inset_0_0_0_1px_var(--border)]"
+      className="bg-wz-inset border-wz-line-2 flex flex-col gap-3 rounded-[12px] border p-4"
     >
-      <h3 className="text-faint text-xs font-medium tracking-[0.06em] uppercase">
+      <h3 className="text-wz-fg-6 text-[12px] font-medium tracking-[0.06em] uppercase">
         Cron syntax
       </h3>
-      <pre className="text-foreground-2 font-mono text-xs leading-[22px] tracking-[-0.01em]">
+      <pre className="text-wz-fg-2 font-mono text-[12px] leading-[22px] tracking-[-0.01em]">
         {`┌ minute      0–59
 │ ┌ hour      0–23
 │ │ ┌ day     1–31
@@ -211,8 +211,8 @@ function CronSyntaxHelp() {
 │ │ │ │ ┌ weekday 0–6
 * * * * *`}
       </pre>
-      <div className="bg-border h-px" />
-      <dl className="flex flex-col gap-1.5 text-sm">
+      <div className="bg-wz-line-2 h-px" />
+      <dl className="flex flex-col gap-1.5 text-[13px]">
         {(
           [
             ["*/5", "every 5 units"],
@@ -221,15 +221,15 @@ function CronSyntaxHelp() {
           ] as const
         ).map(([syntax, meaning]) => (
           <div className="flex items-center gap-2" key={syntax}>
-            <dt className="w-[90px] font-mono text-xs tracking-[-0.01em]">
+            <dt className="w-[90px] font-mono text-[12px] tracking-[-0.01em]">
               {syntax}
             </dt>
-            <dd className="text-muted-foreground">{meaning}</dd>
+            <dd className="text-wz-fg-4">{meaning}</dd>
           </div>
         ))}
       </dl>
-      <div className="bg-border h-px" />
-      <p className="text-muted-foreground text-xs">
+      <div className="bg-wz-line-2 h-px" />
+      <p className="text-wz-fg-4 text-[12px]">
         Run immediately queues the job once and records an operation. On
         production it asks for confirmation.
       </p>

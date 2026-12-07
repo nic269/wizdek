@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) and 8 (`53ba6a9`) done; phase 9 done.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) 8 (`53ba6a9`) and 9 (`720f71f`) done.
 
 ## Outcome
 
@@ -31,8 +31,8 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | done `21dd523` — [phase-06](phase-06-graphql-console.md) |
 | 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | done `1416b24` — [phase-07](phase-07-flows.md) |
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | done `53ba6a9` — [phase-08](phase-08-functions.md) |
-| 9 | Database | Database | `/database/*` | done — [phase-09](phase-09-database.md) |
-| 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | pending |
+| 9 | Database | Database | `/database/*` | done `720f71f` — [phase-09](phase-09-database.md) |
+| 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | done — [phase-10](phase-10-works.md) |
 | 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | pending |
 | 12 | Auth | Auth | `(auth)/*`, `/invite/[token]` | pending |
 

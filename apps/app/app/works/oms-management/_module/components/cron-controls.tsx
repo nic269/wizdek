@@ -36,11 +36,11 @@ export function CronControls({
   const lastRunFailed =
     String(lastRun?.status ?? "").toUpperCase() === "FAILED";
   return (
-    <div className="border-border border-b px-4 py-3.5 last:border-b-0">
+    <div className="border-wz-line-1 border-b px-[18px] py-3.5 last:border-b-0">
       <div className="grid items-start gap-x-4 gap-y-3 xl:grid-cols-[minmax(0,1.3fr)_170px_minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-[550]">
+            <h3 className="text-[13px] font-[550]">
               {String(job.title ?? jobKey)}
             </h3>
             <StatusBadge tone={enabled ? "success" : "neutral"}>
@@ -48,11 +48,11 @@ export function CronControls({
             </StatusBadge>
           </div>
           {job.description ? (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-wz-fg-4 text-[12px]">
               {String(job.description)}
             </p>
           ) : null}
-          <p className="text-faint font-mono text-xs tracking-[-0.01em]">
+          <p className="text-wz-fg-6 font-mono text-[12px] tracking-[-0.01em]">
             {jobKey}
             {job.module ? ` · ${String(job.module)}` : ""}
           </p>
@@ -82,13 +82,15 @@ export function CronControls({
               />
             ) : null}
           </div>
-          <span className="text-faint text-xs">min hour day month weekday</span>
+          <span className="text-wz-fg-6 text-[12px]">
+            min hour day month weekday
+          </span>
         </div>
-        <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 pt-1.5 text-xs tabular-nums">
-          <dt className="text-faint">Next run</dt>
+        <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 pt-1.5 text-[12px] tabular-nums">
+          <dt className="text-wz-fg-6">Next run</dt>
           <dd>{enabled ? scheduledRun : "Stopped"}</dd>
-          <dt className="text-faint">Last run</dt>
-          <dd className={lastRunFailed ? "text-(--status-danger-fg)" : ""}>
+          <dt className="text-wz-fg-6">Last run</dt>
+          <dd className={lastRunFailed ? "text-wz-red-3" : ""}>
             {lastRun
               ? `${String(lastRun.status)} · ${formatSiteDate(lastRun.startedAt, timeZone)}`
               : "Never"}
@@ -113,25 +115,25 @@ export function CronControls({
           />
         </div>
       </div>
-      <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
+      <div className="text-wz-fg-4 mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] tabular-nums">
         <span>Checked {formatSiteDate(job.lastCheckedAt, timeZone)}</span>
         <span>Success {formatSiteDate(job.lastSuccessAt, timeZone)}</span>
         <span>Failure {formatSiteDate(job.lastFailureAt, timeZone)}</span>
         {Number(job.consecutiveFailures) > 0 ? (
-          <span className="text-(--status-danger-fg)">
+          <span className="text-wz-red-3">
             Consecutive failures: {String(job.consecutiveFailures)}
           </span>
         ) : null}
         <span className="flex-1" />
         <Link
-          className="text-accent-ink hover:text-accent font-medium"
+          className="text-wz-accent-2 hover:text-wz-accent-3 font-medium"
           href={logHref}
         >
           View Debug Logs
         </Link>
       </div>
       {lastRun?.errorMessage ? (
-        <p className="mt-1 text-xs break-words text-(--status-danger-fg)">
+        <p className="text-wz-red-3 mt-1 text-[12px] break-words">
           {String(lastRun.errorMessage)}
         </p>
       ) : null}

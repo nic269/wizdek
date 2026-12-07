@@ -6,7 +6,7 @@ import type {
   TargetRef,
 } from "../../lib/contracts";
 import type { Config } from "../config";
-import { invariant } from "../errors";
+import { invariant, ManagementError } from "../errors";
 import { capabilitiesFor, requireCapability } from "../identity/access-policy";
 import { databaseFingerprint, verifyBinding } from "../oms-api/client";
 import {
@@ -22,6 +22,34 @@ import { type Compatibility, probe } from "../target/compatibility";
 import { pinnedAddress } from "./network-policy";
 import { readPreset } from "./presets";
 import { type Connection, connectionSchema, type ProfileEdit } from "./schema";
+import { connectionFailure } from "./url-connection";
+
+/** What a connection test found, part by part; nothing is saved. */
+export type ConnectionTest =
+  | {
+      api: { message?: string; ok: boolean; skipped?: boolean } | null;
+      database: { host: string; name: string; ok: true };
+    }
+  | { api: null; database: { message: string; ok: false } };
+
+const messageOf = (error: unknown, fallback: (error: unknown) => never) => {
+  if (error instanceof ManagementError) {
+    return error.message;
+  }
+  try {
+    return fallback(error);
+  } catch (mapped) {
+    return mapped instanceof Error ? mapped.message : String(mapped);
+  }
+};
+
+const apiFailure = (): never => {
+  throw new ManagementError(
+    "bridge_unavailable",
+    "The OMS API could not be reached. Check the API URL and network access.",
+    502
+  );
+};
 
 interface Row {
   enabled: number;
@@ -288,20 +316,7 @@ export class Profiles {
       "Resolve pending operations before changing this connection.",
       409
     );
-    const key = `test:${digest(connection)}`;
-    const lease = await clients(this.config).lease(
-      key,
-      connection,
-      this.config
-    );
-    let compatibility: Compatibility;
-    try {
-      await lease.client.query("BEGIN READ ONLY");
-      compatibility = await probe(lease.client);
-    } finally {
-      await lease.client.query("ROLLBACK").catch(() => undefined);
-      lease.release();
-    }
+    const compatibility = await this.probeDatabase(connection);
     if (connection.api) {
       const identity = await verifyBinding(
         connection,
@@ -384,6 +399,60 @@ export class Profiles {
       invariant(saved, "profile_not_found", "Connection was not found.", 404);
       return this.public(saved, actor);
     });
+  }
+  /** Reads the database's OMS features in a read-only transaction. */
+  private async probeDatabase(connection: Connection) {
+    const lease = await clients(this.config).lease(
+      `test:${digest(connection)}`,
+      connection,
+      this.config
+    );
+    try {
+      await lease.client.query("BEGIN READ ONLY");
+      return await probe(lease.client);
+    } finally {
+      await lease.client.query("ROLLBACK").catch(() => undefined);
+      lease.release();
+    }
+  }
+  /**
+   * Tries a connection before it is saved: the database first, then the OMS
+   * API against that database's identity. Saves nothing and audits nothing.
+   */
+  async test(actor: Actor, edit: ProfileEdit): Promise<ConnectionTest> {
+    requireCapability(actor, "profiles:edit", this.store);
+    const connection = this.connectionFor(edit);
+    let compatibility: Compatibility;
+    try {
+      await pinnedAddress(connection.database.host, this.config.allowLoopback);
+      compatibility = await this.probeDatabase(connection);
+    } catch (error) {
+      return {
+        api: null,
+        database: { message: messageOf(error, connectionFailure), ok: false },
+      };
+    }
+    const database = {
+      host: connection.database.host,
+      name: connection.database.name,
+      ok: true as const,
+    };
+    if (!connection.api) {
+      return { api: null, database };
+    }
+    try {
+      await verifyBinding(
+        connection,
+        this.config,
+        compatibility.databaseIdentity
+      );
+      return { api: { ok: true }, database };
+    } catch (error) {
+      return {
+        api: { message: messageOf(error, apiFailure), ok: false },
+        database,
+      };
+    }
   }
   disable(actor: Actor, ref: TargetRef) {
     const { row } = this.resolve(actor, ref, "profiles:edit");

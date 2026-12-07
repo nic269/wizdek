@@ -1,4 +1,4 @@
-import { PageHeader } from "@repo/design-system";
+import { EmptyState, Lock, PageFrame, PageTitle } from "@repo/design-system";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { AppShellLayout } from "../../../app-shell-layout";
@@ -16,7 +16,7 @@ export default async function OmsManagementPage({
   searchParams,
 }: {
   params: Promise<{ view?: string[] }>;
-  searchParams: Promise<{ profile?: string }>;
+  searchParams: Promise<{ new?: string; profile?: string }>;
 }) {
   const [{ view = [] }, search] = await Promise.all([params, searchParams]);
   const section = sectionForPath(view);
@@ -51,11 +51,21 @@ export default async function OmsManagementPage({
       width="full"
     >
       {accessError ? (
-        <div className="p-8">
-          <PageHeader description={accessError} title="OMS management access" />
-        </div>
+        <PageFrame>
+          <PageTitle title="OMS management" />
+          <EmptyState
+            className="border-wz-line-2 bg-wz-panel rounded-[12px] border"
+            description={accessError}
+            icon={<Lock aria-hidden="true" />}
+            title="No access to OMS management"
+          />
+        </PageFrame>
       ) : (
-        <ManagementApp profileId={profileId} section={section} />
+        <ManagementApp
+          adding={search.new === "1"}
+          profileId={profileId}
+          section={section}
+        />
       )}
     </AppShellLayout>
   );

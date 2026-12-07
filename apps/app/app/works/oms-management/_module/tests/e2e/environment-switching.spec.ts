@@ -4,7 +4,9 @@ const PRODUCTION_URL =
   /\/works\/oms-management\/debug-logs\?profile=production$/;
 const STAGE_SETTINGS_URL =
   /\/works\/oms-management\/settings\/site-config\?profile=stage$/;
-const DB_PASSWORD_LABEL = /^DB password/;
+const NEW_FLAG = /[?&]new=1/;
+const SWITCHER_NAME = /^Switch OMS connection/;
+const CURRENT_STAGING = /current Staging$/;
 
 const actor = {
   email: "operator@example.test",
@@ -131,9 +133,24 @@ const diagnosticsResponse = (
   },
 });
 
+const switcher = (page: Page) =>
+  page.getByRole("button", { name: SWITCHER_NAME });
+
 async function selectEnvironment(page: Page, name: "Production" | "Staging") {
-  await page.getByLabel("Environment").click();
-  await page.getByRole("option", { exact: true, name }).click();
+  await switcher(page).click();
+  await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
+}
+
+/** Answers a connection test the way the server does when both parts work. */
+const testedConnection = {
+  api: { ok: true },
+  database: { host: "stage-db.example.test", name: "oms_staging", ok: true },
+};
+
+/** "Add connection" lives in the connection list once one is open. */
+async function openAddConnection(page: Page) {
+  await switcher(page).click();
+  await page.getByRole("button", { name: "Add connection" }).click();
 }
 
 const fulfillJson = (route: Route, body: unknown, status = 200) =>
@@ -232,16 +249,15 @@ test("adds a database-wide connection without an OMS account ID", async ({
     if (route.request().method() !== "POST") {
       return route.fallback();
     }
+    if (route.request().postDataJSON().action.startsWith("test-")) {
+      return fulfillJson(route, testedConnection);
+    }
     submitted = route.request().postDataJSON();
     return fulfillJson(route, { profile: profiles[0] });
   });
   await page.goto("/works/oms-management");
-  await page.getByRole("button", { name: "Add connection" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Environment" })
-    .click();
-  await page.getByRole("option", { exact: true, name: "Staging" }).click();
+  await openAddConnection(page);
+  await page.getByRole("dialog").getByText("Staging", { exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("OMS Staging");
   const url =
     "postgresql://operator:fixture-password@stage-db.example.test/oms_staging";
@@ -249,7 +265,7 @@ test("adds a database-wide connection without an OMS account ID", async ({
   await expect(page.getByLabel("OMS account IDs", { exact: true })).toHaveCount(
     0
   );
-  await page.getByRole("button", { name: "Test & save" }).click();
+  await page.getByRole("button", { name: "Save connection" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(submitted).toEqual({
     action: "save-url",
@@ -266,21 +282,22 @@ test("adds an API connection using only its URL and service token", async ({
     if (route.request().method() !== "POST") {
       return route.fallback();
     }
+    if (route.request().postDataJSON().action.startsWith("test-")) {
+      return fulfillJson(route, testedConnection);
+    }
     submitted = route.request().postDataJSON();
     return fulfillJson(route, { profile: profiles[0] });
   });
   await page.goto("/works/oms-management");
-  await page.getByRole("button", { name: "Add connection" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Environment" })
-    .click();
-  await page.getByRole("option", { exact: true, name: "Staging" }).click();
+  await openAddConnection(page);
+  await page.getByRole("dialog").getByText("Staging", { exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("OMS Staging");
   const url =
     "postgresql://operator:fixture-password@stage-db.example.test/oms_staging";
   await page.getByLabel("Database URL", { exact: true }).fill(url);
-  await page.getByText("Optional OMS API connection", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Use https://stage-api.example.test" })
+    .click();
   await expect(page.getByLabel("API URL", { exact: true })).toHaveValue(
     "https://stage-api.example.test"
   );
@@ -292,7 +309,7 @@ test("adds an API connection using only its URL and service token", async ({
   await expect(
     page.getByLabel("Database identity", { exact: true })
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Test & save" }).click();
+  await page.getByRole("button", { name: "Save connection" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(submitted).toEqual({
     action: "save-url",
@@ -305,6 +322,106 @@ test("adds an API connection using only its URL and service token", async ({
   });
 });
 
+test("checks the database and the API inline once each is filled in", async ({
+  page,
+}) => {
+  await mockApplication(page);
+  const tests: { api?: unknown; url: string }[] = [];
+  await page.route("**/works/oms-management/api/profiles", (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fallback();
+    }
+    const { data } = route.request().postDataJSON();
+    tests.push({ api: data.api, url: data.url });
+    if (data.url.includes("wrong-host")) {
+      return fulfillJson(route, {
+        api: null,
+        database: {
+          message: "Database host was not found. Check the URL hostname.",
+          ok: false,
+        },
+      });
+    }
+    return fulfillJson(route, testedConnection);
+  });
+  await page.goto("/works/oms-management");
+  await openAddConnection(page);
+  const dialog = page.getByRole("dialog");
+  const url = dialog.getByLabel("Database URL", { exact: true });
+  await url.fill("postgresql://operator:fixture@wrong-host.example.test/oms");
+  await url.blur();
+  await expect(
+    dialog.getByText("Database host was not found. Check the URL hostname.")
+  ).toBeVisible();
+
+  await url.fill("postgresql://operator:fixture@stage-db.example.test/oms");
+  await url.blur();
+  await expect(dialog.getByText("Connected to oms_staging")).toBeVisible();
+  // Leaving the field again without a change doesn't test it again.
+  await url.focus();
+  await url.blur();
+
+  await dialog
+    .getByLabel("API URL", { exact: true })
+    .fill("https://stage-api.example.test");
+  const token = dialog.getByLabel("Service token", { exact: true });
+  await token.fill("fixture-service-token-".repeat(2));
+  await token.blur();
+  await expect(dialog.getByText("Reachable, uses this database")).toBeVisible();
+  // Each part can also be checked on its own.
+  await dialog.getByRole("button", { name: "Check the database" }).click();
+  await expect(dialog.getByText("Connected to oms_staging")).toBeVisible();
+  expect(tests.map((attempt) => Boolean(attempt.api))).toEqual([
+    false,
+    false,
+    true,
+    false,
+  ]);
+});
+
+test("opens the add drawer from a ?new=1 link and drops the flag on close", async ({
+  page,
+}) => {
+  await mockApplication(page);
+  await page.goto("/works/oms-management?profile=stage&new=1");
+  const drawer = page.getByRole("dialog", { name: "Add a connection" });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: "Cancel" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page).not.toHaveURL(NEW_FLAG);
+});
+
+test("checks the database and the API separately", async ({ page }) => {
+  await mockApplication(page);
+  await page.route("**/works/oms-management/api/profiles", (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fallback();
+    }
+    return fulfillJson(route, testedConnection);
+  });
+  await page.goto("/works/oms-management");
+  await openAddConnection(page);
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("API URL", { exact: true })
+    .fill("https://stage-api.example.test");
+  await dialog
+    .getByLabel("Service token", { exact: true })
+    .fill("fixture-service-token-".repeat(2));
+  // Going from the URL field straight to a Check button checks only what
+  // that button checks.
+  await dialog
+    .getByLabel("Database URL", { exact: true })
+    .fill("postgresql://operator:fixture@stage-db.example.test/oms");
+  await dialog.getByRole("button", { name: "Check the OMS API" }).click();
+  await expect(dialog.getByText("Reachable, uses this database")).toBeVisible();
+  // Checking the API leaves the database's status alone.
+  await expect(dialog.getByText("Connected to oms_staging")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Check the database" }).click();
+  await expect(dialog.getByText("Connected to oms_staging")).toBeVisible();
+  await expect(dialog.getByText("Reachable, uses this database")).toBeVisible();
+});
+
 test("requires a token when an API URL is supplied", async ({ page }) => {
   await mockApplication(page);
   let saved = false;
@@ -312,29 +429,25 @@ test("requires a token when an API URL is supplied", async ({ page }) => {
     if (route.request().method() !== "POST") {
       return route.fallback();
     }
+    if (route.request().postDataJSON().action.startsWith("test-")) {
+      return fulfillJson(route, testedConnection);
+    }
     saved = true;
     return fulfillJson(route, { profile: profiles[0] });
   });
   await page.goto("/works/oms-management");
-  await page.getByRole("button", { name: "Add connection" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Environment" })
-    .click();
-  await page.getByRole("option", { exact: true, name: "Staging" }).click();
+  await openAddConnection(page);
+  await page.getByRole("dialog").getByText("Staging", { exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("OMS Staging");
   await page
     .getByLabel("Database URL", { exact: true })
     .fill("postgresql://user:fixture@stage.example.test/oms");
-  await page.getByText("Optional OMS API connection", { exact: true }).click();
   await page
     .getByLabel("API URL", { exact: true })
     .fill("https://stage-api.example.test");
-  await page.getByRole("button", { name: "Test & save" }).click();
+  await page.getByRole("button", { name: "Save connection" }).click();
   await expect(
-    page.getByText(
-      "Enter both the API URL and service token, or leave both empty."
-    )
+    page.getByText("Enter the service token for this API URL.")
   ).toBeVisible();
   expect(saved).toBe(false);
 });
@@ -343,10 +456,13 @@ test("editing a legacy API connection keeps its token without manual IDs", async
   page,
 }) => {
   await mockApplication(page);
-  let submitted: { data: { api: unknown } } | undefined;
+  let submitted: { action: string; data: unknown } | undefined;
   await page.route("**/works/oms-management/api/profiles", (route) => {
     if (route.request().method() !== "POST") {
       return route.fallback();
+    }
+    if (route.request().postDataJSON().action.startsWith("test-")) {
+      return fulfillJson(route, testedConnection);
     }
     submitted = route.request().postDataJSON();
     return fulfillJson(route, { profile: profiles[0] });
@@ -354,7 +470,6 @@ test("editing a legacy API connection keeps its token without manual IDs", async
   await page.goto("/works/oms-management/settings/site-config?profile=stage");
   await page.getByRole("button", { name: "Connection settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit connection" });
-  await dialog.getByText("Optional OMS API connection").click();
   await expect(dialog.getByLabel("API URL", { exact: true })).toHaveValue(
     "https://oms-api.example.test"
   );
@@ -365,11 +480,18 @@ test("editing a legacy API connection keeps its token without manual IDs", async
     dialog.getByLabel("Database identity", { exact: true })
   ).toHaveCount(0);
   await expect(dialog.getByLabel("Service token")).toHaveValue("");
-  await dialog.getByRole("button", { name: "Validate & save" }).click();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toHaveCount(0);
-  expect(submitted?.data.api).toEqual({
-    origin: "https://oms-api.example.test",
-    token: { mode: "keep" },
+  // A blank URL and token keep the saved database and token.
+  expect(submitted).toEqual({
+    action: "save-edit",
+    data: {
+      api: { origin: "https://oms-api.example.test" },
+      environment: "staging",
+      name: expect.any(String),
+      profileId: "stage",
+      revision: expect.any(Number),
+    },
   });
 });
 
@@ -380,17 +502,19 @@ test("changing an API URL requires a replacement token", async ({ page }) => {
     if (route.request().method() !== "POST") {
       return route.fallback();
     }
+    if (route.request().postDataJSON().action.startsWith("test-")) {
+      return fulfillJson(route, testedConnection);
+    }
     saved = true;
     return fulfillJson(route, { profile: profiles[0] });
   });
   await page.goto("/works/oms-management/settings/site-config?profile=stage");
   await page.getByRole("button", { name: "Connection settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit connection" });
-  await dialog.getByText("Optional OMS API connection").click();
   await dialog
     .getByLabel("API URL", { exact: true })
     .fill("https://another-api.example.test");
-  await dialog.getByRole("button", { name: "Validate & save" }).click();
+  await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(
     dialog.getByText("Enter a new service token when changing the API URL.")
   ).toBeVisible();
@@ -427,15 +551,15 @@ test("selects an OMS account by name and email after connecting", async ({
   await page.goto(
     "/works/oms-management/settings/site-config/tools?profile=stage"
   );
-  await page.getByRole("tab", { name: "Fraud review" }).click();
-  await page.getByLabel("OMS account", { exact: true }).click();
+  const fraud = page.getByRole("region", { name: "Review fraud risk" });
+  await fraud.getByLabel("OMS account", { exact: true }).click();
   await page
     .getByRole("option", {
       exact: true,
       name: "Evisu HK · operator@example.test",
     })
     .click();
-  await expect(page.getByLabel("OMS account", { exact: true })).toContainText(
+  await expect(fraud.getByLabel("OMS account", { exact: true })).toContainText(
     "Evisu HK"
   );
   await expect(
@@ -561,17 +685,17 @@ test("clears environment data when identity renewal returns 401", async ({
   ).toHaveCount(0);
 });
 
-test("shows an explicit production banner", async ({ page }) => {
+test("marks a production connection explicitly", async ({ page }) => {
   await mockApplication(page);
   await page.goto("/works/oms-management/debug-logs?profile=production");
 
-  const banner = page.locator('[role="status"]', {
-    hasText: "Production environment.",
-  });
-  await expect(banner).toContainText("Production environment");
-  await expect(banner).toContainText(
-    "All data and operations belong to production."
-  );
+  await expect(
+    page.getByText("Production environment", { exact: true })
+  ).toBeVisible();
+  await page.goto("/works/oms-management/debug-logs?profile=stage");
+  await expect(
+    page.getByText("Staging environment", { exact: true })
+  ).toBeVisible();
 });
 
 test("opens profile editing with secret fields masked and empty", async ({
@@ -582,13 +706,13 @@ test("opens profile editing with secret fields masked and empty", async ({
   await page.getByRole("button", { name: "Connection settings" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Edit connection" });
-  const password = dialog.getByLabel(DB_PASSWORD_LABEL);
-  await expect(password).toHaveAttribute("type", "password");
-  await expect(password).toHaveValue("");
-  await expect(
-    dialog.getByText("Leave empty to keep the current password")
-  ).toBeVisible();
-  await dialog.getByText("Optional OMS API connection").click();
+  const url = dialog.getByLabel("Database URL", { exact: true });
+  await expect(url).toHaveAttribute("type", "password");
+  await expect(url).toHaveValue("");
+  await expect(url).toHaveAttribute(
+    "placeholder",
+    "Leave blank to keep the current database"
+  );
   const serviceToken = dialog.getByLabel("Service token");
   await expect(serviceToken).toHaveAttribute("type", "password");
   await expect(serviceToken).toHaveValue("");
@@ -606,7 +730,7 @@ test("keeps unsaved editing state when an environment switch is cancelled", asyn
   await selectEnvironment(page, "Production");
 
   await expect(page).toHaveURL(STAGE_SETTINGS_URL);
-  await expect(page.getByLabel("Environment")).toContainText("Staging");
+  await expect(switcher(page)).toHaveAccessibleName(CURRENT_STAGING);
   await expect(paths).toHaveValue("/unsaved-stage-path");
 });
 
@@ -662,29 +786,28 @@ for (const viewport of [
     });
     await page.goto("/works/oms-management/settings?profile=production");
     await expect(page.getByText("/fixture/control.sqlite")).toBeVisible();
-    const card = (title: string) =>
-      page.locator('[data-slot="card"]').filter({
-        has: page.getByText(title, { exact: true }),
-      });
+    const card = (title: string) => page.getByRole("region", { name: title });
     const writes = card("Write access");
-    await writes.getByRole("button", { name: "Edit" }).click();
-    await writes.getByRole("checkbox", { name: "Allow writes" }).check();
-    await writes.getByRole("button", { name: "Save" }).click();
-    await expect(writes.getByText("Writes allowed")).toBeVisible();
+    await expect(
+      writes.getByText("Production environment. Commands change live orders.")
+    ).toBeVisible();
+    const allow = writes.getByRole("switch", { name: "Allow writes" });
+    await allow.click();
+    await expect(allow).toBeChecked();
 
     const key = card("OMS data key");
-    await key.getByRole("button", { name: "Edit" }).click();
+    await key.getByRole("button", { name: "Add key" }).click();
     await key
       .getByLabel("Data key", { exact: true })
       .fill("test-only-encryption-key");
     await key.getByRole("button", { name: "Save" }).click();
-    await expect(key.getByText("Key configured")).toBeVisible();
-    await key.getByRole("button", { name: "Edit" }).click();
+    await expect(key.getByText("Stored", { exact: true })).toBeVisible();
+    await key.getByRole("button", { name: "Replace" }).click();
     await expect(key.getByLabel("Replacement data key")).toHaveValue("");
     await key.getByRole("button", { name: "Cancel" }).click();
 
     const storage = card("Object storage");
-    await storage.getByRole("button", { name: "Edit" }).click();
+    await storage.getByRole("button", { name: "Configure" }).click();
     await storage.getByLabel("Bucket", { exact: true }).fill("fixture-bucket");
     await storage.getByLabel("Key prefix").fill("test");
     await storage.getByLabel("Region").fill("fixture-region");
@@ -692,7 +815,10 @@ for (const viewport of [
     await storage.getByLabel("Secret access key").fill("fixture-access-secret");
     await storage.getByRole("button", { name: "Save" }).click();
     await expect(
-      storage.getByText("fixture-bucket/test · fixture-region")
+      storage.getByText("fixture-bucket", { exact: true })
+    ).toBeVisible();
+    await expect(
+      storage.getByText("•••••••• (stored)", { exact: true })
     ).toBeVisible();
     await storage.getByRole("button", { name: "Edit" }).click();
     await expect(storage.getByLabel("Secret access key")).toHaveValue("");

@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+const SWITCHER_NAME = /^Switch OMS connection/;
+const CURRENT_STAGING = /current Staging$/;
+const PRODUCTION_OPTION = /^Production/;
+
 const CRON_LOG_HREF = /profile=stage.*featureKey=scheduled-job/;
 
 async function setup(page: Page, writable = true, hasApi = writable) {
@@ -99,7 +103,7 @@ test("renders all Site config panels using only a database connection", async ({
     page.getByText("Maintenance mode", { exact: true })
   ).toBeVisible();
   await expect(
-    page.getByText("Site general configurations", { exact: true })
+    page.getByText("General settings", { exact: true })
   ).toBeVisible();
   await expect(
     page.getByLabel("Shopify API version", { exact: true })
@@ -124,7 +128,7 @@ test("keeps stored custom-app secrets absent and requires exact deletion confirm
 }) => {
   await setup(page);
   await page.getByRole("button", { name: "Edit OMS custom app" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit Custom App" });
+  const edit = page.getByRole("dialog", { name: "Edit custom app" });
   await expect(edit.getByLabel("Client secret", { exact: true })).toHaveValue(
     ""
   );
@@ -139,7 +143,7 @@ test("keeps stored custom-app secrets absent and requires exact deletion confirm
   const deletion = page.getByRole("dialog", { name: "Delete custom app?" });
   const remove = deletion.getByRole("button", {
     exact: true,
-    name: "Delete App",
+    name: "Delete",
   });
   await expect(remove).toBeDisabled();
   await deletion.getByLabel("Confirm client ID").fill("wrong-client-id");
@@ -156,14 +160,17 @@ test("preserves a general-settings draft when environment switching is cancelled
     .getByLabel("Shopify required scopes", { exact: true })
     .fill("read_orders,read_products");
   await expect(
-    page.getByRole("button", { name: "Refresh OMS data" })
+    page.getByRole("button", {
+      name: "Save or discard changes before refreshing",
+    })
   ).toBeDisabled();
   page.once("dialog", (dialog) => dialog.dismiss());
-  await page.getByLabel("Environment", { exact: true }).click();
-  await page.getByRole("option", { exact: true, name: "Production" }).click();
-  await expect(page.getByLabel("Environment", { exact: true })).toContainText(
-    "Staging"
-  );
+  const switcher = page.getByRole("button", {
+    name: SWITCHER_NAME,
+  });
+  await switcher.click();
+  await page.getByRole("option", { name: PRODUCTION_OPTION }).click();
+  await expect(switcher).toHaveAccessibleName(CURRENT_STAGING);
   await expect(
     page.getByLabel("Shopify required scopes", { exact: true })
   ).toHaveValue("read_orders,read_products");
@@ -189,7 +196,7 @@ test("allows direct database settings with no API while keeping execution disabl
     .getByLabel("Shopify required scopes", { exact: true })
     .fill("read_orders");
   await expect(
-    page.getByRole("button", { exact: true, name: "Save Settings" })
+    page.getByRole("button", { exact: true, name: "Save settings" })
   ).toBeEnabled();
 });
 
@@ -210,7 +217,9 @@ test("offers original imports without unused DHL document actions", async ({
   await page.goto(
     "/works/oms-management/settings/site-config/tools?profile=stage"
   );
-  await page.getByRole("tab", { exact: true, name: "Original files" }).click();
+  await expect(
+    page.getByRole("region", { name: "Retrieve original import file" })
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Download original" })
   ).toBeVisible();

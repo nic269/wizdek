@@ -1,33 +1,33 @@
 "use client";
-import { Button, LoaderCircle, notifyAction } from "@repo/design-system";
 import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-} from "@repo/design-system/components/ui/alert";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@repo/design-system/components/ui/tabs";
+  Button,
+  Clock,
+  Download,
+  InlineAlert,
+  LoaderCircle,
+  toast,
+} from "@repo/design-system";
+import { Input } from "@repo/design-system/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { PublicProfile } from "../lib/contracts";
 import { AccountSelect } from "./account-select";
 import { request } from "./management-app";
-import { ChoiceSelect, ErrorNotice, Panel, TextField } from "./oms-ui";
+import {
+  ChoiceSelect,
+  ErrorNotice,
+  Panel,
+  TextField,
+  WritesNote,
+} from "./oms-ui";
 import { OperationButton, OperationHistory } from "./operation-controls";
 
 type Row = Record<string, unknown>;
-type ToolTab = "stores" | "fraud" | "documents";
 
-const TOOL_TABS: [ToolTab, string][] = [
-  ["stores", "Store credentials"],
-  ["fraud", "Fraud review"],
-  ["documents", "Original files"],
-];
 const CONTENT_DISPOSITION_FILENAME = /filename="([^"]+)"/;
+const REVEAL_SECONDS = 15;
+const MONO_INPUT = "h-9 font-mono text-[12.5px]";
+const WIDE_BUTTON = "h-8 min-w-[170px] px-3.5";
 
 export function BusinessTools({
   profile,
@@ -36,13 +36,36 @@ export function BusinessTools({
   profile: PublicProfile;
   setDirty: (dirty: boolean) => void;
 }) {
-  const [tab, setTab] = useState<ToolTab>("stores");
+  return (
+    <>
+      {profile.hasApi ? null : (
+        <InlineAlert title="Business commands need the OMS API." tone="info">
+          Add the OMS API in Connection settings to review fraud risk.
+          Credentials and documents use the selected database and storage.
+        </InlineAlert>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <StoreCredentials profile={profile} setDirty={setDirty} />
+        <FraudReview profile={profile} />
+        <DocumentTools profile={profile} />
+      </div>
+      <OperationHistory profile={profile} />
+    </>
+  );
+}
+
+function StoreCredentials({
+  profile,
+  setDirty,
+}: {
+  profile: PublicProfile;
+  setDirty: (dirty: boolean) => void;
+}) {
   const [selected, setSelected] = useState("");
-  const [account, setAccount] = useState("");
-  const [orderId, setOrderId] = useState("");
-  const [risk, setRisk] = useState("LOW");
   const [signature, setSignature] = useState("");
   const [secret, setSecret] = useState<string | null>(null);
+  const [left, setLeft] = useState(REVEAL_SECONDS);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const catalog = useQuery({
     queryFn: ({ signal }) =>
@@ -52,11 +75,10 @@ export function BusinessTools({
           jobs: Row[];
         };
       }>(
-        "bridge?" +
-          new URLSearchParams({
-            profileId: profile.id,
-            revision: String(profile.revision),
-          }),
+        `bridge?${new URLSearchParams({
+          profileId: profile.id,
+          revision: String(profile.revision),
+        })}`,
         { signal }
       ),
     queryKey: ["oms", profile.id, profile.revision, "bridge-catalog"],
@@ -65,216 +87,205 @@ export function BusinessTools({
     if (secret === null) {
       return;
     }
-    const timer = setTimeout(() => setSecret(null), 15_000);
-    return () => clearTimeout(timer);
+    setLeft(REVEAL_SECONDS);
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const remaining =
+        REVEAL_SECONDS - Math.floor((Date.now() - started) / 1000);
+      if (remaining <= 0) {
+        setSecret(null);
+      } else {
+        setLeft(remaining);
+      }
+    }, 250);
+    return () => clearInterval(timer);
   }, [secret]);
-  const store = catalog.data?.data.shopify.stores.find(
-    (row) => row.id === selected
-  );
+  const stores = catalog.data?.data.shopify.stores ?? [];
+  const store = stores.find((row) => row.id === selected);
+  const canReveal = profile.capabilities.includes("secrets:reveal");
   async function reveal(action: string) {
     setError("");
     setSecret(null);
+    setBusy(action);
     try {
-      const result = await notifyAction(
-        request<{ secret: string | null }>("bridge", {
-          body: JSON.stringify({
-            accountId: store?.accountId,
-            action,
-            payload: { storeId: selected },
-            profileId: profile.id,
-            revision: profile.revision,
-          }),
-          method: "POST",
+      const result = await request<{ secret: string | null }>("bridge", {
+        body: JSON.stringify({
+          accountId: store?.accountId,
+          action,
+          payload: { storeId: selected },
+          profileId: profile.id,
+          revision: profile.revision,
         }),
-        {
-          error: () => "Could not retrieve credential",
-          loading: "Retrieving credential…",
-          success: "Credential checked",
-        }
-      );
+        method: "POST",
+      });
       setSecret(result.secret ?? "No secret stored.");
     } catch (e) {
+      toast.error("Could not retrieve credential");
       setError((e as Error).message);
+    } finally {
+      setBusy(null);
     }
   }
   return (
-    <div className="flex flex-col gap-4">
-      {profile.hasApi ? null : (
-        <Alert>
-          <AlertDescription>
-            Add the OMS API in Connection settings to execute business commands.
-            Credentials and documents use the selected database and storage.
-          </AlertDescription>
-        </Alert>
-      )}
+    <Panel
+      description="Secrets are revealed only after an explicit audited request, and hidden again after 15 seconds."
+      title="Store credentials"
+    >
       {catalog.error ? <ErrorNotice message={catalog.error.message} /> : null}
-      <Tabs
-        className="flex-col gap-4 md:flex-row md:items-start md:gap-7"
+      <ChoiceSelect
+        choices={stores.map((row) => ({
+          label: `${String(row.name)} · ${String(row.shopDomain)}`,
+          value: String(row.id),
+        }))}
+        id="store-credential"
+        label="Store"
         onValueChange={(value) => {
           setSecret(null);
-          setTab(value as ToolTab);
+          setSelected(value);
         }}
-        orientation="vertical"
-        value={tab}
-      >
-        <TabsList
-          aria-label="Tools"
-          className="h-auto! w-full flex-none flex-col items-stretch gap-0.5 bg-transparent p-0 md:w-[230px]"
-        >
-          {TOOL_TABS.map(([id, label]) => (
-            <TabsTrigger
-              className="text-foreground-2 hover:bg-hover data-active:bg-card data-active:text-foreground h-8 flex-none justify-start rounded-[7px] px-2 text-sm font-normal data-active:font-[550] data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(22,23,26,0.05)]!"
-              key={id}
-              value={id}
+        placeholder={catalog.isPending ? "Loading stores…" : "Select store"}
+        value={selected}
+      />
+      {secret === null ? null : (
+        <div className="wz-up bg-wz-inset border-wz-border flex flex-col gap-2 rounded-[10px] border p-3">
+          <code className="text-wz-fg font-mono text-[12.5px] break-all">
+            {secret}
+          </code>
+          <span className="text-wz-amber-2 flex items-center gap-2 text-[12px]">
+            <Clock aria-hidden="true" className="size-3.5" />
+            <span>
+              Hidden again in {left} s · this reveal is in the audit log
+            </span>
+            <span className="flex-1" />
+            <button
+              className="text-wz-accent-2 hover:text-wz-accent-3 border-0 bg-transparent p-0 text-[12.5px]"
+              onClick={() => setSecret(null)}
+              type="button"
             >
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent className="min-w-0 flex-1" value="stores">
-          <Panel
-            description="Secrets are revealed only after an explicit audited request, and hidden again after 15 seconds."
-            title="Store credentials"
-          >
-            <div className="flex flex-col gap-4">
-              <ChoiceSelect
-                choices={(catalog.data?.data.shopify.stores ?? []).map(
-                  (row) => ({
-                    label: `${String(row.name)} · ${String(row.shopDomain)}`,
-                    value: String(row.id),
-                  })
-                )}
-                id="store-credential"
-                label="Store"
-                onValueChange={(value) => {
-                  setSecret(null);
-                  setSelected(value);
-                }}
-                placeholder="Select store"
-                value={selected}
-              />
-              {store ? (
+              Hide now
+            </button>
+          </span>
+        </div>
+      )}
+      {store ? (
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["shopify.token.reveal", "Reveal access token"],
+              ["shopify.signature.reveal", "Reveal webhook signature"],
+            ] as const
+          ).map(([action, label]) => (
+            <Button
+              aria-busy={busy === action}
+              className={WIDE_BUTTON}
+              disabled={!canReveal || busy !== null}
+              key={action}
+              onClick={() => reveal(action)}
+              type="button"
+              variant="secondary"
+            >
+              {busy === action ? (
                 <>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      disabled={
-                        !profile.capabilities.includes("secrets:reveal")
-                      }
-                      onClick={() => reveal("shopify.token.reveal")}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      Reveal access token
-                    </Button>
-                    <Button
-                      disabled={
-                        !profile.capabilities.includes("secrets:reveal")
-                      }
-                      onClick={() => reveal("shopify.signature.reveal")}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      Reveal webhook signature
-                    </Button>
-                  </div>
-                  {secret !== null && (
-                    <Alert>
-                      <AlertDescription>
-                        <code className="font-mono text-xs break-all">
-                          {secret}
-                        </code>
-                      </AlertDescription>
-                      <AlertAction>
-                        <Button
-                          onClick={() => setSecret(null)}
-                          size="xs"
-                          type="button"
-                          variant="ghost"
-                        >
-                          Hide now
-                        </Button>
-                      </AlertAction>
-                    </Alert>
-                  )}
-                  <TextField
-                    autoComplete="new-password"
-                    description="Empty value clears the signature after confirmation."
-                    id="webhook-signature"
-                    label="Replace webhook signature"
-                    onChange={(e) => {
-                      setSignature(e.target.value);
-                      setDirty(true);
-                    }}
-                    type="password"
-                    value={signature}
-                  />
-                  <OperationButton
-                    accountId={String(store.accountId)}
-                    action="shopify.signature.update"
-                    expectedVersion={String(store.updatedAt)}
-                    label="Review signature change"
-                    onComplete={() => {
-                      setSignature("");
-                      setDirty(false);
-                    }}
-                    payload={{ signature, storeId: selected }}
-                    profile={profile}
-                  />
+                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  Recording request…
                 </>
-              ) : null}
-              {error ? <ErrorNotice message={error} /> : null}
-            </div>
-          </Panel>
-        </TabsContent>
-        <TabsContent className="min-w-0 flex-1" value="fraud">
-          <Panel
-            description="Only orders currently in Fraud Check can be reviewed. The preview shows the current record before confirmation."
-            title="Review fraud risk"
-          >
-            <div className="grid gap-4 sm:grid-cols-3">
-              <AccountSelect
-                id="fraud-account"
-                onValueChange={setAccount}
-                profile={profile}
-                value={account}
-              />
-              <TextField
-                id="fraud-order"
-                label="OMS order ID"
-                onChange={(e) => setOrderId(e.target.value)}
-                value={orderId}
-              />
-              <ChoiceSelect
-                choices={["LOW", "MEDIUM", "HIGH"].map((value) => ({
-                  label: value,
-                  value,
-                }))}
-                id="fraud-risk"
-                label="Reviewed risk"
-                onValueChange={setRisk}
-                value={risk}
-              />
-            </div>
+              ) : (
+                label
+              )}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {error ? <ErrorNotice message={error} /> : null}
+      {store ? (
+        <div className="border-wz-line-1 flex flex-col gap-3.5 border-t pt-3.5">
+          <TextField
+            autoComplete="new-password"
+            description="Empty value clears the signature after confirmation."
+            id="webhook-signature"
+            label="Replace webhook signature"
+            onChange={(e) => {
+              setSignature(e.target.value);
+              setDirty(true);
+            }}
+            type="password"
+            value={signature}
+          />
+          <div className="flex flex-wrap items-center gap-3">
             <OperationButton
-              accountId={account}
-              action="fraud.review"
-              expectedVersion={null}
-              label="Preview fraud review"
-              payload={{ orderId, riskLevel: risk }}
+              accountId={String(store.accountId)}
+              action="shopify.signature.update"
+              expectedVersion={String(store.updatedAt)}
+              label="Review signature change"
+              onComplete={() => {
+                setSignature("");
+                setDirty(false);
+              }}
+              payload={{ signature, storeId: selected }}
               profile={profile}
+              variant="outline"
             />
-          </Panel>
-        </TabsContent>
-        <TabsContent className="min-w-0 flex-1" value="documents">
-          <DocumentTools profile={profile} />
-        </TabsContent>
-      </Tabs>
-      <OperationHistory profile={profile} />
-    </div>
+            {profile.writable ? null : <WritesNote profileId={profile.id} />}
+          </div>
+        </div>
+      ) : null}
+    </Panel>
   );
 }
+
+function FraudReview({ profile }: { profile: PublicProfile }) {
+  const [account, setAccount] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const [risk, setRisk] = useState("LOW");
+  return (
+    <Panel
+      description="Only orders currently in Fraud Check can be reviewed. The preview shows the current record before confirmation."
+      title="Review fraud risk"
+    >
+      <AccountSelect
+        id="fraud-account"
+        onValueChange={setAccount}
+        profile={profile}
+        value={account}
+      />
+      <div className="grid grid-cols-[minmax(0,1fr)_140px] items-end gap-2">
+        <TextField
+          className={MONO_INPUT}
+          id="fraud-order"
+          label="OMS order ID"
+          onChange={(e) => setOrderId(e.target.value)}
+          placeholder="OMS order ID"
+          value={orderId}
+        />
+        <ChoiceSelect
+          choices={[
+            { label: "Low risk", value: "LOW" },
+            { label: "Medium risk", value: "MEDIUM" },
+            { label: "High risk", value: "HIGH" },
+          ]}
+          id="fraud-risk"
+          label="Reviewed risk"
+          onValueChange={setRisk}
+          value={risk}
+        />
+      </div>
+      <div className="flex">
+        <OperationButton
+          accountId={account}
+          action="fraud.review"
+          disabled={!(account && orderId.trim())}
+          expectedVersion={null}
+          label="Preview fraud review"
+          payload={{ orderId: orderId.trim(), riskLevel: risk }}
+          profile={profile}
+          variant="outline"
+        />
+      </div>
+      {profile.writable ? null : <WritesNote profileId={profile.id} />}
+    </Panel>
+  );
+}
+
 function DocumentTools({ profile }: { profile: PublicProfile }) {
   const [account, setAccount] = useState("");
   const [id, setId] = useState("");
@@ -284,12 +295,9 @@ function DocumentTools({ profile }: { profile: PublicProfile }) {
     setBusy(true);
     setError("");
     try {
-      await notifyAction(downloadFile(), {
-        error: () => "Could not download the file",
-        loading: "Downloading original file…",
-        success: "Download started",
-      });
+      await downloadFile();
     } catch (e) {
+      toast.error("Could not download the file");
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -300,7 +308,7 @@ function DocumentTools({ profile }: { profile: PublicProfile }) {
       body: JSON.stringify({
         accountId: account,
         action: "download.original",
-        payload: { id },
+        payload: { id: id.trim() },
         profileId: profile.id,
         revision: profile.revision,
       }),
@@ -327,31 +335,39 @@ function DocumentTools({ profile }: { profile: PublicProfile }) {
       description="Downloads use the selected database and storage and are recorded in the management audit log."
       title="Retrieve original import file"
     >
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <AccountSelect
-            id="document-account"
-            onValueChange={setAccount}
-            profile={profile}
-            value={account}
-          />
-          <TextField
-            id="document-id"
-            label="Workflow run ID"
-            onChange={(event) => setId(event.target.value)}
-            value={id}
-          />
-        </div>
+      <AccountSelect
+        id="document-account"
+        onValueChange={setAccount}
+        profile={profile}
+        value={account}
+      />
+      <Input
+        aria-label="Workflow run ID"
+        className={MONO_INPUT}
+        id="document-id"
+        onChange={(event) => setId(event.target.value)}
+        placeholder="Workflow run ID, like 88412"
+        value={id}
+      />
+      {error ? (
+        <span className="text-wz-red-3 text-[12.5px]">{error}</span>
+      ) : null}
+      <div className="flex">
         <Button
-          disabled={busy || !account || !id}
+          aria-busy={busy}
+          className={WIDE_BUTTON}
+          disabled={busy || !account || !id.trim()}
           onClick={download}
-          size="sm"
           type="button"
+          variant="secondary"
         >
-          {busy ? <LoaderCircle className="animate-spin" /> : null}
+          {busy ? (
+            <LoaderCircle aria-hidden="true" className="animate-spin" />
+          ) : (
+            <Download aria-hidden="true" />
+          )}
           {busy ? "Retrieving…" : "Download original"}
         </Button>
-        {error ? <ErrorNotice message={error} /> : null}
       </div>
     </Panel>
   );

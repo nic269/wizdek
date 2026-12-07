@@ -2,23 +2,17 @@
 import {
   Button,
   EmptyState,
-  EnvTag,
-  NavTabs,
+  PageFrame,
   PageHeader,
+  PageTitle,
   Plus,
   RefreshCw,
+  SegmentedControl,
+  type SegmentedOption,
   ShellHeader,
   SlidersHorizontal,
-  StatusBadge,
   Warehouse,
 } from "@repo/design-system";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/design-system/components/ui/select";
 import {
   QueryClient,
   QueryClientProvider,
@@ -36,18 +30,30 @@ import {
 } from "../lib/navigation";
 import { BusinessTools } from "./business-tools";
 import { ConnectionEditor } from "./connection-editor";
+import { ConnectionSwitcher, EnvironmentPill } from "./connection-switcher";
 import { Diagnostics } from "./diagnostics";
 import { ConnectionSettings } from "./management-settings";
-import { refreshView } from "./oms-ui";
+import { ErrorNotice, refreshView } from "./oms-ui";
 import { SiteConfig } from "./site-config";
 
-const SECTION_TITLES: Record<ManagementSection, string> = {
-  cron: "Scheduled jobs",
-  logs: "Debug logs",
-  maintenance: "Site config",
-  overview: "Diagnostics",
-  settings: "OMS Management settings",
-  tools: "Management tools",
+type Tab = "logs" | "maintenance" | "overview" | "settings" | "tools";
+
+const TABS: SegmentedOption<Tab>[] = [
+  { label: "Overview", value: "overview" },
+  { label: "Debug logs", value: "logs" },
+  { label: "Site config", value: "maintenance" },
+  { label: "Tools", value: "tools" },
+  { label: "Settings", value: "settings" },
+];
+
+/** Cron jobs sit on the Site config tab, as on the board. */
+const TAB_OF: Record<ManagementSection, Tab> = {
+  cron: "maintenance",
+  logs: "logs",
+  maintenance: "maintenance",
+  overview: "overview",
+  settings: "settings",
+  tools: "tools",
 };
 
 const ShellLink = ({
@@ -63,20 +69,6 @@ const ShellLink = ({
     {children}
   </Link>
 );
-/** Logs fill the panel edge to edge; every other section is a padded page. */
-const bodyLayout = (
-  fullWidth: boolean,
-  settings: boolean,
-  hasConnections: boolean
-) =>
-  fullWidth
-    ? { className: "flex min-h-0 flex-1 flex-col", heading: false }
-    : {
-        className:
-          "flex min-h-0 flex-1 flex-col gap-6 pt-6 pb-12 pr-4 pl-5 sm:pt-7",
-        heading: hasConnections && !settings,
-      };
-
 const connectionsAssumed = (
   pending: boolean,
   error: Error | null,
@@ -113,9 +105,12 @@ export async function request<T>(
   return data;
 }
 export function ManagementApp({
+  adding = false,
   profileId,
   section = "overview",
 }: {
+  /** Opens the add-connection drawer, as links ending in ?new=1 ask. */
+  adding?: boolean;
   profileId?: string | undefined;
   section?: ManagementSection;
 }) {
@@ -136,6 +131,7 @@ export function ManagementApp({
   return (
     <QueryClientProvider client={client}>
       <ManagementContent
+        adding={adding}
         client={client}
         profileId={profileId}
         section={section}
@@ -144,10 +140,12 @@ export function ManagementApp({
   );
 }
 function ManagementContent({
+  adding,
   client,
   profileId,
   section,
 }: {
+  adding: boolean;
   client: QueryClient;
   profileId?: string | undefined;
   section: ManagementSection;
@@ -156,6 +154,17 @@ function ManagementContent({
   const [expired, setExpired] = useState(false);
   const [editing, setEditing] = useState<PublicProfile | "new" | null>(null);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (adding) {
+      setEditing("new");
+    }
+  }, [adding]);
+  /** Drops ?new=1 once the drawer closes, so a reload doesn't reopen it. */
+  const doneAdding = () => {
+    if (adding) {
+      router.replace(managementHref(section, profileId));
+    }
+  };
   const catalog = useQuery({
     queryFn: ({ signal }) =>
       request<{ actor: Actor; profiles: PublicProfile[] }>("profiles", {
@@ -164,6 +173,12 @@ function ManagementContent({
     queryKey: ["oms-catalog"],
   });
   const profile = catalog.data?.profiles.find((p) => p.id === profileId);
+  // The app sidebar lists the connections too; tell it when they change.
+  useEffect(() => {
+    if (catalog.dataUpdatedAt) {
+      window.dispatchEvent(new Event("oms-connections-changed"));
+    }
+  }, [catalog.dataUpdatedAt]);
   useEffect(() => {
     let active = true;
     const expire = () => {
@@ -245,6 +260,13 @@ function ManagementContent({
     setDirty(false);
     router.push(managementHref(next, id));
   }
+  // Without a chosen connection, open the first one, as Database does.
+  const firstId = catalog.data?.profiles.find((p) => p.enabled)?.id;
+  useEffect(() => {
+    if (!profileId && firstId) {
+      router.replace(managementHref(section, firstId));
+    }
+  }, [firstId, profileId, router, section]);
   if (expired) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4 p-8">
@@ -265,14 +287,6 @@ function ManagementContent({
       </div>
     );
   }
-  const settings = ["maintenance", "cron", "tools"].includes(section);
-  const production = profile?.safetyClass === "production";
-  let shellRisk: "production" | "staging" | undefined;
-  if (production) {
-    shellRisk = "production";
-  } else if (profile) {
-    shellRisk = "staging";
-  }
   const enabledProfiles = (catalog.data?.profiles ?? []).filter(
     (p) => p.enabled
   );
@@ -282,32 +296,14 @@ function ManagementContent({
     catalog.error,
     catalog.data?.profiles.length
   );
-  const layout = bodyLayout(
-    section === "logs" && Boolean(profile),
-    settings,
-    hasConnections
-  );
-  const sectionTabs = (
-    [
-      ["overview", "Overview"],
-      ["logs", "Debug logs"],
-      ["maintenance", "Site config"],
-      ["settings", "Settings"],
-    ] as const
-  ).map(([id, label]) => ({
-    current: section === id || (id === "maintenance" && settings),
-    key: id,
-    label,
-    onSelect: () => navigate(id),
-  }));
+  const tab = TAB_OF[section];
+
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <ShellHeader
         actions={
           <HeaderActions
-            canAdd={hasConnections}
             dirty={dirty}
-            onAdd={() => setEditing("new")}
             onEdit={setEditing}
             onRefresh={() =>
               refreshView(
@@ -318,109 +314,59 @@ function ManagementContent({
             profile={profile}
           />
         }
-        below={
-          <NavTabs
-            aria-label="OMS sections"
-            className="px-5 xl:hidden"
-            tabs={sectionTabs}
-            variant="page"
-          />
-        }
-        context={
-          <Select
-            items={enabledProfiles.map((p) => ({ label: p.name, value: p.id }))}
-            onValueChange={(id, details) => {
-              if (dirty && !confirmDiscard("Discard unsaved changes?")) {
-                details.cancel();
-                return;
-              }
-              if (id) {
-                navigate(section, id, true);
-              }
-            }}
-            value={profileId ?? ""}
-          >
-            <SelectTrigger
-              aria-label="Environment"
-              className={
-                production
-                  ? "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--prod-line),0_0_0_3px_var(--prod-soft)] sm:w-auto sm:min-w-48"
-                  : "bg-card h-[30px] w-32 min-w-0 gap-2 rounded-lg border-0 text-sm shadow-[0_0_0_1px_var(--input)] sm:w-auto sm:min-w-48"
-              }
-              size="sm"
-            >
-              {profile ? (
-                <EnvTag environment={production ? "PROD" : "STAGING"} />
-              ) : null}
-              <SelectValue placeholder="Select environment" />
-            </SelectTrigger>
-            <SelectContent>
-              {enabledProfiles.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
         crumbs={[
-          { href: "/works/oms-management", label: "Works" },
-          ...(section === "overview"
-            ? [{ label: "OMS management" }]
-            : [
-                { href: MANAGEMENT_ROOT, label: "OMS management" },
-                { label: settings ? "Site config" : SECTION_TITLES[section] },
-              ]),
+          { label: "Works" },
+          profile
+            ? { href: managementHref("overview"), label: "OMS management" }
+            : { label: "OMS management" },
+          ...(profile
+            ? [
+                {
+                  label: (
+                    <ConnectionSwitcher
+                      canAdd={hasConnections}
+                      onAdd={() => setEditing("new")}
+                      onPick={(next) => {
+                        if (
+                          dirty &&
+                          !confirmDiscard("Discard unsaved changes?")
+                        ) {
+                          return;
+                        }
+                        navigate(section, next.id, true);
+                      }}
+                      profile={profile}
+                      profiles={enabledProfiles}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
-        lead={
-          <>
-            <span
-              aria-hidden="true"
-              className="bg-border hidden h-5 w-px xl:block"
-            />
-            <NavTabs
-              aria-label="OMS sections"
-              className="hidden xl:flex"
-              tabs={sectionTabs}
-              variant="header"
-            />
-          </>
-        }
         linkComponent={ShellLink}
-        productionNote={
-          <>
-            <strong>Production environment.</strong> All data and operations
-            belong to production.
-          </>
-        }
-        risk={shellRisk}
       />
-      <div className={layout.className}>
-        {layout.heading ? (
-          <SectionHeading
-            actor={catalog.data?.actor}
-            profile={profile}
-            title={SECTION_TITLES[section]}
+      <PageFrame>
+        <PageTitle
+          actions={
+            <TitleActions
+              canAdd={hasConnections}
+              onAdd={() => setEditing("new")}
+              profile={profile}
+            />
+          }
+          description="Inspect workflow logs and manage site configuration for one OMS connection. Every change is recorded in the management audit log."
+          title="OMS management"
+        />
+        {profile ? (
+          <SegmentedControl
+            aria-label="OMS sections"
+            className="self-start"
+            onValueChange={(next) => navigate(next)}
+            options={TABS}
+            size="lg"
+            value={tab}
           />
         ) : null}
-        {settings && (
-          <NavTabs
-            aria-label="Site config"
-            tabs={(
-              [
-                ["maintenance", "Maintenance"],
-                ["cron", "Cron jobs"],
-                ["tools", "Tools"],
-              ] as const
-            ).map(([id, label]) => ({
-              current: section === id,
-              key: id,
-              label,
-              onSelect: () => navigate(id),
-            }))}
-            variant="segmented"
-          />
-        )}
         <ManagementView
           actor={catalog.data?.actor}
           error={catalog.error}
@@ -437,11 +383,15 @@ function ManagementContent({
             onClose={() => {
               setEditing(null);
               setDirty(false);
+              doneAdding();
             }}
             onDirty={() => setDirty(true)}
             onSaved={async (savedProfileId) => {
               setDirty(false);
               setEditing(null);
+              if (!savedProfileId) {
+                doneAdding();
+              }
               await catalog.refetch();
               if (savedProfileId) {
                 navigate("overview", savedProfileId, true);
@@ -451,102 +401,82 @@ function ManagementContent({
             profiles={catalog.data?.profiles ?? []}
           />
         )}
-      </div>
+      </PageFrame>
     </section>
   );
 }
 
 export { queryKey } from "../lib/contracts";
 
-/** The header buttons: add a connection, edit the current one, refresh. */
-function HeaderActions({
+/** The title's right side: the environment, or Add connection before one is chosen. */
+function TitleActions({
   canAdd,
-  dirty,
   onAdd,
+  profile,
+}: {
+  canAdd: boolean;
+  onAdd: () => void;
+  profile: PublicProfile | undefined;
+}) {
+  if (profile) {
+    return <EnvironmentPill long profile={profile} />;
+  }
+  if (!canAdd) {
+    return null;
+  }
+  return (
+    <Button className="h-9" onClick={onAdd} variant="secondary">
+      <Plus aria-hidden="true" />
+      Add connection
+    </Button>
+  );
+}
+
+/** The header's right side: the revision, connection settings and refresh. */
+function HeaderActions({
+  dirty,
   onEdit,
   onRefresh,
   profile,
 }: {
-  canAdd: boolean;
   dirty: boolean;
-  onAdd: () => void;
   onEdit: (profile: PublicProfile) => void;
   onRefresh: () => void;
   profile: PublicProfile | undefined;
 }) {
   return (
     <>
-      {canAdd ? (
-        <Button
-          aria-label="Add connection"
-          onClick={onAdd}
-          size="sm"
-          variant="outline"
-        >
-          <Plus className="size-4" />
-          <span className="hidden sm:inline">Add connection</span>
-        </Button>
+      {profile ? (
+        <span className="bg-wz-raised text-wz-fg-3 inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap tabular-nums">
+          revision {profile.revision}
+        </span>
       ) : null}
       {profile?.capabilities.includes("profiles:edit") ? (
         <Button
           aria-label="Connection settings"
+          className="wz-tipb size-8"
           onClick={() => onEdit(profile)}
-          size="icon-sm"
-          title="Connection settings"
-          variant="outline"
+          size="icon"
+          variant="ghost"
         >
-          <SlidersHorizontal className="size-4" />
+          <SlidersHorizontal aria-hidden="true" />
         </Button>
       ) : null}
       <Button
-        aria-label="Refresh OMS data"
-        disabled={dirty}
-        onClick={onRefresh}
-        size="icon-sm"
-        title={
+        aria-label={
           dirty
             ? "Save or discard changes before refreshing"
             : "Refresh OMS data"
         }
+        className="wz-tipb wz-tip-end size-8"
+        disabled={dirty}
+        onClick={onRefresh}
+        size="icon"
         variant="ghost"
       >
-        <RefreshCw className="size-4" />
+        <RefreshCw aria-hidden="true" />
       </Button>
     </>
-  );
-}
-
-/** The page title with the connection line and the verified-session badge. */
-function SectionHeading({
-  actor,
-  profile,
-  title,
-}: {
-  actor: Actor | undefined;
-  profile: PublicProfile | undefined;
-  title: string;
-}) {
-  if (!profile) {
-    return (
-      <PageHeader
-        description="Choose an OMS connection to inspect logs and manage site configuration."
-        title={title}
-      />
-    );
-  }
-  return (
-    <PageHeader
-      aside={
-        actor ? (
-          <span className="text-muted-foreground flex items-center gap-2 text-sm">
-            <StatusBadge tone="success">Session verified</StatusBadge>
-            <span className="tabular-nums">{actor.email}</span>
-          </span>
-        ) : undefined
-      }
-      description={`${profile.name} · ${profile.databaseLabel} · revision ${profile.revision}`}
-      title={title}
-    />
   );
 }
 
@@ -573,20 +503,13 @@ function ManagementView({
 }) {
   if (pending) {
     return (
-      <p className="text-muted-foreground" role="status">
+      <p className="text-wz-fg-4 m-0 text-[13px]" role="status">
         Verifying access…
       </p>
     );
   }
   if (error) {
-    return (
-      <p
-        className="border-destructive/30 text-destructive rounded-lg border p-4"
-        role="alert"
-      >
-        {error.message}
-      </p>
-    );
+    return <ErrorNotice message={error.message} />;
   }
   if (profile && actor) {
     let content = (
@@ -604,17 +527,12 @@ function ManagementView({
       content = <BusinessTools profile={profile} setDirty={setDirty} />;
     } else if (section === "maintenance" || section === "cron") {
       content = (
-        <SiteConfig
-          actor={actor}
-          cronOnly={section === "cron"}
-          profile={profile}
-          setDirty={setDirty}
-        />
+        <SiteConfig actor={actor} profile={profile} setDirty={setDirty} />
       );
     }
     return (
       <div
-        className={section === "logs" ? "flex min-h-0 flex-1 flex-col" : ""}
+        className="flex flex-col gap-5"
         key={`${actor.id}:${profile.id}:${profile.revision}:${section}`}
       >
         {content}
@@ -638,25 +556,24 @@ function ManagementView({
     );
   }
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-3 md:grid-cols-2">
       {profiles
         .filter((p) => p.enabled)
         .map((p) => (
-          <Button
-            className="rounded-card h-auto flex-col items-start gap-1 p-4 text-left"
+          <button
+            className="wz-card border-wz-line-2 bg-wz-panel hover:border-wz-border-3 focus-visible:ring-wz-accent flex flex-col items-start gap-1.5 rounded-[12px] border px-4 py-3.5 text-left outline-none focus-visible:ring-2"
             key={p.id}
             onClick={() => onSelect(p.id)}
-            variant="outline"
+            type="button"
           >
-            <span className="font-semibold">{p.name}</span>
-            <span className="text-muted-foreground mt-2 text-sm">
+            <span className="flex items-center gap-2 font-medium">
+              {p.name}
+              <EnvironmentPill profile={p} />
+            </span>
+            <span className="text-wz-fg-4 font-mono text-[12px]">
               {p.databaseLabel}
             </span>
-            <EnvTag
-              className="mt-2"
-              environment={p.safetyClass === "production" ? "PROD" : "STAGING"}
-            />
-          </Button>
+          </button>
         ))}
     </div>
   );

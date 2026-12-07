@@ -1,6 +1,12 @@
 "use client";
 
-import { Button, Filter, Input, Search } from "@repo/design-system";
+import {
+  Button,
+  ChevronDown,
+  Filter,
+  Input,
+  Search,
+} from "@repo/design-system";
 import {
   Select,
   SelectContent,
@@ -91,7 +97,8 @@ export function LogFilters({
   ].filter(Boolean).length;
   return (
     <form
-      className="border-border flex flex-col gap-3 border-b px-5 py-3"
+      aria-label="Filter workflow runs"
+      className="border-wz-line-2 bg-wz-panel flex flex-col rounded-[12px] border"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(
@@ -108,15 +115,15 @@ export function LogFilters({
         );
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-[260px]">
+      <div className="flex flex-wrap items-center gap-2 p-3">
+        <div className="relative min-w-[160px] flex-[1_1_180px]">
           <Search
             aria-hidden="true"
-            className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+            className="text-wz-fg-4 pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
           />
           <Input
             aria-label="Search runs"
-            className="pl-8"
+            className="h-8 pl-8"
             onChange={(event) => update("search", event.target.value)}
             placeholder="Run, batch, order, shop, error"
             value={values.search}
@@ -151,7 +158,7 @@ export function LogFilters({
         />
         <Input
           aria-label="Feature key"
-          className="w-44"
+          className="h-8 w-36"
           list="workflow-features"
           onChange={(event) => update("featureKey", event.target.value)}
           placeholder="All features"
@@ -164,19 +171,28 @@ export function LogFilters({
         </datalist>
         <Button
           aria-expanded={advanced}
+          className="h-8 px-2.5"
           onClick={() => setAdvanced((open) => !open)}
-          size="sm"
           type="button"
           variant="ghost"
         >
-          <Filter />
+          <Filter aria-hidden="true" />
           Shop, actor, dates
           {filterCount > 0 ? (
-            <span className="text-faint tabular-nums">· {filterCount}</span>
+            <span className="text-wz-fg-4 tabular-nums">· {filterCount}</span>
           ) : null}
+          <ChevronDown
+            aria-hidden="true"
+            className={
+              advanced
+                ? "transition-transform"
+                : "-rotate-90 transition-transform"
+            }
+          />
         </Button>
+        <span aria-hidden="true" className="bg-wz-border h-5 w-px" />
         <Button
-          className="text-muted-foreground"
+          className="h-8 px-2.5"
           onClick={() => {
             setValues({
               actorId: "",
@@ -190,20 +206,19 @@ export function LogFilters({
             });
             onSubmit({});
           }}
-          size="sm"
           type="button"
           variant="ghost"
         >
           Clear
         </Button>
-        <Button size="sm" type="submit" variant="outline">
+        <Button className="h-8 px-3.5" type="submit" variant="secondary">
           Search
         </Button>
-        <span className="flex-1" />
+        <span className="flex-[1_0_0]" />
         {trailing}
       </div>
       {advanced ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="wz-up grid gap-2.5 px-3 pb-3 sm:grid-cols-2 xl:grid-cols-4">
           <TextField
             id="workflow-shop"
             label="Shop domain"
@@ -256,7 +271,7 @@ function FilterSelect({
       onValueChange={(next) => next !== null && onValueChange(next)}
       value={value}
     >
-      <SelectTrigger aria-label={label} className="w-auto min-w-36">
+      <SelectTrigger aria-label={label} className="h-8 w-auto min-w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

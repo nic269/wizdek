@@ -1,6 +1,5 @@
 "use client";
-import { Button, Plus, Trash2 } from "@repo/design-system";
-import { Badge } from "@repo/design-system/components/ui/badge";
+import { Button, cn, Plus, Trash2 } from "@repo/design-system";
 import {
   Dialog,
   DialogBody,
@@ -20,6 +19,7 @@ import {
   FormField,
   Panel,
   TextField,
+  WritesNote,
 } from "./oms-ui";
 import { OperationButton } from "./operation-controls";
 
@@ -57,27 +57,12 @@ export function GeneralSiteSettings({
     : [...TIMEZONES, { label: draft.siteTimezone, value: draft.siteTimezone }];
   return (
     <Panel
-      action={
-        <OperationButton
-          action="shopify.settings.update"
-          disabled={
-            !(
-              changed &&
-              API_VERSION_PATTERN.test(draft.shopifyApiVersion.trim())
-            )
-          }
-          expectedVersion={version}
-          label="Save Settings"
-          onComplete={() => setDirty(false)}
-          payload={draft}
-          profile={profile}
-        />
-      }
-      title="Site general configurations"
+      description="The Shopify API version and scopes new installs request, and the timezone used for dates and schedules."
+      title="General settings"
     >
-      <div className="divide-border divide-y">
-        <div className="grid gap-3 pb-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-center">
-          <span className="text-sm font-medium">Shopify API version</span>
+      <div className="divide-wz-line-1 border-wz-line-1 divide-y border-y">
+        <div className="grid gap-2 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
+          <span className="text-wz-fg-2 text-[13px]">Shopify API version</span>
           <TextField
             id="site-shopify-version"
             label={<span className="sr-only">Shopify API version</span>}
@@ -88,8 +73,11 @@ export function GeneralSiteSettings({
             value={draft.shopifyApiVersion}
           />
         </div>
-        <div className="grid gap-3 py-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-center">
-          <label className="text-sm font-medium" htmlFor="site-shopify-scopes">
+        <div className="grid gap-2 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start">
+          <label
+            className="text-wz-fg-2 pt-2 text-[13px]"
+            htmlFor="site-shopify-scopes"
+          >
             Shopify required scopes
           </label>
           <Textarea
@@ -101,8 +89,8 @@ export function GeneralSiteSettings({
             value={draft.shopifyRequiredScopes}
           />
         </div>
-        <div className="grid gap-3 pt-4 sm:grid-cols-[240px_minmax(0,1fr)] sm:items-center">
-          <span className="text-sm font-medium">Site timezone</span>
+        <div className="grid gap-2 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
+          <span className="text-wz-fg-2 text-[13px]">Site timezone</span>
           <ChoiceSelect
             choices={timezones}
             id="site-timezone"
@@ -111,6 +99,25 @@ export function GeneralSiteSettings({
             value={draft.siteTimezone}
           />
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {profile.writable ? null : <WritesNote profileId={profile.id} />}
+        <span className="flex-1" />
+        <OperationButton
+          action="shopify.settings.update"
+          disabled={
+            !(
+              changed &&
+              API_VERSION_PATTERN.test(draft.shopifyApiVersion.trim())
+            )
+          }
+          expectedVersion={version}
+          label="Save settings"
+          onComplete={() => setDirty(false)}
+          payload={draft}
+          profile={profile}
+          variant="outline"
+        />
       </div>
     </Panel>
   );
@@ -194,6 +201,7 @@ export function ShopifyAppsSettings({
       <Panel
         action={
           <Button
+            className="h-8 px-3"
             disabled={
               !(
                 available &&
@@ -202,40 +210,40 @@ export function ShopifyAppsSettings({
               )
             }
             onClick={() => edit(null)}
-            size="sm"
+            variant="secondary"
           >
-            <Plus />
-            Add Custom App
+            <Plus aria-hidden="true" />
+            Add custom app
           </Button>
         }
         description="Manage custom app credentials, installation links and available stores."
         title="Shopify custom apps"
       >
         {available && apps.length > 0 ? (
-          <div className="space-y-3">
+          <div className="border-wz-line-2 divide-wz-line-1 flex flex-col divide-y overflow-hidden rounded-[10px] border">
             {apps.map((app) => (
               <div
-                className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3"
                 key={app.id}
               >
                 <button
                   aria-label={`Edit ${app.name}`}
-                  className="min-w-0 flex-1 text-left"
+                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-left"
                   onClick={() => edit(app)}
                   type="button"
                 >
-                  <span className="block text-sm font-semibold">
+                  <span className="block text-[13px] font-semibold">
                     {app.name}
                   </span>
-                  <span className="text-muted-foreground mt-1 block text-xs break-all tabular-nums">
+                  <span className="text-wz-fg-4 mt-1 block text-[12px] break-all tabular-nums">
                     {app.clientId}
                   </span>
-                  <span className="text-muted-foreground mt-1 block text-xs">
+                  <span className="text-wz-fg-4 mt-1 block text-[12px]">
                     {app.availableStoreDomains.length
                       ? app.availableStoreDomains.join(", ")
                       : "No stores assigned"}
                   </span>
-                  <span className="text-muted-foreground mt-1 block text-xs">
+                  <span className="text-wz-fg-4 mt-1 block text-[12px]">
                     {app.scopes.length} scopes ·{" "}
                     {app.hasClientSecret
                       ? "Secret configured"
@@ -243,16 +251,26 @@ export function ShopifyAppsSettings({
                   </span>
                 </button>
                 <div className="flex items-center gap-2">
-                  <Badge
-                    variant={app.status === "ACTIVE" ? "secondary" : "outline"}
+                  <span
+                    className={cn(
+                      "inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium",
+                      app.status === "ACTIVE"
+                        ? "text-wz-green-2 bg-[color-mix(in_srgb,var(--wz-green)_12%,transparent)]"
+                        : "text-wz-fg-4 bg-wz-subtle"
+                    )}
                   >
-                    {app.status}
-                  </Badge>
-                  <Button onClick={() => edit(app)} size="sm" variant="outline">
+                    {app.status === "ACTIVE" ? "Active" : "Inactive"}
+                  </span>
+                  <Button
+                    className="h-7 px-2.5"
+                    onClick={() => edit(app)}
+                    variant="secondary"
+                  >
                     Edit
                   </Button>
                   <Button
                     aria-label={`Delete ${app.name}`}
+                    className="text-wz-red-3 hover:text-wz-red-3 h-7 px-2"
                     disabled={
                       !(
                         profile.writable &&
@@ -263,10 +281,10 @@ export function ShopifyAppsSettings({
                       setDeleting(app);
                       setConfirmation("");
                     }}
-                    size="icon"
                     variant="ghost"
                   >
-                    <Trash2 className="text-destructive" />
+                    <Trash2 aria-hidden="true" />
+                    Delete
                   </Button>
                 </div>
               </div>
@@ -274,7 +292,7 @@ export function ShopifyAppsSettings({
           </div>
         ) : null}
         {available && apps.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">
+          <p className="text-wz-fg-4 py-6 text-center text-[13px]">
             No custom apps configured. Add a custom app to get started.
           </p>
         ) : null}
@@ -294,7 +312,7 @@ export function ShopifyAppsSettings({
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>
-                {form.original ? "Edit Custom App" : "Add Custom App"}
+                {form.original ? "Edit custom app" : "Add custom app"}
               </DialogTitle>
               <DialogDescription>
                 Secrets are encrypted by OMS before storage. The current secret
@@ -410,7 +428,7 @@ export function ShopifyAppsSettings({
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
-              <p className="mb-3 text-xs break-all tabular-nums">
+              <p className="mb-3 text-[12px] break-all tabular-nums">
                 {deleting.clientId}
               </p>
               <TextField
@@ -438,7 +456,7 @@ export function ShopifyAppsSettings({
                 action="shopify.app.delete"
                 disabled={confirmation.trim() !== deleting.clientId}
                 expectedVersion={deleting.updatedAt}
-                label="Delete App"
+                label="Delete"
                 onComplete={() => {
                   setDeleting(null);
                   setConfirmation("");

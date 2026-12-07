@@ -134,7 +134,9 @@ test("shows source workflow layout, module filters and incremental timeline", as
   ).toBeVisible();
   await page.getByRole("button", { name: "Load more log entries" }).click();
   await expect(
-    detail.getByText("The selected label is unavailable")
+    detail
+      .getByRole("paragraph")
+      .filter({ hasText: "The selected label is unavailable" })
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Load more log entries" })

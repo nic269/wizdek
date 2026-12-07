@@ -164,6 +164,44 @@ describe("API connection save discovery", () => {
   });
 });
 
+describe("connection test before saving", () => {
+  it("reports the database and API as working and saves nothing", async () => {
+    mocks.verifyBinding.mockResolvedValue({
+      databaseIdentity: null,
+      version: 2,
+    });
+    await expect(repository.test(actor, edit)).resolves.toEqual({
+      api: { ok: true },
+      database: { host: "127.0.0.1", name: "oms", ok: true },
+    });
+    expect(repository.row("custom")).toBeUndefined();
+  });
+  it("skips the API when the database cannot be reached", async () => {
+    mocks.probe.mockRejectedValue(
+      Object.assign(new Error("refused"), { code: "ECONNREFUSED" })
+    );
+    await expect(repository.test(actor, edit)).resolves.toEqual({
+      api: null,
+      database: {
+        message:
+          "Database connection was refused. Check the host, port and network access.",
+        ok: false,
+      },
+    });
+    expect(mocks.verifyBinding).not.toHaveBeenCalled();
+  });
+  it("reports an OMS API that cannot be reached", async () => {
+    mocks.verifyBinding.mockRejectedValue(new Error("socket hang up"));
+    const result = await repository.test(actor, edit);
+    expect(result.database.ok).toBe(true);
+    expect(result.api).toEqual({
+      message:
+        "The OMS API could not be reached. Check the API URL and network access.",
+      ok: false,
+    });
+  });
+});
+
 describe("personal connection bindings", () => {
   const databaseIdentity = "2c878880-ec61-43d9-a857-1ee32038a3fd";
   const compatibility = {

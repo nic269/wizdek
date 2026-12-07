@@ -1,17 +1,9 @@
 "use client";
-import { Button, Check, StatusBadge } from "@repo/design-system";
+import { Button } from "@repo/design-system";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/design-system/components/ui/table";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Actor, PublicProfile } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
 import { managementHref } from "../lib/navigation";
@@ -37,6 +29,9 @@ export function Diagnostics(props: {
   return <GeneralDiagnostics {...props} />;
 }
 
+const OVERVIEW_ROW =
+  "grid grid-cols-[100px_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,2fr)_150px] items-center gap-3 px-4";
+
 function GeneralDiagnostics({
   profile,
   actor,
@@ -44,10 +39,9 @@ function GeneralDiagnostics({
   profile: PublicProfile;
   actor: Actor;
 }) {
-  const [detail, setDetail] = useState<string | null>(null);
+  const router = useRouter();
   const ref = { profileId: profile.id, revision: profile.revision };
   const query = useQuery({
-    enabled: !detail,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({
         profileId: ref.profileId,
@@ -61,16 +55,9 @@ function GeneralDiagnostics({
     },
     queryKey: queryKey(actor.id, ref, "configured", "overview"),
   });
-  if (detail) {
-    return (
-      <WorkflowLogs
-        actor={actor}
-        initialRunId={detail}
-        onBack={() => setDetail(null)}
-        profile={profile}
-      />
-    );
-  }
+  const logsHref = managementHref("logs", profile.id);
+  const openRun = (id: string) =>
+    router.push(`${logsHref}&${new URLSearchParams({ run: id })}`);
   const data =
     query.data?.target.profileId === ref.profileId &&
     query.data?.target.revision === ref.revision
@@ -78,25 +65,28 @@ function GeneralDiagnostics({
       : undefined;
   if (query.isPending) {
     return (
-      <div className="space-y-3" role="status">
+      <div className="flex flex-col gap-3" role="status">
         <span className="sr-only">Loading {profile.name}…</span>
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-52 w-full" />
+        <div className="grid grid-cols-3 gap-3">
+          <Skeleton className="h-[86px] rounded-[12px]" />
+          <Skeleton className="h-[86px] rounded-[12px]" />
+          <Skeleton className="h-[86px] rounded-[12px]" />
+        </div>
+        <Skeleton className="h-52 rounded-[12px]" />
       </div>
     );
   }
   if (query.error) {
     return (
-      <Panel title="Unable to load this view">
-        <div className="flex flex-col items-start gap-3">
-          <ErrorNotice message={query.error.message} />
+      <Panel title="Couldn't load the overview">
+        <ErrorNotice message={query.error.message} />
+        <div>
           <Button
+            className="h-8"
             onClick={() =>
               refreshView(query.refetch({ throwOnError: true }), "diagnostics")
             }
-            size="sm"
-            type="button"
-            variant="outline"
+            variant="secondary"
           >
             Try again
           </Button>
@@ -107,112 +97,79 @@ function GeneralDiagnostics({
   if (!data) {
     return null;
   }
-  const compatibility = data.compatibility as { features: string[] };
   const failures = ((data.failures as RecordValue)?.rows ?? []) as FailedRun[];
+  const apiOn = data.api !== "not-configured";
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-3">
+    <>
+      <div className="grid gap-3 md:grid-cols-3">
         <Metric
-          badge={
-            data.api === "not-configured" ? (
-              <StatusBadge tone="neutral">Off</StatusBadge>
-            ) : (
-              <StatusBadge tone="warning">Unverified</StatusBadge>
-            )
-          }
-          detail="Commands require verified binding"
+          dot={apiOn ? "var(--wz-amber)" : "var(--wz-dim)"}
           label="OMS API"
-          value={
-            data.api === "not-configured" ? "Not configured" : "Not verified"
+          note={
+            apiOn
+              ? "Commands check the API before they run"
+              : "No service token saved for this connection"
           }
+          value={apiOn ? "Unverified" : "Not configured"}
         />
         <Metric
-          badge={<StatusBadge tone="success">Reachable</StatusBadge>}
-          detail="Connection verified"
+          dot="var(--wz-green)"
           label="Database"
-          value="Connected"
+          note={`${profile.databaseLabel} · revision ${profile.revision}`}
+          value="Reachable"
         />
         <Metric
-          detail={`Refreshed ${new Date(String(data.refreshedAt)).toLocaleString()}`}
-          label="Available views"
-          value={String(compatibility.features.length)}
+          dot={profile.writable ? "var(--wz-green)" : "var(--wz-dim)"}
+          label="Write access"
+          note={
+            profile.writable
+              ? "Settings changes and commands are allowed"
+              : "Read-only until you allow writes"
+          }
+          value={profile.writable ? "On" : "Off"}
         />
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel
-          action={
-            <Link
-              className="text-accent-ink hover:text-accent text-sm"
-              href={`${managementHref("logs", profile.id)}&status=FAILED`}
-            >
-              Open in Debug logs
-            </Link>
-          }
-          bodyClassName="px-0"
-          className="gap-0 pb-0"
-          title={
-            <span className="flex items-center gap-2.5">
-              Recent failed workflows
-              <span className="bg-hover text-foreground-2 inline-flex h-5 items-center rounded-[5px] px-1.5 text-xs font-normal tabular-nums">
-                {failures.length}
-              </span>
-            </span>
-          }
-        >
-          <FailedRunsTable onOpen={setDetail} rows={failures} />
-        </Panel>
-        <Panel
-          action={
-            <span className="text-faint text-xs tabular-nums">
-              {compatibility.features.length}
-            </span>
-          }
-          bodyClassName="px-2"
-          className="gap-2 pb-2"
-          title="Available views"
-        >
-          <ul className="flex flex-col gap-0.5">
-            {compatibility.features.map((feature) => (
-              <li
-                className="flex h-8 items-center gap-2.5 rounded-md px-2 text-sm"
-                key={feature}
-              >
-                <Check className="size-3.5 shrink-0 text-(--status-success-dot)" />
-                <span className="truncate">{feature}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
-    </div>
+      <section className="border-wz-line-2 bg-wz-panel overflow-hidden rounded-[12px] border">
+        <div className="flex items-center gap-2.5 px-4 py-3.5">
+          <h2 className="m-0 flex-1 text-[15px] font-semibold">
+            Recent failed workflows
+          </h2>
+          <Link
+            className="text-wz-accent-2 hover:text-wz-accent-3 text-[13px] no-underline"
+            href={`${logsHref}&status=FAILED`}
+          >
+            Open in Debug logs
+          </Link>
+        </div>
+        <FailedRunsTable onOpen={openRun} rows={failures} />
+      </section>
+    </>
   );
 }
 
 function Metric({
-  badge,
+  dot,
   label,
+  note,
   value,
-  detail,
 }: {
-  badge?: ReactNode;
+  dot: string;
   label: string;
+  note: string;
   value: string;
-  detail: string;
 }) {
   return (
-    <div className="rounded-card bg-card shadow-card flex flex-col gap-2.5 p-4">
-      <div className="flex min-h-[22px] items-center gap-2">
-        <p className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
-          {label}
-        </p>
-        {badge}
-      </div>
-      <p className="text-foreground text-xl leading-none font-semibold tracking-[-0.02em]">
+    <div className="border-wz-line-2 bg-wz-panel flex min-w-0 flex-col gap-1.5 rounded-[12px] border px-4 py-3.5">
+      <span className="text-wz-fg-4 text-[12px]">{label}</span>
+      <span className="flex items-center gap-2 font-medium">
+        <span
+          aria-hidden="true"
+          className="size-2 flex-none rounded-full"
+          style={{ background: dot }}
+        />
         {value}
-      </p>
-      <p className="text-muted-foreground truncate text-xs tabular-nums">
-        {detail}
-      </p>
+      </span>
+      <span className="text-wz-fg-4 truncate text-[12.5px]">{note}</span>
     </div>
   );
 }
@@ -227,6 +184,9 @@ const failureReason = (run: FailedRun) => {
   return last?.errorMessage || last?.message || "—";
 };
 
+const shortId = (id: string) =>
+  id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-3)}` : id;
+
 function FailedRunsTable({
   rows,
   onOpen,
@@ -236,67 +196,48 @@ function FailedRunsTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="text-muted-foreground px-4 py-10 text-center text-sm">
+      <div className="border-wz-line-1 text-wz-fg-4 border-t p-4 text-[13px]">
         No failed workflows. Recent failures will appear here.
-      </p>
+      </div>
     );
   }
   return (
-    <Table
-      className="table-fixed"
-      containerClassName="rounded-none shadow-none"
-    >
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-24">Run</TableHead>
-          <TableHead className="w-[30%]">Workflow</TableHead>
-          <TableHead className="w-28">Module</TableHead>
-          <TableHead>Error</TableHead>
-          <TableHead className="w-40 text-right">When</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((run) => (
-          <TableRow key={run.id}>
-            <TableCell>
-              <Button
-                aria-label={`Open run ${run.id}`}
-                className="h-auto p-0 text-xs tabular-nums"
-                onClick={() => onOpen(run.id)}
-                title={run.id}
-                type="button"
-                variant="link"
-              >
-                {run.id.length > 12
-                  ? `${run.id.slice(0, 4)}…${run.id.slice(-3)}`
-                  : run.id}
-              </Button>
-            </TableCell>
-            <TableCell>
-              <span className="block truncate font-[550]" title={run.title}>
-                {run.title || run.workflowKey}
-              </span>
-              <span className="text-muted-foreground block truncate text-xs">
-                {run.workflowKey || run.featureKey}
-              </span>
-            </TableCell>
-            <TableCell className="text-muted-foreground text-xs">
-              {formatLogLabel(run.module)}
-            </TableCell>
-            <TableCell>
-              <span
-                className="block truncate text-(--status-danger-fg)"
-                title={failureReason(run)}
-              >
-                {failureReason(run)}
-              </span>
-            </TableCell>
-            <TableCell className="text-muted-foreground text-right text-xs whitespace-nowrap tabular-nums">
-              {formatLogDate(run.createdAt)}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <div>
+      <div className={`${OVERVIEW_ROW} text-wz-fg-4 pb-2 text-[12px]`}>
+        <span>Run</span>
+        <span>Workflow</span>
+        <span>Module</span>
+        <span>Error</span>
+        <span>When</span>
+      </div>
+      {rows.map((run) => (
+        <button
+          aria-label={`Open run ${run.id}`}
+          className={`${OVERVIEW_ROW} border-wz-line-1 hover:bg-wz-subtle focus-visible:ring-wz-accent min-h-12 w-full border-0 border-t bg-transparent text-left outline-none focus-visible:ring-2 focus-visible:ring-inset`}
+          key={run.id}
+          onClick={() => onOpen(run.id)}
+          type="button"
+        >
+          <span className="font-mono text-[12.5px]" title={run.id}>
+            {shortId(run.id)}
+          </span>
+          <span className="truncate font-medium" title={run.title}>
+            {run.title || run.workflowKey}
+          </span>
+          <span className="text-wz-fg-3 truncate font-mono text-[12px]">
+            {run.module ? formatLogLabel(run.module) : "—"}
+          </span>
+          <span
+            className="text-wz-red-3 truncate text-[13px]"
+            title={failureReason(run)}
+          >
+            {failureReason(run)}
+          </span>
+          <span className="text-wz-fg-4 text-[13px] whitespace-nowrap tabular-nums">
+            {formatLogDate(run.createdAt)}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }

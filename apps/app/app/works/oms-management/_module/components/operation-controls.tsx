@@ -31,7 +31,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { PublicProfile } from "../lib/contracts";
 import { request } from "./management-app";
-import { ErrorNotice, FormField, Panel } from "./oms-ui";
+import { ErrorNotice, FormField, Panel, WritesNote } from "./oms-ui";
 
 interface Preview {
   action: string;
@@ -157,14 +157,17 @@ export function OperationButton({
   return (
     <>
       <Button
+        aria-busy={busy}
+        className="h-8 px-3"
         disabled={!allowed || busy}
         onClick={prepare}
-        size="sm"
         title={allowed ? undefined : disabledReason}
         type="button"
-        variant={variant}
+        variant={variant === "outline" ? "secondary" : "default"}
       >
-        {busy ? <LoaderCircle className="animate-spin" /> : null}
+        {busy ? (
+          <LoaderCircle aria-hidden="true" className="animate-spin" />
+        ) : null}
         {busy ? <span>Working…</span> : <span>{label}</span>}
       </Button>
       {error ? <ErrorNotice message={error} /> : null}
@@ -184,18 +187,18 @@ export function OperationButton({
             <DialogBody>
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="min-w-0">
-                  <h3 className="text-faint mb-1.5 text-xs font-medium tracking-[0.06em] uppercase">
+                  <h3 className="text-wz-fg-6 m-0 mb-1.5 text-[11.5px] font-medium tracking-[0.06em] uppercase">
                     Before
                   </h3>
-                  <pre className="bg-sunken text-foreground-2 max-h-72 overflow-auto rounded-[10px] px-3.5 py-3 font-mono text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <pre className="border-wz-line-2 bg-wz-inset text-wz-fg-2 m-0 max-h-72 overflow-auto rounded-[10px] border px-3.5 py-3 font-mono text-[12px] leading-5">
                     {JSON.stringify(preview.before, null, 2)}
                   </pre>
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-faint mb-1.5 text-xs font-medium tracking-[0.06em] uppercase">
+                  <h3 className="text-wz-fg-6 m-0 mb-1.5 text-[11.5px] font-medium tracking-[0.06em] uppercase">
                     After
                   </h3>
-                  <pre className="bg-sunken text-foreground-2 max-h-72 overflow-auto rounded-[10px] px-3.5 py-3 font-mono text-xs leading-5 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <pre className="border-wz-line-2 bg-wz-inset text-wz-fg-2 m-0 max-h-72 overflow-auto rounded-[10px] border px-3.5 py-3 font-mono text-[12px] leading-5">
                     {JSON.stringify(preview.after, null, 2)}
                   </pre>
                 </div>
@@ -205,7 +208,7 @@ export function OperationButton({
                   id="production-ack"
                   label={
                     <>
-                      Type <span className="text-prod-ink">production</span> to
+                      Type <span className="text-wz-red-3">production</span> to
                       confirm
                     </>
                   }
@@ -219,7 +222,7 @@ export function OperationButton({
                   />
                 </FormField>
               ) : null}
-              <p className="text-muted-foreground text-xs">
+              <p className="text-wz-fg-4 m-0 text-[12px]">
                 Confirmation expires{" "}
                 {new Date(preview.expiresAt).toLocaleTimeString()}
               </p>
@@ -266,11 +269,11 @@ function ConfirmTarget({
   return (
     <>
       {production ? (
-        <div aria-hidden="true" className="bg-prod h-1 flex-none" />
+        <div aria-hidden="true" className="bg-wz-red h-1 flex-none" />
       ) : null}
       <div className="flex items-center gap-2.5 px-[22px] pt-5">
         <EnvTag environment={production ? "PROD" : "STAGING"} />
-        <span className="text-faint text-xs tabular-nums">
+        <span className="text-wz-fg-6 text-[12px] tabular-nums">
           {target.name} · revision {target.revision}
         </span>
       </div>
@@ -346,7 +349,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
     }
   }
   let historyContent = (
-    <p className="text-muted-foreground px-4 py-6 text-center text-sm">
+    <p className="text-wz-fg-4 px-4 py-6 text-center text-[13px]">
       No operations for this connection.
     </p>
   );
@@ -373,7 +376,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
             <TableRow key={op.id}>
               <TableCell className="whitespace-normal">
                 <span className="block font-[550]">{op.action}</span>
-                <span className="text-muted-foreground block text-xs tabular-nums">
+                <span className="text-wz-fg-4 block text-[12px] tabular-nums">
                   {op.id}
                 </span>
               </TableCell>
@@ -385,7 +388,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
               <TableCell className="text-right tabular-nums">
                 {op.revision}
               </TableCell>
-              <TableCell className="text-muted-foreground tabular-nums">
+              <TableCell className="text-wz-fg-4 tabular-nums">
                 {new Date(op.created_at).toLocaleString()}
               </TableCell>
               <TableCell className="text-right">
@@ -424,7 +427,7 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
   return (
     <Panel
       action={
-        <span className="text-faint text-xs tabular-nums">
+        <span className="text-wz-fg-6 text-[12px] tabular-nums">
           revision {profile.revision}
         </span>
       }
@@ -474,62 +477,44 @@ export function MaintenanceEditor({
   );
   return (
     <Panel
-      action={
-        <StatusBadge tone={data.value.enabled ? "warning" : "neutral"}>
-          {data.value.enabled ? "On" : "Off"}
-        </StatusBadge>
-      }
-      description={
-        <>
-          Control maintenance for <strong>{profile.name}</strong>. Exceptions
-          are exact page paths.
-        </>
-      }
+      description="Visitors see the maintenance page except on the paths below. Existing access permissions still apply."
       title="Maintenance mode"
     >
-      <div className="flex flex-col gap-[18px]">
-        <div className="flex items-start gap-3">
-          <Switch
-            checked={enabled}
-            className={
-              profile.safetyClass === "production"
-                ? "data-checked:bg-prod"
-                : undefined
-            }
-            id="maintenance-enabled"
-            onCheckedChange={(checked) => {
-              setEnabled(checked);
-              setDirty(true);
-            }}
-          />
-          <label
-            className="flex flex-col gap-0.5 text-sm"
-            htmlFor="maintenance-enabled"
-          >
-            <span className="font-[550]">
-              Redirect pages to the maintenance notice
-            </span>
-            <span className="text-muted-foreground text-xs">
-              Visitors see the maintenance page except on the paths below.
-            </span>
-          </label>
-        </div>
-        <FormField
-          description="Enter one exact path per line. Leave blank to redirect all pages except Site Config. Existing access permissions still apply."
+      <label
+        className="text-wz-fg flex w-fit items-center gap-2 text-[13px]"
+        htmlFor="maintenance-enabled"
+      >
+        <Switch
+          checked={enabled}
+          disabled={!profile.writable}
+          id="maintenance-enabled"
+          onCheckedChange={(checked) => {
+            setEnabled(checked);
+            setDirty(true);
+          }}
+        />
+        Redirect pages to the maintenance notice
+      </label>
+      <FormField
+        description="Enter one exact path per line. Leave blank to redirect all pages except Site Config."
+        id="maintenance-paths"
+        label="Page exceptions"
+      >
+        <Textarea
           id="maintenance-paths"
-          label="Page exceptions"
-        >
-          <Textarea
-            id="maintenance-paths"
-            onChange={(event) => {
-              setExceptions(event.target.value);
-              setDirty(true);
-            }}
-            placeholder="/orders"
-            rows={6}
-            value={exceptions}
-          />
-        </FormField>
+          onChange={(event) => {
+            setExceptions(event.target.value);
+            setDirty(true);
+          }}
+          placeholder="/orders"
+          readOnly={!profile.writable}
+          rows={3}
+          value={exceptions}
+        />
+      </FormField>
+      <div className="flex flex-wrap items-center gap-2.5">
+        {profile.writable ? null : <WritesNote profileId={profile.id} />}
+        <span className="flex-1" />
         <OperationButton
           action="maintenance.update"
           expectedVersion={data.version}
@@ -543,12 +528,8 @@ export function MaintenanceEditor({
               .filter(Boolean),
           }}
           profile={profile}
+          variant="outline"
         />
-        {profile.writable ? null : (
-          <p className="text-muted-foreground text-xs">
-            Enable Allow writes for this connection in OMS Management Settings.
-          </p>
-        )}
       </div>
     </Panel>
   );

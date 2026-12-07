@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, cn, StatusBadge } from "@repo/design-system";
+import { Button, cn } from "@repo/design-system";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { Switch } from "@repo/design-system/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
@@ -9,12 +9,11 @@ import type { Actor, PublicProfile, TargetRef } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
 import { LogFilters, type LogFilterValues } from "./log-filters";
 import { request } from "./management-app";
-import { ErrorNotice, refreshView } from "./oms-ui";
+import { ErrorNotice, RunStatusPill, refreshView } from "./oms-ui";
 import { WorkflowRunDetailPanel } from "./workflow-run-detail";
 import {
   formatDuration,
   formatLogDate,
-  formatLogLabel,
   type WorkflowRun,
 } from "./workflow-types";
 
@@ -32,17 +31,13 @@ type Cursor = Record<string, string>;
 export function WorkflowLogs({
   profile,
   actor,
-  initialRunId,
-  onBack,
 }: {
   profile: PublicProfile;
   actor: Actor;
-  initialRunId?: string;
-  onBack?: () => void;
 }) {
   const [filters, setFilters] = useState<LogFilterValues>({});
   const [ready, setReady] = useState(false);
-  const [selected, setSelected] = useState<string | null>(initialRunId ?? null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [cursors, setCursors] = useState<Cursor[]>([{}]);
   const [page, setPage] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(false);
@@ -56,9 +51,9 @@ export function WorkflowLogs({
         )
       )
     );
-    setSelected(initialRunId ?? params.get("run"));
+    setSelected(params.get("run"));
     setReady(true);
-  }, [initialRunId]);
+  }, []);
   const updateUrl = (nextFilters: LogFilterValues, run: string | null) => {
     const url = new URL(window.location.href);
     for (const key of FILTER_KEYS) {
@@ -134,19 +129,7 @@ export function WorkflowLogs({
   }
   const runId = selected ?? runs[0]?.id ?? null;
   return (
-    <div
-      className={cn(
-        "flex min-h-0 flex-1 flex-col",
-        onBack && "rounded-card bg-card shadow-card overflow-hidden"
-      )}
-    >
-      {onBack ? (
-        <div className="border-border border-b px-5 py-2.5">
-          <Button onClick={onBack} size="sm" type="button" variant="outline">
-            ← Overview
-          </Button>
-        </div>
-      ) : null}
+    <>
       {ready ? (
         <LogFilters
           featureKeys={options.data?.featureKeys ?? []}
@@ -161,7 +144,7 @@ export function WorkflowLogs({
           }}
           trailing={
             <label
-              className="text-foreground-2 flex items-center gap-2 text-sm"
+              className="text-wz-fg flex items-center gap-2 text-[13px]"
               htmlFor="workflow-auto-refresh"
             >
               <Switch
@@ -170,26 +153,27 @@ export function WorkflowLogs({
                 onCheckedChange={(checked) => setAutoRefresh(checked)}
               />
               Auto-refresh
-              <span className="text-faint tabular-nums">10s</span>
+              <span className="text-wz-fg-6 text-[12.5px] tabular-nums">
+                10s
+              </span>
             </label>
           }
         />
       ) : (
-        <div className="border-border border-b px-5 py-3">
-          <Skeleton className="h-8 w-full" />
-        </div>
+        <Skeleton className="h-[58px] rounded-[12px]" />
       )}
-      <div className="flex min-h-0 flex-1 flex-wrap">
+      <div className="border-wz-line-2 bg-wz-panel grid min-h-[480px] overflow-hidden rounded-[12px] border lg:grid-cols-[360px_minmax(0,1fr)]">
         <section
           aria-label="Workflow runs"
-          className="border-border flex min-w-0 flex-[1_1_440px] flex-col border-b min-[1100px]:max-w-[520px] min-[1100px]:border-r min-[1100px]:border-b-0"
+          className="border-wz-line-2 flex min-w-0 flex-col border-b lg:border-r lg:border-b-0"
         >
-          <header className="border-border flex h-10 flex-none items-center gap-2 border-b px-4">
-            <h2 className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
+          <header className="border-wz-line-2 flex h-10 flex-none items-center gap-2 border-b px-4">
+            <h2 className="text-wz-fg-6 m-0 flex-1 text-[11.5px] font-medium tracking-[0.06em] uppercase">
               Workflow runs
             </h2>
-            <p className="text-faint text-xs tabular-nums">
-              {runs.length} runs · Page {page + 1}
+            <p className="text-wz-fg-6 m-0 text-[12px] tabular-nums">
+              {runs.length} {runs.length === 1 ? "run" : "runs"} · Page{" "}
+              {page + 1}
             </p>
           </header>
           {list.error ? (
@@ -220,13 +204,13 @@ export function WorkflowLogs({
           ) : null}
           <div className="max-h-[820px] min-h-0 flex-1 overflow-y-auto">
             {runs.map((run) => (
-              <Button
+              <button
                 aria-label={`Open workflow ${run.title || run.id}`}
                 aria-pressed={runId === run.id}
                 className={cn(
-                  "border-border hover:bg-sunken h-auto w-full flex-col items-start justify-start gap-1.5 rounded-none border-0 border-b px-4 py-3 text-left font-normal whitespace-normal",
+                  "border-wz-line-1 hover:bg-wz-subtle focus-visible:ring-wz-accent flex w-full flex-col items-stretch gap-1.5 border-0 border-b bg-transparent px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
                   runId === run.id &&
-                    "bg-selected hover:bg-selected shadow-[inset_2px_0_0_var(--accent)]"
+                    "bg-wz-surface hover:bg-wz-surface shadow-[inset_2px_0_0_var(--wz-accent)]"
                 )}
                 key={run.id}
                 onClick={() => {
@@ -234,14 +218,11 @@ export function WorkflowLogs({
                   updateUrl(filters, run.id);
                 }}
                 type="button"
-                variant="ghost"
               >
-                <span className="flex w-full items-center gap-2">
-                  <StatusBadge status={(run.status ?? "UNKNOWN").toUpperCase()}>
-                    {formatLogLabel(run.status ?? "UNKNOWN")}
-                  </StatusBadge>
+                <span className="flex items-center gap-2">
+                  <RunStatusPill status={run.status} />
                   <span className="flex-1" />
-                  <span className="text-faint shrink-0 text-xs tabular-nums">
+                  <span className="text-wz-fg-6 text-[12px] tabular-nums">
                     {formatLogDate(
                       run.createdAt,
                       false,
@@ -249,64 +230,59 @@ export function WorkflowLogs({
                     )}
                   </span>
                 </span>
-                <span className="flex w-full min-w-0 flex-col gap-0.5">
-                  <span className="text-foreground line-clamp-2 text-sm font-[550] break-words">
-                    {run.title || run.id}
-                  </span>
-                  <span className="text-muted-foreground truncate text-xs tabular-nums">
+                <span className="text-wz-fg line-clamp-2 text-[13.5px] font-[550] break-words">
+                  {run.title || run.id}
+                </span>
+                <span className="text-wz-fg-4 truncate text-[12px]">
+                  <span className="font-mono">
                     {run.workflowKey || run.featureKey || run.module}
-                    {" · "}
-                    {run.actor?.email || "system"}
                   </span>
-                  <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs tabular-nums">
-                    <span>{formatDuration(run.durationMs)}</span>
-                    <span>{run.logCount ?? 0} logs</span>
-                    <span
-                      className={
-                        run.warningCount > 0
-                          ? "text-(--status-warning-fg)"
-                          : undefined
-                      }
-                    >
-                      {run.warningCount ?? 0} warnings
-                    </span>
-                    <span
-                      className={
-                        run.errorCount > 0
-                          ? "text-(--status-danger-fg)"
-                          : undefined
-                      }
-                    >
-                      {run.errorCount ?? 0} errors
-                    </span>
+                  {" · "}
+                  {run.actor?.email || "system"}
+                </span>
+                <span className="text-wz-fg-4 flex flex-wrap gap-x-3 text-[12px] tabular-nums">
+                  <span>{formatDuration(run.durationMs)}</span>
+                  <span>{run.logCount ?? 0} logs</span>
+                  <span
+                    className={
+                      run.warningCount > 0 ? "text-wz-amber-2" : undefined
+                    }
+                  >
+                    {run.warningCount ?? 0} warnings
+                  </span>
+                  <span
+                    className={run.errorCount > 0 ? "text-wz-red-3" : undefined}
+                  >
+                    {run.errorCount ?? 0} errors
                   </span>
                 </span>
-              </Button>
+              </button>
             ))}
             {!(list.isPending || list.error) && runs.length === 0 ? (
-              <p className="rounded-card bg-sunken text-muted-foreground m-4 p-[18px] text-center text-sm shadow-[inset_0_0_0_1px_var(--border)]">
+              <p className="border-wz-line-2 bg-wz-panel text-wz-fg-4 m-4 rounded-[10px] border p-[18px] text-center text-[13px]">
                 No workflow runs match these filters.
               </p>
             ) : null}
           </div>
-          <footer className="mt-auto flex flex-none items-center gap-2 px-4 py-3">
-            <span className="text-faint flex-1 text-xs tabular-nums">
+          <footer className="border-wz-line-2 mt-auto flex flex-none items-center gap-1.5 border-t py-2.5 pr-3 pl-4">
+            <span className="text-wz-fg-6 flex-1 text-[12px] tabular-nums">
               {footerLabel}
             </span>
             <Button
+              className="h-7 px-2.5 text-[12.5px]"
               disabled={page === 0 || list.isFetching}
               onClick={() => {
                 setPage((current) => current - 1);
                 setSelected(null);
                 updateUrl(filters, null);
               }}
-              size="sm"
               type="button"
-              variant="outline"
+              variant="ghost"
             >
               Newer
             </Button>
             <Button
+              className="h-7 px-2.5 text-[12.5px]"
               disabled={!list.data?.next || list.isFetching}
               onClick={() => {
                 if (!list.data?.next) {
@@ -320,11 +296,10 @@ export function WorkflowLogs({
                 setSelected(null);
                 updateUrl(filters, null);
               }}
-              size="sm"
               type="button"
-              variant="outline"
+              variant="ghost"
             >
-              Load older
+              Older
             </Button>
           </footer>
         </section>
@@ -337,6 +312,6 @@ export function WorkflowLogs({
           timeZone={options.data?.timeZone}
         />
       </div>
-    </div>
+    </>
   );
 }
