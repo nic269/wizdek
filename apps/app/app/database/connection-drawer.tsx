@@ -6,6 +6,7 @@ import {
   Check,
   CircleCheck,
   CircleX,
+  choiceCard,
   cn,
   type Environment,
   Eye,
@@ -50,25 +51,21 @@ import {
 const SAVED_HOLD_MS = 700;
 
 const ENVIRONMENT_CHOICES: {
-  description: string;
   dot: string;
   label: string;
   value: Environment;
 }[] = [
   {
-    description: "Live data",
     dot: "var(--wz-red)",
     label: "Production",
     value: "PROD",
   },
   {
-    description: "Safe to test",
     dot: "var(--wz-cyan)",
     label: "Staging",
     value: "STAGING",
   },
   {
-    description: "Local or personal",
     dot: "var(--wz-fg-6)",
     label: "Development",
     value: "DEV",
@@ -127,22 +124,18 @@ const EnvironmentCards = ({
       // biome-ignore lint/a11y/noLabelWithoutControl: the RadioGroupItem inside is the control; the whole card selects it.
       <label
         className={cn(
-          "bg-wz-panel border-wz-border text-wz-fg has-focus-visible:ring-wz-accent relative flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 rounded-[10px] border px-3 py-2.5 has-focus-visible:ring-2",
-          value === choice.value &&
-            "border-[color-mix(in_srgb,var(--wz-accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--wz-accent)_7%,transparent)]"
+          choiceCard(value === choice.value),
+          "text-wz-fg relative flex h-[38px] min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[8px] px-3 text-[13px]"
         )}
         key={choice.value}
       >
         <RadioGroupItem className="sr-only" value={choice.value} />
-        <span className="flex items-center gap-2 text-[13px] font-medium">
-          <span
-            aria-hidden="true"
-            className="size-[7px] rounded-full"
-            style={{ background: choice.dot }}
-          />
-          {choice.label}
-        </span>
-        <span className="text-wz-fg-4 text-[12px]">{choice.description}</span>
+        <span
+          aria-hidden="true"
+          className="size-[7px] flex-none rounded-full"
+          style={{ background: choice.dot }}
+        />
+        {choice.label}
       </label>
     ))}
   </RadioGroup>
@@ -485,6 +478,7 @@ const saveLabels = (editing: boolean, tested: boolean, url: string) => {
 export function ConnectionDrawer({
   connection,
   existingNames,
+  onClosed,
   onDeleted,
   onOpenChange,
   onSaved,
@@ -494,6 +488,8 @@ export function ConnectionDrawer({
   /** The connection to edit; adds a new one when null. */
   connection: DatabaseConnection | null;
   existingNames: readonly string[];
+  /** Runs once the drawer has finished closing. */
+  onClosed?: () => void;
   onDeleted: () => void;
   onOpenChange: (open: boolean) => void;
   onSaved: (connection: DatabaseConnection) => void;
@@ -609,7 +605,15 @@ export function ConnectionDrawer({
   };
 
   return (
-    <Sheet onOpenChange={onOpenChange} open={open}>
+    <Sheet
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(shown) => {
+        if (!shown) {
+          onClosed?.();
+        }
+      }}
+      open={open}
+    >
       <SheetContent
         className="gap-0 p-0 data-[side=right]:w-[min(480px,calc(100%-16px))]"
         side="right"

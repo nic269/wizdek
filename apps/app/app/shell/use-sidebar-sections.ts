@@ -5,8 +5,9 @@ import type {
   AppShellSection,
   AppShellTone,
 } from "@repo/design-system";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { flowState } from "../flows/flow-labels";
 import { lastRunLine } from "../functions/functions-list";
 import { useSavedQueryGroups } from "../graphql/saved-queries-sidebar";
@@ -41,6 +42,75 @@ const STORE_DOTS: Record<Store["status"], AppShellTone> = {
   PENDING: "neutral",
   RECONNECT_REQUIRED: "amber",
 };
+
+/** The OMS connections the signed-in operator can open, from the Works module. */
+interface OmsConnection {
+  enabled: boolean;
+  hasApi: boolean;
+  id: string;
+  name: string;
+  safetyClass: "production" | "staging" | string;
+}
+const useOmsConnections = () => {
+  const client = useQueryClient();
+  useEffect(() => {
+    const refresh = () =>
+      client.invalidateQueries({ queryKey: ["shell", "oms-connections"] });
+    window.addEventListener("oms-connections-changed", refresh);
+    return () => window.removeEventListener("oms-connections-changed", refresh);
+  }, [client]);
+  return useQuery({
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/works/oms-management/api/profiles", {
+        cache: "no-store",
+        signal,
+      });
+      // No access: no list, and no add button.
+      if (!response.ok) {
+        return null;
+      }
+      const data = (await response.json()) as { profiles: OmsConnection[] };
+      return data.profiles.filter(({ enabled }) => enabled);
+    },
+    queryKey: ["shell", "oms-connections"],
+    retry: false,
+  });
+};
+
+type AddLink = { href: string; label: string } | undefined;
+
+/** Where each list's add button leads, for lists the user may add to. */
+const useAddLinks = (
+  can: (permission: `${string}:${string}`) => boolean,
+  omsAccess: boolean
+) =>
+  useMemo(() => {
+    const when = (allowed: boolean, href: string, label: string): AddLink =>
+      allowed ? { href, label } : undefined;
+    return {
+      connections: when(
+        can("databases:manage"),
+        "/database/new",
+        "Add a connection"
+      ),
+      flows: when(can("flows:manage"), "/flows?new=1", "New flow"),
+      functions: when(
+        can("functions:manage"),
+        "/functions?new=1",
+        "New function"
+      ),
+      oms: when(
+        omsAccess,
+        "/works/oms-management?new=1",
+        "Add an OMS connection"
+      ),
+      stores: when(
+        can("stores:manage"),
+        "/stores?connect=token",
+        "Connect a store"
+      ),
+    };
+  }, [can, omsAccess]);
 
 /**
  * The sidebar sections with their live parts: badges and dots for stores to
@@ -77,10 +147,14 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
     organizationId,
     onFunctions && can("functions:read")
   ).data;
+  const omsConnections = useOmsConnections().data;
+  const openProfile = path.startsWith("/works") ? params.get("profile") : null;
   const connections = useDatabaseConnections(
     organizationId,
     can("databases:read")
   ).data;
+
+  const adds = useAddLinks(can, Boolean(omsConnections));
 
   return useMemo(() => {
     const latest = latestRunPerFlow(runs ?? []);
@@ -173,6 +247,17 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
       }
     );
 
+    const omsItems: AppShellListItem[] = (omsConnections ?? []).map(
+      (connection) => ({
+        current: openProfile === connection.id,
+        dot: connection.hasApi ? "green" : "amber",
+        href: `/works/oms-management?profile=${encodeURIComponent(connection.id)}`,
+        id: connection.id,
+        meta: connection.safetyClass === "production" ? "Prod" : "Stg",
+        name: connection.name,
+      })
+    );
+
     // On the metafields page of a store, the Shopify list is its resources.
     const current = resourceBySlug(openResource).slug;
     const resourceGroups = RESOURCE_GROUPS.map((group) => ({
@@ -208,7 +293,13 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
         return { groups: resourceGroups, listTitle: "Resources" };
       }
       return {
-        groups: [{ items: storeItems, label: "Stores" }],
+        groups: [
+          {
+            add: adds.stores,
+            items: storeItems,
+            label: "Stores",
+          },
+        ],
         listTitle: "Stores",
       };
     };
@@ -221,18 +312,46 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
         dot: running.length ? "accent" : null,
         ...(onFunctions
           ? {
-              groups: [{ items: functionItems, label: "Functions" }],
+              groups: [
+                {
+                  add: adds.functions,
+                  items: functionItems,
+                  label: "Functions",
+                },
+              ],
               listTitle: "Functions",
             }
           : {
-              groups: [{ items: flowItems, label: "Flows" }],
+              groups: [
+                {
+                  add: adds.flows,
+                  items: flowItems,
+                  label: "Flows",
+                },
+              ],
               listTitle: "Flows",
             }),
         pulse: running.length > 0,
       },
       data: {
-        groups: [{ items: connectionItems, label: "Connections" }],
+        groups: [
+          {
+            add: adds.connections,
+            items: connectionItems,
+            label: "Connections",
+          },
+        ],
         listTitle: "Connections",
+      },
+      works: {
+        groups: [
+          {
+            add: adds.oms,
+            items: omsItems,
+            label: "OMS connections",
+          },
+        ],
+        listTitle: "OMS connections",
       },
       home: {
         groups: [{ items: attention, label: "Needs attention" }],
@@ -253,12 +372,15 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
     };
     return shellSections(extras);
   }, [
+    adds,
     connections,
     flows,
     functions,
     metafieldsStore,
     onFunctions,
+    omsConnections,
     onConsole,
+    openProfile,
     openResource,
     organization?.name,
     openStore,

@@ -384,6 +384,16 @@ export function DatabaseView({
         <ConnectionDrawer
           connection={drawerMode === "edit" ? (current ?? null) : null}
           existingNames={list.map(({ name }) => name)}
+          onClosed={() => {
+            // Leave /database/new once the drawer has closed, so the sidebar's
+            // add button (and a reload) opens it again instead of doing nothing.
+            // After a save the page has already moved to the new connection.
+            if (startAdding && window.location.pathname === "/database/new") {
+              router.replace(
+                currentId ? `/database/${currentId}` : "/database"
+              );
+            }
+          }}
           onDeleted={async () => {
             setDrawerOpen(false);
             await refreshConnections();

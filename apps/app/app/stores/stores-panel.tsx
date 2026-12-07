@@ -58,9 +58,15 @@ const presetFromParams = (params: URLSearchParams): ConnectPreset | null => {
 const useQueryState = () => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [params, setParams] = useState(
-    () => new URLSearchParams(searchParams.toString())
-  );
+  const current = searchParams.toString();
+  const [params, setParams] = useState(() => new URLSearchParams(current));
+  // Follows navigations to this page, such as the sidebar's add button
+  // opening ?connect=token again after the drawer was closed.
+  const [seen, setSeen] = useState(current);
+  if (current !== seen) {
+    setSeen(current);
+    setParams(new URLSearchParams(current));
+  }
   const update = (change: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(params.toString());
     change(next);

@@ -468,3 +468,27 @@ test("stores filter by search and view, and export the selection", async ({
   await dock.getByRole("button", { name: "Clear selection" }).click();
   await expect(dock).toHaveCount(0);
 });
+
+test("the sidebar's add button reopens the connect drawer after it was closed", async ({
+  page,
+}, testInfo) => {
+  const suffix = createTestSuffix(testInfo);
+  await signUp({
+    email: `stores-add-${suffix}@example.com`,
+    name: "Stores Owner",
+    page,
+  });
+  await createOrganization({ name: `Stores add ${suffix}`, page });
+  await page.goto("/stores");
+  const drawer = page.getByRole("dialog", { name: "Connect store" });
+  for (const attempt of [1, 2]) {
+    await openShellNavigation(page);
+    const header = page.locator(".group\\/head:visible", { hasText: "Stores" });
+    await header.hover();
+    await header.getByRole("link", { name: "Connect a store" }).click();
+    await expect(drawer, `attempt ${attempt}`).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(STORES_URL_PATTERN);
+  }
+});

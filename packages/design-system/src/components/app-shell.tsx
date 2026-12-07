@@ -2,7 +2,15 @@
 
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Ellipsis, Menu, PanelLeft, PanelLeftOpen, Search, X } from "../icons";
+import {
+  Ellipsis,
+  Menu,
+  PanelLeft,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  X,
+} from "../icons";
 import { cn } from "../lib/cn";
 import { BrandIcon, BrandLogo } from "./brand-logo";
 import {
@@ -88,6 +96,11 @@ export interface AppShellListItem {
 }
 
 export interface AppShellListGroup {
+  /**
+   * Where a new entry is added, e.g. "/flows?new=1". The count gives way to
+   * an add button while the group header is hovered or focused.
+   */
+  add?: { href: string; label: string } | undefined;
   /** Shows how many entries the group holds; off for fixed lists. */
   count?: boolean | undefined;
   items: readonly AppShellListItem[];
@@ -438,6 +451,48 @@ const ListRow = ({
   );
 };
 
+/** A group's label, with its count and, where entries can be added, an add button. */
+const GroupHeader = ({
+  group,
+  linkComponent: Link,
+  onNavigate,
+}: {
+  group: AppShellListGroup;
+  linkComponent: ComponentType<AppShellLinkProps>;
+  onNavigate?: (() => void) | undefined;
+}) => {
+  const count =
+    group.count === false ? null : (
+      <span
+        className={cn(
+          "tabular-nums",
+          group.add &&
+            "group-focus-within/head:hidden group-hover/head:hidden [@media(hover:none)]:hidden"
+        )}
+      >
+        {group.items.length}
+      </span>
+    );
+  return (
+    <div className="group/head text-wz-fg-4 flex h-7 items-center justify-between pr-1 pl-2.5 text-[12px]">
+      <span>{group.label}</span>
+      <span className="flex items-center pr-1.5">
+        {count}
+        {group.add ? (
+          <Link
+            aria-label={group.add.label}
+            className="wz-tip wz-tip-end text-wz-fg-3 hover:text-wz-fg hover:bg-wz-line-2 focus-visible:outline-wz-accent -mr-1.5 hidden size-6 place-items-center rounded-[6px] outline-none group-focus-within/head:grid group-hover/head:grid focus-visible:outline-2 [&_svg]:size-[14px] [@media(hover:none)]:grid"
+            href={group.add.href}
+            onClick={onNavigate}
+          >
+            <Plus aria-hidden="true" />
+          </Link>
+        ) : null}
+      </span>
+    </div>
+  );
+};
+
 const ListGroups = ({
   filter,
   linkComponent: Link,
@@ -461,14 +516,13 @@ const ListGroups = ({
   return (
     <>
       {groups.map((group) =>
-        group.shown.length > 0 ? (
+        group.shown.length > 0 || (group.add && !query) ? (
           <div className="flex flex-col gap-px" key={group.label}>
-            <div className="text-wz-fg-4 flex justify-between px-2.5 py-1 text-[12px]">
-              <span>{group.label}</span>
-              {group.count === false ? null : (
-                <span className="tabular-nums">{group.items.length}</span>
-              )}
-            </div>
+            <GroupHeader
+              group={group}
+              linkComponent={Link}
+              onNavigate={onNavigate}
+            />
             {group.shown.map((item) => (
               <ListRow
                 item={item}

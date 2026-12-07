@@ -6,6 +6,7 @@ import {
   createTestSuffix,
   DASHBOARD_URL_PATTERN,
   E2E_PASSWORD,
+  openShellNavigation,
   signUp,
 } from "./support/user-flows";
 
@@ -148,4 +149,30 @@ test("an owner backs up a database, downloads it, and a member has no access", a
   await editor.getByRole("button", { exact: true, name: "Delete?" }).click();
   await expect(page).toHaveURL(DATABASE_URL_PATTERN);
   await expect(page.getByText("No database connections")).toBeVisible();
+});
+
+test("the sidebar's add button reopens the add-connection drawer after it was closed", async ({
+  page,
+}, testInfo) => {
+  const suffix = createTestSuffix(testInfo);
+  await signUp({
+    email: `database-add-${suffix}@example.com`,
+    name: "Database Owner",
+    page,
+  });
+  await createOrganization({ name: `Database add ${suffix}`, page });
+  await page.goto("/database");
+  const drawer = page.getByRole("dialog");
+  for (const attempt of [1, 2]) {
+    await openShellNavigation(page);
+    const header = page.locator(".group\\/head:visible", {
+      hasText: "Connections",
+    });
+    await header.hover();
+    await header.getByRole("link", { name: "Add a connection" }).click();
+    await expect(drawer, `attempt ${attempt}`).toBeVisible();
+    await drawer.getByRole("button", { name: "Cancel" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(DATABASE_URL_PATTERN);
+  }
 });

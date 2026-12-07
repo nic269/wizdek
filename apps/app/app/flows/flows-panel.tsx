@@ -27,7 +27,7 @@ import {
 } from "@repo/design-system/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   type FormEvent,
   type ReactNode,
@@ -50,8 +50,9 @@ import {
 } from "./flow-labels";
 import { nodeIcon } from "./node-visuals";
 
+// Wide enough that no column is crushed; narrow screens scroll the list sideways.
 const GRID =
-  "grid grid-cols-[minmax(0,2.2fr)_150px_minmax(0,1.5fr)_minmax(0,1.1fr)_120px] gap-3";
+  "grid min-w-[760px] grid-cols-[minmax(0,2.2fr)_150px_minmax(0,1.5fr)_minmax(0,1.1fr)_120px] gap-3";
 const FLASH_MS = 1600;
 
 type Filter = "ALL" | FlowState;
@@ -427,10 +428,19 @@ export function FlowsPanel() {
   const organizationId = organization?.id ?? null;
   const flows = useFlows(organizationId);
   const [filter, setFilter] = useState<Filter>("ALL");
-  // "New flow" elsewhere in the app lands here with ?new=1.
-  const [creating, setCreating] = useState(Boolean(searchParams.get("new")));
+  const router = useRouter();
+  const pathname = usePathname();
+  const [creating, setCreating] = useState(false);
   const { flash, light } = useFlash();
   const canManage = can("flows:manage");
+  // "New flow" elsewhere in the app, the sidebar included, lands here with
+  // ?new=1, even while this page is already open.
+  useEffect(() => {
+    if (searchParams.get("new") && canManage) {
+      setCreating(true);
+      router.replace(pathname);
+    }
+  }, [canManage, pathname, router, searchParams]);
   const all = flows.data ?? [];
 
   const refresh = () =>
@@ -599,7 +609,7 @@ export function FlowsPanel() {
       </div>
       <section
         aria-label="Flows"
-        className="bg-wz-panel border-wz-line-2 rounded-[12px] border"
+        className="bg-wz-panel border-wz-line-2 overflow-x-auto rounded-[12px] border"
       >
         <div className={cn(GRID, "text-wz-fg-4 px-4 py-2.5 text-[12px]")}>
           <span>Flow</span>
