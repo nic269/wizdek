@@ -12,9 +12,12 @@ import {
   updateRole,
 } from "../src/access-control";
 import {
+  acceptInvitation,
   createInvitation,
+  declineInvitation,
   hashInvitationToken,
   listInvitations,
+  listInvitationsForEmail,
   renewInvitation,
   restoreInvitation,
   revokeInvitation,
@@ -27,6 +30,7 @@ import {
   scheduleOrganizationDeletion,
   updateOrganization,
 } from "../src/organizations";
+import { findPasswordResetEmail } from "../src/password-reset";
 
 const organizationIds: string[] = [];
 const userIds: string[] = [];
@@ -304,6 +308,96 @@ describe("members", () => {
 });
 
 describe("invitations", () => {
+  it("declines once, tells who invited, and records it", async () => {
+    const { organization, owner } = await createOrganization();
+    const { invitation, token } = await createInvitation({
+      email: "declines@example.com",
+      expiresAt: new Date(Date.now() + 60_000),
+      invitedById: owner.id,
+      organizationId: organization.id,
+    });
+    await expect(declineInvitation({ token })).resolves.toEqual({
+      email: "declines@example.com",
+      inviter: { email: owner.email, name: owner.name },
+      organizationName: organization.name,
+    });
+    await expect(
+      prisma.invitation.findUnique({
+        select: { status: true },
+        where: { id: invitation.id },
+      })
+    ).resolves.toEqual({ status: "DECLINED" });
+    await expect(declineInvitation({ token })).rejects.toMatchObject({
+      code: "INVITATION_NOT_PENDING",
+    });
+    const audit = await listAuditLogs({
+      actionPrefix: "invitation.declined",
+      limit: 5,
+      organizationId: organization.id,
+    });
+    expect(audit.items).toHaveLength(1);
+  });
+
+  it("lists open invitations for an email and joins one by id", async () => {
+    const { organization, owner, roles } = await createOrganization();
+    const invitee = await createUser("invitee");
+    const { invitation } = await createInvitation({
+      email: invitee.email.toUpperCase(),
+      expiresAt: new Date(Date.now() + 60_000),
+      invitedById: owner.id,
+      organizationId: organization.id,
+      roleId: roles.Viewer.id,
+    });
+    const open = await listInvitationsForEmail({ email: invitee.email });
+    expect(open).toEqual([
+      expect.objectContaining({
+        id: invitation.id,
+        invitedBy: { name: owner.name },
+        organization: { id: organization.id, name: organization.name },
+        role: { name: "Viewer" },
+      }),
+    ]);
+
+    const stranger = await createUser("stranger");
+    await expect(
+      acceptInvitation({
+        invitationId: invitation.id,
+        userEmail: stranger.email,
+        userId: stranger.id,
+      })
+    ).rejects.toMatchObject({ code: "INVITATION_EMAIL_MISMATCH" });
+    await expect(
+      acceptInvitation({
+        invitationId: invitation.id,
+        userEmail: invitee.email,
+        userId: invitee.id,
+      })
+    ).resolves.toMatchObject({ id: organization.id });
+    await expect(
+      listInvitationsForEmail({ email: invitee.email })
+    ).resolves.toEqual([]);
+  });
+
+  it("finds the account behind a live password reset link", async () => {
+    const user = await createUser("resets");
+    const token = randomUUID();
+    await prisma.verification.create({
+      data: {
+        expiresAt: new Date(Date.now() + 60_000),
+        identifier: `reset-password:${token}`,
+        value: user.id,
+      },
+    });
+    await expect(findPasswordResetEmail(token)).resolves.toBe(user.email);
+    await expect(
+      findPasswordResetEmail(token, new Date(Date.now() + 120_000))
+    ).resolves.toBeNull();
+    await expect(findPasswordResetEmail(randomUUID())).resolves.toBeNull();
+    await prisma.verification.deleteMany({
+      where: { identifier: `reset-password:${token}` },
+    });
+  });
+
   it("invites with a role, renews the link, and restores a revoke", async () => {
     const { organization, owner, roles } = await createOrganization();
     const { invitation, token } = await createInvitation({

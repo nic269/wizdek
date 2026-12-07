@@ -1,26 +1,38 @@
 /** The shortest password the auth server accepts. */
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 10;
 
-const LETTER = /[a-z]/i;
 const DIGIT = /\d/;
-const MIXED_CASE = /(?=.*[a-z])(?=.*[A-Z])/;
-const SYMBOL = /[^a-z\d]/i;
+const SYMBOL = /[^A-Za-z0-9]/;
+/** A password this long earns a point without the other rules. */
+const LONG_PASSWORD = 14;
 
-const LABELS = ["Too short", "Weak", "Fair", "Good", "Strong"] as const;
+const LABELS = ["", "Weak", "Fair", "Good", "Strong"] as const;
 
 /**
- * A rough 0–4 score for the sign-up meter: one point each for reaching the
- * minimum length, reaching 12 characters, mixing letters and digits, and
- * using mixed case or a symbol. Below the minimum it is always 0.
+ * The sign-up meter: three rules (10+ characters, a number, a symbol), a
+ * score of 1–4 from how many hold plus one for 14 or more characters, and
+ * whether the password is strong enough to submit: 10 characters and Fair.
  */
 export const passwordStrength = (password: string) => {
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return { label: LABELS[0], score: 0 };
-  }
-  const score =
-    1 +
-    Number(password.length >= 12) +
-    Number(LETTER.test(password) && DIGIT.test(password)) +
-    Number(MIXED_CASE.test(password) || SYMBOL.test(password));
-  return { label: LABELS[score] ?? LABELS[4], score };
+  const rules = [
+    {
+      label: `${MIN_PASSWORD_LENGTH}+ characters`,
+      ok: password.length >= MIN_PASSWORD_LENGTH,
+    },
+    { label: "A number", ok: DIGIT.test(password) },
+    { label: "A symbol", ok: SYMBOL.test(password) },
+  ];
+  const passed = rules.filter((rule) => rule.ok).length;
+  const score = password
+    ? Math.max(
+        1,
+        Math.min(4, passed + Number(password.length >= LONG_PASSWORD))
+      )
+    : 0;
+  return {
+    enough: password.length >= MIN_PASSWORD_LENGTH && score >= 2,
+    label: LABELS[score] ?? "",
+    rules,
+    score,
+  };
 };

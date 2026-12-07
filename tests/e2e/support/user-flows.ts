@@ -10,6 +10,7 @@ import {
 const SWITCHER_NAME = /^Switch organization/;
 export const DASHBOARD_URL_PATTERN = /\/dashboard$/;
 export const E2E_PASSWORD = "Password123!";
+export const ACCEPT_INVITATION_PATTERN = /^Accept and join /;
 const VERIFICATION_SUBJECT_PREFIX = "Verify your ";
 const VERIFICATION_URL_PATTERN = /\/verify-email\?/;
 const WEB_URL_PATTERN = /https?:\/\/\S+/;
@@ -78,6 +79,33 @@ export const createTestSuffix = (testInfo: TestInfo) =>
     Date.now(),
   ].join("-");
 
+/** Fills the sign-up form; the caller presses Create account. */
+export const fillSignUpForm = async ({
+  email,
+  name,
+  page,
+}: {
+  email: string;
+  name: string;
+  page: Page;
+}) => {
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Work email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+};
+
+/** Fills the sign-in form; the caller presses Sign in. */
+export const fillSignInForm = async ({
+  email,
+  page,
+}: {
+  email: string;
+  page: Page;
+}) => {
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+};
+
 export const signUp = async ({
   email,
   name,
@@ -88,9 +116,7 @@ export const signUp = async ({
   page: Page;
 }) => {
   await page.goto("/sign-up");
-  await page.getByPlaceholder("Full name").fill(name);
-  await page.getByPlaceholder("you@example.com").fill(email);
-  await page.getByPlaceholder("Password").fill(E2E_PASSWORD);
+  await fillSignUpForm({ email, name, page });
   const [response] = await Promise.all([
     page.waitForResponse((candidate) =>
       candidate.url().includes("/api/auth/sign-up/email")
@@ -154,15 +180,19 @@ export const createOrganization = async ({
   const firstName = page.getByLabel("Organization name", { exact: true });
   const switcher = page.getByRole("button", { name: SWITCHER_NAME });
   const openNavigation = page.getByRole("button", { name: "Open navigation" });
-  await expect(firstName.or(switcher).or(openNavigation).first()).toBeVisible();
-  // On narrow screens the switcher is in the navigation sheet, and the menu
-  // button shows before the page knows whether an organization exists.
-  const opened = await openShellNavigation(page);
-  await expect(firstName.or(switcher)).toBeVisible();
-  if (await firstName.isVisible()) {
-    if (opened) {
-      await closeShellNavigation(page);
+  // The shell shows while the page learns whether an organization exists,
+  // then gives way to the setup screen for someone without one. On narrow
+  // screens the switcher is in the navigation sheet.
+  await expect(async () => {
+    if (await firstName.isVisible()) {
+      return;
     }
+    if (await openNavigation.isVisible()) {
+      await openNavigation.click({ timeout: 1000 });
+    }
+    await expect(firstName.or(switcher)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  if (await firstName.isVisible()) {
     await firstName.fill(name);
     await page.getByRole("button", { name: "Create organization" }).click();
   } else {

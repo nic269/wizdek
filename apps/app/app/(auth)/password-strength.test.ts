@@ -2,21 +2,40 @@ import { describe, expect, it } from "vitest";
 import { passwordStrength } from "./password-strength";
 
 describe("password strength", () => {
-  it("scores anything under the minimum length as too short", () => {
-    expect(passwordStrength("")).toEqual({ label: "Too short", score: 0 });
-    expect(passwordStrength("Ab1!xyz")).toEqual({
-      label: "Too short",
+  it("has no score until something is typed", () => {
+    expect(passwordStrength("")).toMatchObject({
+      enough: false,
+      label: "",
       score: 0,
     });
   });
 
-  it("adds a point for length, letters with digits, and case or symbols", () => {
-    expect(passwordStrength("abcdefgh").score).toBe(1);
-    expect(passwordStrength("abcdefg1").score).toBe(2);
-    expect(passwordStrength("Abcdefg1").score).toBe(3);
-    expect(passwordStrength("Password123!")).toEqual({
-      label: "Strong",
-      score: 4,
+  it("counts the rules that hold, plus a point for 14 characters", () => {
+    expect(passwordStrength("abc").score).toBe(1);
+    expect(passwordStrength("abcdefghij")).toMatchObject({
+      enough: false,
+      label: "Weak",
+      score: 1,
     });
+    expect(passwordStrength("abcdefghi1")).toMatchObject({
+      enough: true,
+      label: "Fair",
+      score: 2,
+    });
+    expect(passwordStrength("Password123!")).toMatchObject({
+      enough: true,
+      label: "Good",
+      score: 3,
+    });
+    expect(passwordStrength("Password12345!").label).toBe("Strong");
+  });
+
+  it("needs 10 characters however many rules hold", () => {
+    expect(passwordStrength("Ab1!").enough).toBe(false);
+    expect(passwordStrength("Ab1!xyz").rules.map((rule) => rule.ok)).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 });

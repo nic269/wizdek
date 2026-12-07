@@ -132,7 +132,7 @@ describe("auth options", () => {
     expect(options.emailVerification?.autoSignInAfterVerification).toBe(true);
     expect(options.emailAndPassword?.requireEmailVerification).toBe(true);
     expect(options.emailAndPassword?.resetPasswordTokenExpiresIn).toBe(60 * 60);
-    expect(options.emailVerification?.expiresIn).toBe(60 * 60);
+    expect(options.emailVerification?.expiresIn).toBe(60 * 60 * 24);
   });
 
   it("omits disabled auth delivery callbacks", () => {

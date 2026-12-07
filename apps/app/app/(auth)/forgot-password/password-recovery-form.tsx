@@ -1,129 +1,103 @@
 "use client";
 
 import { authClient } from "@repo/auth/client";
-import {
-  Button,
-  InlineAlert,
-  Input,
-  MailCheck,
-  notifyAction,
-} from "@repo/design-system";
-import { Field, FieldLabel } from "@repo/design-system/components/ui/field";
-import type { FormEvent } from "react";
+import { buttonVariants, Mail } from "@repo/design-system";
+import Link from "next/link";
 import { useState } from "react";
-import { AUTH_INPUT_CLASS, AuthSubmit } from "../auth-form";
-import { AuthHeading, AuthIcon } from "../auth-split";
-import { BackToSignIn } from "../back-to-sign-in";
+import { authErrorMessage, EMAIL_PATTERN, QuietStop } from "../auth-errors";
+import {
+  AuthField,
+  AuthFootnote,
+  AuthForm,
+  AuthInput,
+  AuthLink,
+  AuthSubmit,
+  useAuthAction,
+  useFieldIds,
+} from "../auth-fields";
+import { AuthAlert, AuthHeading, AuthIcon } from "../auth-split";
 
-const getErrorMessage = (error: unknown) => {
-  if (
-    error &&
-    typeof error === "object" &&
-    "message" in error &&
-    typeof error.message === "string"
-  ) {
-    return error.message;
-  }
-
-  return "Password reset failed. Check the email address and try again.";
-};
-
-const requestReset = async (email: string) => {
-  const response = await authClient.requestPasswordReset({
-    email,
-    redirectTo: "/reset-password",
-  });
-  if (response.error) {
-    throw response.error;
-  }
-};
-
-const sendResetLink = (email: string) =>
-  notifyAction(requestReset(email), {
-    error: getErrorMessage,
-    loading: "Sending reset link…",
-    success: "Reset link requested",
-  });
-
-const CheckYourEmail = ({ email }: { email: string }) => {
-  const [isPending, setIsPending] = useState(false);
-  const resend = async () => {
-    setIsPending(true);
-    await sendResetLink(email).catch(() => undefined);
-    setIsPending(false);
-  };
-  return (
-    <>
-      <AuthIcon tone="accent">
-        <MailCheck />
-      </AuthIcon>
-      <AuthHeading title="Check your email">
-        If an account exists for <strong>{email}</strong>, a reset link is on
-        its way. It expires in 1 hour.
-      </AuthHeading>
-      <Button
-        className="h-[38px] text-sm"
-        disabled={isPending}
-        onClick={resend}
-        variant="outline"
-      >
-        {isPending ? "Sending…" : "Resend link"}
-      </Button>
-    </>
-  );
-};
-
-export const ForgotPasswordForm = () => {
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
-  const [sentEmail, setSentEmail] = useState<string | null>(null);
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    setIsPending(true);
-
-    const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") ?? "");
-
-    try {
-      await sendResetLink(email);
-      setSentEmail(email);
-    } catch (caughtError) {
-      setError(getErrorMessage(caughtError));
-    } finally {
-      setIsPending(false);
+export const ForgotPasswordForm = ({ email: initial }: { email: string }) => {
+  const id = useFieldIds();
+  const [email, setEmail] = useState(initial);
+  const [bad, setBad] = useState(false);
+  const [sent, setSent] = useState("");
+  const { action, error, setError } = useAuthAction(async () => {
+    const address = email.trim();
+    if (!EMAIL_PATTERN.test(address)) {
+      setBad(true);
+      throw new QuietStop();
     }
-  };
+    const response = await authClient.requestPasswordReset({
+      email: address,
+      // Absolute: the server resolves a relative path against the API origin.
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (response.error) {
+      throw new Error(
+        authErrorMessage(response.error, "Couldn't send the link. Try again.")
+      );
+    }
+    setSent(address);
+  });
 
+  if (sent) {
+    return (
+      <>
+        <AuthIcon tone="neutral">
+          <Mail />
+        </AuthIcon>
+        <AuthHeading title="Check your inbox">
+          If an account exists for <strong>{sent}</strong>, a reset link is on
+          its way. It works for 1 hour.
+        </AuthHeading>
+        <Link
+          className={buttonVariants({
+            className: "h-10 w-full rounded-[9px] text-sm font-medium",
+            variant: "secondary",
+          })}
+          href="/sign-in"
+        >
+          Back to sign in
+        </Link>
+      </>
+    );
+  }
   return (
     <>
-      {sentEmail ? (
-        <CheckYourEmail email={sentEmail} />
-      ) : (
-        <>
-          <AuthHeading title="Reset your password">
-            Enter your email and we’ll send a link to choose a new password.
-          </AuthHeading>
-          <form className="flex flex-col gap-3.5" onSubmit={handleSubmit}>
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="recovery-email">Email</FieldLabel>
-              <Input
-                autoComplete="email"
-                className={AUTH_INPUT_CLASS}
-                id="recovery-email"
-                name="email"
-                placeholder="you@example.com"
-                required
-                type="email"
-              />
-            </Field>
-            {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
-            <AuthSubmit pending={isPending}>Send reset link</AuthSubmit>
-          </form>
-        </>
-      )}
-      <BackToSignIn />
+      <AuthHeading title="Reset your password">
+        Enter your account email and we’ll send you a link to choose a new
+        password.
+      </AuthHeading>
+      <AuthForm action={action}>
+        {error ? <AuthAlert>{error}</AuthAlert> : null}
+        <AuthField
+          hint={bad ? "Enter a valid email address." : undefined}
+          id={id("email")}
+          label="Email"
+        >
+          <AuthInput
+            aria-describedby={bad ? `${id("email")}-hint` : undefined}
+            autoComplete="email"
+            id={id("email")}
+            invalid={bad}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setBad(false);
+              setError(null);
+            }}
+            placeholder="name@company.com"
+            type="email"
+            value={email}
+          />
+        </AuthField>
+        <AuthSubmit action={action} doneLabel="Sent" pendingLabel="Sending…">
+          Send reset link
+        </AuthSubmit>
+      </AuthForm>
+      <AuthFootnote>
+        <AuthLink href="/sign-in">Back to sign in</AuthLink>
+      </AuthFootnote>
     </>
   );
 };

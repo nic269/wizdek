@@ -134,3 +134,30 @@ export const VerificationEmail = ({
     </Body>
   </Html>
 );
+
+export const InvitationDeclinedEmail = ({
+  email,
+  organizationName,
+}: {
+  email: string;
+  organizationName: string;
+}) => (
+  <Html>
+    <Head />
+    <Preview>
+      {email} declined your invitation to {organizationName}
+    </Preview>
+    <Body style={baseStyles.body}>
+      <Container style={baseStyles.container}>
+        <Heading>Invitation declined</Heading>
+        <Text>
+          {email} declined your invitation to join {organizationName}.
+        </Text>
+        <Text style={baseStyles.muted}>
+          If they still need access, send a new invitation from the Members
+          page.
+        </Text>
+      </Container>
+    </Body>
+  </Html>
+);

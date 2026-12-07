@@ -120,6 +120,19 @@ export const getMailProviderStatus = (): MailProviderStatus => {
   return { configured: true, mode: "provider", provider, state: "configured" };
 };
 
+/** The address mail is sent from, or null in development. */
+export const getMailSenderAddress = (): string | null => {
+  const env = keys();
+  const provider = resolveMailProvider(env);
+  if (provider === "resend") {
+    return env.RESEND_FROM_EMAIL ?? null;
+  }
+  if (provider === "smtp") {
+    return env.SMTP_FROM_EMAIL ?? null;
+  }
+  return null;
+};
+
 export const assertMailProviderConfiguration = (
   options: { required?: boolean } = {}
 ) => {

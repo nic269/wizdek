@@ -39,6 +39,7 @@ describe("organization API contracts", () => {
       "ACCEPTED",
       "REVOKED",
       "EXPIRED",
+      "DECLINED",
     ]);
     expect(membershipStatusSchema.options).toEqual([
       "ACTIVE",

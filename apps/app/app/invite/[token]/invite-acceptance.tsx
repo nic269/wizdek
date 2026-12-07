@@ -9,167 +9,188 @@ import { signOut } from "@repo/auth/client";
 import {
   Button,
   buttonVariants,
-  ClockAlert,
+  Check,
+  Clock,
   ErrorAlert,
-  IdentityChip,
-  InlineAlert,
   LoaderCircle,
-  Mail,
-  notifyAction,
+  X,
 } from "@repo/design-system";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { AuthSubmit } from "../../(auth)/auth-form";
-import { AuthHeading, AuthIcon } from "../../(auth)/auth-split";
+import { AuthSubmit, useAuthAction } from "../../(auth)/auth-fields";
+import {
+  AuthAlert,
+  AuthHeading,
+  AuthIcon,
+  AuthWarning,
+} from "../../(auth)/auth-split";
+import { DonePanel } from "../../(auth)/done-panel";
 import { notifyLoad } from "../../lib/action-toast";
 import { rememberOrganization } from "../../lib/active-organization";
-import { formatDate, plural } from "../../lib/format";
+import { formatDate, formatShortDate } from "../../lib/format";
 
 type Preview = Awaited<
   ReturnType<typeof apiClient.invitations.preview>
 >["data"];
 
-/** What each built-in role lets a new member do, for the invitation line. */
-const ROLE_SUMMARIES: Record<string, string> = {
-  Admin: "manage stores, flows, databases and members",
-  Member: "query stores and run flows",
-  Owner: "use every part of the organization",
-  Viewer: "see stores, flows and runs without changing them",
-};
+const FULL = "h-10 w-full rounded-[9px] text-sm font-medium";
+const LINK = "text-wz-accent-2 hover:text-wz-accent-3";
 
-const FULL_BUTTON = "h-[38px] flex-1 text-sm";
+/** The button an ended invitation offers: back to the app, or to sign-in. */
+const Exit = ({
+  href,
+  label,
+  primary,
+}: {
+  href: string;
+  label: string;
+  primary?: boolean;
+}) => (
+  <Link
+    className={buttonVariants({
+      className: FULL,
+      variant: primary ? "default" : "secondary",
+    })}
+    href={href}
+  >
+    {label}
+  </Link>
+);
 
-const Ended = ({ children, title }: { children: ReactNode; title: string }) => (
+const Ended = ({
+  children,
+  exit,
+  icon,
+  title,
+  tone,
+}: {
+  children: ReactNode;
+  exit: ReactNode;
+  icon: ReactNode;
+  title: string;
+  tone: "amber" | "green" | "red" | "neutral";
+}) => (
   <>
-    <AuthIcon tone="warning">
-      <ClockAlert />
-    </AuthIcon>
+    <AuthIcon tone={tone}>{icon}</AuthIcon>
     <AuthHeading title={title}>{children}</AuthHeading>
-    <Link
-      className={buttonVariants({
-        className: FULL_BUTTON,
-        variant: "outline",
-      })}
-      href="/dashboard"
-    >
-      Go to wizdek
-    </Link>
+    {exit}
   </>
 );
 
 /** An invitation that can no longer be accepted, and why. */
-const EndedInvitation = ({ preview }: { preview: Preview }) => {
-  const inviter = preview.invitedBy?.name ?? "the person who invited you";
+const EndedInvitation = ({
+  preview,
+  signedIn,
+}: {
+  preview: Preview;
+  signedIn: boolean;
+}) => {
+  const organization = preview.organization.name;
+  const inviter = preview.invitedBy?.name ?? `an admin of ${organization}`;
+  const back = signedIn ? (
+    <Exit href="/dashboard" label="Open Wizdek" />
+  ) : (
+    <Exit href="/sign-in" label="Back to sign in" />
+  );
   if (preview.status === "ACCEPTED") {
     return (
-      <Ended title="This invitation was already accepted">
-        Open wizdek to work in <strong>{preview.organization.name}</strong>.
+      <Ended
+        exit={<Exit href="/dashboard" label={`Open ${organization}`} primary />}
+        icon={<Check />}
+        title={`You’ve already joined ${organization}`}
+        tone="green"
+      >
+        {preview.acceptedAt
+          ? `This invitation was used on ${formatShortDate(preview.acceptedAt)}. `
+          : "This invitation was already used. "}
+        Open the workspace to continue.
       </Ended>
     );
   }
   if (preview.status === "REVOKED") {
     return (
-      <Ended title="This invitation was revoked">
-        Ask {inviter} for a new one if you still need access to{" "}
-        <strong>{preview.organization.name}</strong>.
+      <Ended
+        exit={back}
+        icon={<X />}
+        title="This invitation was revoked"
+        tone="red"
+      >
+        An admin of {organization} cancelled it. Ask them if you still need
+        access.
+      </Ended>
+    );
+  }
+  if (preview.status === "DECLINED") {
+    return (
+      <Ended
+        exit={back}
+        icon={<X />}
+        title="You declined this invitation"
+        tone="neutral"
+      >
+        Ask {inviter} for a new one if you change your mind.
       </Ended>
     );
   }
   return (
-    <Ended title="This invitation has expired">
-      It expired on {formatDate(preview.expiresAt)}. Ask {inviter} to send a new
-      one.
+    <Ended
+      exit={back}
+      icon={<Clock />}
+      title="This invitation has expired"
+      tone="amber"
+    >
+      Invitations work for 7 days. Ask {inviter} to send a new one.
     </Ended>
   );
 };
 
-const SignedInAs = ({
+/** Signs out, then opens sign-in to come back to this invitation. */
+const SwitchAccount = ({
   callbackUrl,
   email,
 }: {
   callbackUrl: string;
   email: string;
 }) => {
-  const [isPending, setIsPending] = useState(false);
-  const switchAccount = async () => {
-    setIsPending(true);
-    try {
-      await notifyAction(
-        signOut().then((result) => {
-          if (result.error) {
-            throw new Error(result.error.message);
-          }
-        }),
-        {
-          error: "Could not sign out. Try again.",
-          loading: "Signing out…",
-          success: "Signed out",
-        }
-      );
-      window.location.assign(
-        `/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`
-      );
-    } catch {
-      setIsPending(false);
-    }
-  };
+  const [pending, setPending] = useState(false);
   return (
-    <div className="border-border bg-sunken flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm leading-[1.4]">
-      <Mail className="text-muted-foreground size-[15px] shrink-0" />
-      <span className="min-w-0 flex-1 truncate">
-        Signed in as <strong className="font-semibold">{email}</strong>
-      </span>
-      <Button
-        className="text-accent-ink h-auto p-0 font-medium"
-        disabled={isPending}
-        onClick={switchAccount}
-        variant="link"
-      >
-        Switch
-      </Button>
-    </div>
+    <button
+      className={`${LINK} disabled:opacity-60`}
+      disabled={pending}
+      onClick={async () => {
+        setPending(true);
+        await signOut().catch(() => undefined);
+        window.location.assign(
+          `/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`
+        );
+      }}
+      type="button"
+    >
+      Sign in as {email}
+    </button>
   );
 };
 
-const SignedOut = ({
-  callbackUrl,
-  email,
-}: {
-  callbackUrl: string;
-  email: string;
-}) => {
-  const query = `?callbackUrl=${encodeURIComponent(callbackUrl)}`;
-  return (
-    <>
-      <div className="border-border bg-sunken flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm leading-[1.4]">
-        <Mail className="text-muted-foreground size-[15px] shrink-0" />
-        <span className="min-w-0 flex-1">
-          Sign in or create an account with{" "}
-          <strong className="font-semibold">{email}</strong> to accept.
-        </span>
+const Details = ({ preview }: { preview: Preview }) => (
+  <dl className="bg-wz-subtle border-wz-line-2 m-0 rounded-[12px] border px-3.5 py-1">
+    {[
+      ["Organization", preview.organization.name],
+      ["Your role", preview.role?.name ?? "Member"],
+      ["Invited email", preview.email],
+      ["Expires", formatDate(preview.expiresAt)],
+    ].map(([label, value]) => (
+      <div
+        className="border-wz-line-2 flex justify-between gap-3 border-t py-2.5 text-[13px] first:border-t-0"
+        key={label}
+      >
+        <dt className="text-wz-fg-4">{label}</dt>
+        <dd className="m-0 truncate font-medium">{value}</dd>
       </div>
-      <div className="flex gap-2">
-        <Link
-          className={buttonVariants({ className: FULL_BUTTON })}
-          href={`/sign-up${query}`}
-        >
-          Create account
-        </Link>
-        <Link
-          className={buttonVariants({
-            className: FULL_BUTTON,
-            variant: "outline",
-          })}
-          href={`/sign-in${query}`}
-        >
-          Sign in
-        </Link>
-      </div>
-    </>
-  );
-};
+    ))}
+  </dl>
+);
 
 const PendingInvitation = ({
   preview,
@@ -181,95 +202,116 @@ const PendingInvitation = ({
   viewerEmail: string | null;
 }) => {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
   const callbackUrl = `/invite/${token}`;
-  const roleName = preview.role?.name ?? "Member";
-  const summary =
-    ROLE_SUMMARIES[roleName] ?? "use the permissions of this role";
+  const organization = preview.organization.name;
+  const [joined, setJoined] = useState(false);
+  const [declined, setDeclined] = useState(false);
   const mismatch =
     viewerEmail !== null &&
     viewerEmail.toLowerCase() !== preview.email.toLowerCase();
 
-  const accept = async () => {
-    setError(null);
-    setIsPending(true);
+  const accept = useAuthAction(async () => {
     try {
-      const { data } = await notifyAction(
-        apiClient.invitations.accept({ token }),
-        {
-          error: (cause) =>
-            getApiErrorCode(cause) === "UNAUTHORIZED"
-              ? "Sign in again to accept the invitation."
-              : getApiErrorMessage(cause, "Could not accept the invitation."),
-          loading: "Accepting invitation…",
-          success: ({ data: result }) =>
-            `Welcome to ${result.organization.name}`,
-        }
-      );
+      const { data } = await apiClient.invitations.accept({ token });
       rememberOrganization(data.organization.id);
+      setJoined(true);
       window.location.assign("/dashboard");
     } catch (cause) {
       if (getApiErrorCode(cause) === "UNAUTHORIZED") {
         router.push(`/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`);
         return;
       }
-      setError(getApiErrorMessage(cause, "Could not accept the invitation."));
-    } finally {
-      setIsPending(false);
+      throw new Error(
+        getApiErrorMessage(cause, "Couldn't accept the invitation.")
+      );
     }
-  };
+  });
+  const decline = useAuthAction(async () => {
+    try {
+      await apiClient.invitations.decline({ token });
+      setDeclined(true);
+    } catch (cause) {
+      throw new Error(
+        getApiErrorMessage(cause, "Couldn't decline the invitation.")
+      );
+    }
+  });
+  const error = accept.error ?? decline.error;
 
+  if (joined) {
+    return <DonePanel href="/dashboard" title={`You joined ${organization}`} />;
+  }
+  if (declined) {
+    return (
+      <AuthHeading title="Invitation declined">
+        {preview.invitedBy ? `We let ${preview.invitedBy.name} know. ` : ""}
+        You can close this page.
+      </AuthHeading>
+    );
+  }
+  const query = `?callbackUrl=${encodeURIComponent(callbackUrl)}`;
   return (
     <>
-      <div className="flex items-center gap-3">
-        <IdentityChip
-          className="rounded-[11px]!"
-          id={preview.organization.id}
-          name={preview.organization.name}
-          size={44}
-          variant="organization"
-        />
-        <div className="text-muted-foreground text-sm leading-[1.4]">
-          Invitation from
-          <br />
-          <strong className="text-foreground font-semibold">
-            {preview.invitedBy?.name ?? preview.organization.name}
-          </strong>
-        </div>
-      </div>
-      <AuthHeading title={`Join ${preview.organization.name} on wizdek`}>
-        You’ll join as a <strong>{roleName}</strong>: {summary}
-        {preview.connectedStoreCount > 0
-          ? ` across ${plural(preview.connectedStoreCount, "connected Shopify store")}`
-          : ""}
-        .
+      <AuthHeading title={`Join ${organization} on Wizdek`}>
+        {preview.invitedBy ? (
+          <>
+            <strong>{preview.invitedBy.name}</strong> invited you
+          </>
+        ) : (
+          "You were invited"
+        )}{" "}
+        to work on {organization}’s stores, automation and data.
       </AuthHeading>
-      {viewerEmail ? (
-        <SignedInAs callbackUrl={callbackUrl} email={viewerEmail} />
-      ) : (
-        <SignedOut callbackUrl={callbackUrl} email={preview.email} />
-      )}
+      <Details preview={preview} />
+      {error ? <AuthAlert>{error}</AuthAlert> : null}
       {mismatch ? (
-        <InlineAlert tone="warning">
-          This invitation is for <strong>{preview.email}</strong>. Switch to
-          that account to accept it.
-        </InlineAlert>
+        <AuthWarning>
+          You’re signed in as {viewerEmail}. This invitation is for{" "}
+          {preview.email}.{" "}
+          <SwitchAccount callbackUrl={callbackUrl} email={preview.email} />
+        </AuthWarning>
       ) : null}
-      {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
-      {viewerEmail && !mismatch ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            accept();
-          }}
+      {viewerEmail ? (
+        <AuthSubmit
+          action={accept.action}
+          disabled={mismatch}
+          doneLabel={`Joined ${organization}`}
+          pendingLabel="Joining…"
         >
-          <AuthSubmit pending={isPending}>Accept invitation</AuthSubmit>
-        </form>
-      ) : null}
-      <p className="text-muted-foreground text-sm leading-[1.4]">
-        Expires {formatDate(preview.expiresAt)}.
-      </p>
+          Accept and join {organization}
+        </AuthSubmit>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          <p className="text-wz-fg-3 m-0">
+            Sign in or create an account with{" "}
+            <strong className="text-wz-fg font-medium">{preview.email}</strong>{" "}
+            to accept.
+          </p>
+          <Link
+            className={buttonVariants({ className: FULL })}
+            href={`/sign-up${query}`}
+          >
+            Create account
+          </Link>
+          <Link
+            className={buttonVariants({
+              className: FULL,
+              variant: "secondary",
+            })}
+            href={`/sign-in${query}`}
+          >
+            Sign in
+          </Link>
+        </div>
+      )}
+      <Button
+        className={`${FULL} text-wz-fg-3 -mt-2`}
+        disabled={decline.action.busy || accept.action.busy}
+        onClick={() => decline.action.trigger()}
+        variant="ghost"
+      >
+        {decline.action.busy ? "Declining…" : "Decline"}
+      </Button>
     </>
   );
 };
@@ -286,14 +328,10 @@ export function InviteAcceptance({
     queryKey: ["invitation-preview", token],
     retry: false,
   });
-
   if (preview.isPending) {
     return (
-      <div
-        className="text-muted-foreground flex items-center gap-2.5 text-sm"
-        role="status"
-      >
-        <LoaderCircle className="size-4 animate-spin" />
+      <div className="text-wz-fg-3 flex items-center gap-2.5" role="status">
+        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
         Loading the invitation…
       </div>
     );
@@ -301,7 +339,17 @@ export function InviteAcceptance({
   if (preview.isError) {
     if (getApiErrorCode(preview.error) === "INVITATION_NOT_FOUND") {
       return (
-        <Ended title="This invitation link isn’t valid">
+        <Ended
+          exit={
+            <Exit
+              href={viewerEmail ? "/dashboard" : "/sign-in"}
+              label={viewerEmail ? "Open Wizdek" : "Back to sign in"}
+            />
+          }
+          icon={<X />}
+          title="This invitation link isn’t valid"
+          tone="amber"
+        >
           Check that you opened the whole link, or ask for a new invitation.
         </Ended>
       );
@@ -317,7 +365,9 @@ export function InviteAcceptance({
     );
   }
   if (preview.data.status !== "PENDING") {
-    return <EndedInvitation preview={preview.data} />;
+    return (
+      <EndedInvitation preview={preview.data} signedIn={viewerEmail !== null} />
+    );
   }
   return (
     <PendingInvitation

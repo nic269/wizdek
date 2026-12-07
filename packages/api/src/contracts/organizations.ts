@@ -25,6 +25,7 @@ export const invitationStatusSchema = z.enum([
   "ACCEPTED",
   "REVOKED",
   "EXPIRED",
+  "DECLINED",
 ]);
 
 export const membershipStatusSchema = z.enum(["ACTIVE", "INVITED", "DISABLED"]);

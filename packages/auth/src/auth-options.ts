@@ -92,9 +92,10 @@ export const createAuthOptions = (
       autoSignIn: true,
       enabled: true,
       maxPasswordLength: 128,
-      minPasswordLength: 8,
+      minPasswordLength: 10,
       requireEmailVerification: features.requireEmailVerification,
       resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
       ...(features.passwordReset
         ? {
             sendResetPassword: async (data) => {
@@ -108,7 +109,7 @@ export const createAuthOptions = (
     },
     emailVerification: {
       autoSignInAfterVerification: true,
-      expiresIn: 60 * 60,
+      expiresIn: 60 * 60 * 24,
       sendOnSignUp: features.requireEmailVerification,
       ...(features.requireEmailVerification
         ? {

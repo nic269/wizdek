@@ -3,9 +3,11 @@ import { resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { prisma } from "../../packages/database/src/client";
 import {
+  createOrganization,
   createTestSuffix,
   DASHBOARD_URL_PATTERN,
-  E2E_PASSWORD,
+  fillSignInForm,
+  fillSignUpForm,
   openShellNavigation,
   signUp,
 } from "./support/user-flows";
@@ -32,9 +34,7 @@ const registerWithoutVerification = async ({
   page: Page;
 }) => {
   await page.goto("/sign-up");
-  await page.getByPlaceholder("Full name").fill("Unverified User");
-  await page.getByPlaceholder("you@example.com").fill(email);
-  await page.getByPlaceholder("Password").fill(E2E_PASSWORD);
+  await fillSignUpForm({ email, name: "Unverified User", page });
   const [response] = await Promise.all([
     page.waitForResponse((candidate) =>
       candidate.url().includes("/api/auth/sign-up/email")
@@ -122,6 +122,9 @@ test("user can sign up, view dashboard session, and sign out", async ({
 
   await signUp({ email, name: "Auth Smoke", page });
   await expect(page).toHaveURL(DASHBOARD_URL_PATTERN);
+  // Without an organization the setup screen names the account.
+  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  await createOrganization({ name: `Auth Smoke ${email}`, page });
 
   // The account menu names the signed-in user and holds sign-out.
   await openShellNavigation(page);
@@ -136,8 +139,7 @@ test("user can sign up, view dashboard session, and sign out", async ({
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("callbackUrl") === destination
   );
-  await page.getByPlaceholder("you@example.com").fill(email);
-  await page.getByPlaceholder("Password").fill(E2E_PASSWORD);
+  await fillSignInForm({ email, page });
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(new URL(destination, APP_ORIGIN).href);
 });
@@ -185,6 +187,12 @@ test("password recovery rejects expired and reused tokens", async ({
   await signUp({ email, name: "Recovery User", page });
 
   const first = await requestPasswordReset({ email, page });
+  // The link opens the app's reset form, which names the account.
+  await page.goto(first.resetUrl);
+  await expect(
+    page.getByRole("heading", { name: "Choose a new password" })
+  ).toBeVisible();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
   const reset = (token: string, newPassword: string) =>
     page.request.post(`${API_URL}/api/auth/reset-password`, {
       data: { newPassword, token },
@@ -192,6 +200,10 @@ test("password recovery rejects expired and reused tokens", async ({
     });
   expect((await reset(first.token, "UpdatedPassword123!")).ok()).toBe(true);
   expect((await reset(first.token, "ReusedPassword123!")).status()).toBe(400);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "This link has expired" })
+  ).toBeVisible();
 
   const second = await requestPasswordReset({
     email,

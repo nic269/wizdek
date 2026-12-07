@@ -59,6 +59,7 @@ export function WizdekShell({
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const sections = useSidebarSections(user.id);
+  const currentPath = usePathname();
 
   useEffect(() => setCollapsed(readCollapsed()), []);
 
@@ -74,7 +75,15 @@ export function WizdekShell({
   // Without an organization no page has anything to show yet.
   const noOrganization =
     requiresOrganization && !isLoading && organizations.length === 0;
-  const content = noOrganization ? <NoOrganization /> : children;
+
+  if (noOrganization) {
+    return <NoOrganization email={user.email} />;
+  }
+  // Until the list loads, a blank page instead of the shell, which would
+  // flash before the setup screen for someone without an organization.
+  if (requiresOrganization && isLoading) {
+    return <div aria-busy="true" className="bg-wz-bg min-h-screen" />;
+  }
 
   return (
     <>
@@ -92,7 +101,7 @@ export function WizdekShell({
           name: appConfig.name,
         }}
         collapsed={collapsed}
-        currentPath={usePathname()}
+        currentPath={currentPath}
         linkComponent={ShellLink}
         onCollapsedChange={handleCollapsedChange}
         onSearch={() => setSearchOpen(true)}
@@ -101,7 +110,7 @@ export function WizdekShell({
         )}
         sections={sections}
       >
-        {content}
+        {children}
       </AppShell>
       <CommandPalette
         navGroups={shellNavGroups}

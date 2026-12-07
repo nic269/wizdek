@@ -326,6 +326,7 @@ export const previewInvitation = async (input: {
   const now = input.now ?? new Date();
   const invitation = await prisma.invitation.findUnique({
     select: {
+      acceptedAt: true,
       email: true,
       expiresAt: true,
       invitedBy: { select: { name: true } },
@@ -348,6 +349,7 @@ export const previewInvitation = async (input: {
   }
   const lapsed = invitation.status === "PENDING" && invitation.expiresAt <= now;
   return {
+    acceptedAt: invitation.acceptedAt,
     connectedStoreCount: invitation.organization._count.shopifyStores,
     email: invitation.email,
     expiresAt: invitation.expiresAt,
@@ -361,12 +363,21 @@ export const previewInvitation = async (input: {
   };
 };
 
-export const acceptInvitation = async (input: {
-  token: string;
-  userId: string;
-  userEmail: string;
-  now?: Date;
-}) => {
+/** Which invitation to act on: the one an invite link names, or one by id. */
+type InvitationKey = { token: string } | { invitationId: string };
+
+const invitationWhere = (key: InvitationKey) =>
+  "token" in key
+    ? { tokenHash: hashInvitationToken(key.token) }
+    : { id: key.invitationId };
+
+export const acceptInvitation = async (
+  input: InvitationKey & {
+    userId: string;
+    userEmail: string;
+    now?: Date;
+  }
+) => {
   const now = input.now ?? new Date();
   const result = await prisma.$transaction(async (transaction) => {
     const invitation = await transaction.invitation.findUnique({
@@ -379,7 +390,7 @@ export const acceptInvitation = async (input: {
         roleId: true,
         status: true,
       },
-      where: { tokenHash: hashInvitationToken(input.token) },
+      where: invitationWhere(input),
     });
 
     if (!invitation) {
@@ -490,3 +501,82 @@ export const acceptInvitation = async (input: {
   }
   return result.organization;
 };
+
+/**
+ * Declines an invitation for whoever holds its link, and tells the person who
+ * sent it. Answers who to tell, or null when nobody is left to tell.
+ */
+export const declineInvitation = async (input: {
+  token: string;
+  now?: Date;
+}) => {
+  const now = input.now ?? new Date();
+  const invitation = await prisma.invitation.findUnique({
+    select: {
+      email: true,
+      expiresAt: true,
+      id: true,
+      invitedBy: { select: { email: true, name: true } },
+      organization: { select: { name: true } },
+      organizationId: true,
+      status: true,
+    },
+    where: { tokenHash: hashInvitationToken(input.token) },
+  });
+  if (!invitation) {
+    throw new InvitationError("INVITATION_NOT_FOUND", "Invitation not found.");
+  }
+  if (invitation.status !== "PENDING") {
+    throw new InvitationError(
+      "INVITATION_NOT_PENDING",
+      "Invitation is no longer pending."
+    );
+  }
+  if (invitation.expiresAt <= now) {
+    throw new InvitationError("INVITATION_EXPIRED", "Invitation has expired.");
+  }
+  await prisma.$transaction(async (transaction) => {
+    const transition = await transaction.invitation.updateMany({
+      data: { status: "DECLINED" },
+      where: { id: invitation.id, status: "PENDING" },
+    });
+    if (transition.count === 0) {
+      throw new InvitationError(
+        "INVITATION_NOT_PENDING",
+        "Invitation is no longer pending."
+      );
+    }
+    await transaction.auditLog.create({
+      data: {
+        action: "invitation.declined",
+        metadata: { email: invitation.email },
+        organizationId: invitation.organizationId,
+        targetId: invitation.id,
+        targetType: "Invitation",
+      },
+    });
+  });
+  return {
+    email: invitation.email,
+    inviter: invitation.invitedBy,
+    organizationName: invitation.organization.name,
+  };
+};
+
+/** Open invitations sent to an email, newest first, for the setup screen. */
+export const listInvitationsForEmail = (input: { email: string; now?: Date }) =>
+  prisma.invitation.findMany({
+    orderBy: { createdAt: "desc" },
+    select: {
+      expiresAt: true,
+      id: true,
+      invitedBy: { select: { name: true } },
+      organization: { select: { id: true, name: true } },
+      role: { select: { name: true } },
+    },
+    where: {
+      email: normalizeInvitationEmail(input.email),
+      expiresAt: { gt: input.now ?? new Date() },
+      status: "PENDING",
+    },
+  });

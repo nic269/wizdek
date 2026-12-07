@@ -1,5 +1,5 @@
 import { safeAuthCallbackUrl } from "@repo/auth/callback-url";
-import { AuthForm } from "../auth-form";
+import { SignUpForm } from "./sign-up-form";
 
 export default async function SignUpPage({
   searchParams,
@@ -7,7 +7,5 @@ export default async function SignUpPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const { callbackUrl } = await searchParams;
-  return (
-    <AuthForm callbackUrl={safeAuthCallbackUrl(callbackUrl)} mode="sign-up" />
-  );
+  return <SignUpForm callbackUrl={safeAuthCallbackUrl(callbackUrl)} />;
 }

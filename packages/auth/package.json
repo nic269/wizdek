@@ -14,6 +14,7 @@
     "./invitations": "./src/invitations.ts",
     "./session": "./src/session.ts",
     "./organizations": "./src/organizations.ts",
+    "./password-reset": "./src/password-reset.ts",
     "./keys": "./src/keys.ts"
   },
   "scripts": {

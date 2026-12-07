@@ -2,10 +2,14 @@ import { authFeatureConfig } from "@repo/config";
 import { notFound } from "next/navigation";
 import { ForgotPasswordForm } from "./password-recovery-form";
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string }>;
+}) {
   if (!authFeatureConfig.passwordReset) {
     notFound();
   }
-
-  return <ForgotPasswordForm />;
+  const { email } = await searchParams;
+  return <ForgotPasswordForm email={email ?? ""} />;
 }

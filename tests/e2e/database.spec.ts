@@ -1,11 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import {
+  ACCEPT_INVITATION_PATTERN,
   completeEmailVerification,
   createOrganization,
   createTestSuffix,
   DASHBOARD_URL_PATTERN,
-  E2E_PASSWORD,
+  fillSignUpForm,
   inviteMember,
   openShellNavigation,
   signUp,
@@ -107,9 +108,11 @@ test("an owner backs up a database, downloads it, and a member has no access", a
   try {
     await memberPage.goto(inviteUrl);
     await memberPage.getByRole("link", { name: "Create account" }).click();
-    await memberPage.getByPlaceholder("Full name").fill("Database Member");
-    await memberPage.getByPlaceholder("you@example.com").fill(memberEmail);
-    await memberPage.getByPlaceholder("Password").fill(E2E_PASSWORD);
+    await fillSignUpForm({
+      email: memberEmail,
+      name: "Database Member",
+      page: memberPage,
+    });
     await memberPage.getByRole("button", { name: "Create account" }).click();
     await expect(memberPage).toHaveURL(VERIFY_EMAIL_URL_PATTERN);
     await completeEmailVerification({
@@ -117,7 +120,9 @@ test("an owner backs up a database, downloads it, and a member has no access", a
       expectedUrl: INVITE_URL_PATTERN,
       page: memberPage,
     });
-    await memberPage.getByRole("button", { name: "Accept invitation" }).click();
+    await memberPage
+      .getByRole("button", { name: ACCEPT_INVITATION_PATTERN })
+      .click();
     await expect(memberPage).toHaveURL(DASHBOARD_URL_PATTERN);
 
     await memberPage.goto("/database");

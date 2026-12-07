@@ -1,116 +1,236 @@
-import { appConfig } from "@repo/config";
 import {
   BrandLogo,
-  ContextChip,
   cn,
-  EnvTag,
-  IdentityChip,
-  StatusBadge,
+  Database,
+  Split,
+  Tag,
+  TriangleAlert,
+  Workflow,
+  X,
 } from "@repo/design-system";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
-const RUN_SEGMENTS = [
-  { color: "var(--status-success-dot)", size: 290 },
-  { color: "var(--status-danger-dot)", size: 9 },
-  { color: "var(--status-unknown-bg)", size: 3 },
-  { color: "var(--border)", size: 16 },
+interface IllustrationNode {
+  delay: string;
+  dot: string;
+  dotClass?: string;
+  edge: string;
+  fg: string;
+  icon: ComponentType<{ className?: string }>;
+  meta: string;
+  name: string;
+  tile: string;
+  x: number;
+  y: number;
+}
+
+/** A small flow, as an illustration of what the product runs. */
+const NODES: readonly IllustrationNode[] = [
+  {
+    delay: "0s",
+    dot: "var(--wz-green)",
+    edge: "var(--wz-accent-tint-2)",
+    fg: "var(--wz-accent-3)",
+    icon: Workflow,
+    meta: "Trigger · Shopify",
+    name: "Order created",
+    tile: "color-mix(in srgb, var(--wz-accent) 14%, transparent)",
+    x: 175,
+    y: 2,
+  },
+  {
+    delay: ".15s",
+    dot: "var(--wz-accent)",
+    dotClass: "wz-pulse",
+    edge: "var(--wz-active)",
+    fg: "var(--wz-cyan-2)",
+    icon: Database,
+    meta: "SQL · Postgres",
+    name: "Customer spend",
+    tile: "color-mix(in srgb, var(--wz-cyan) 12%, transparent)",
+    x: 175,
+    y: 116,
+  },
+  {
+    delay: ".3s",
+    dot: "var(--wz-dim)",
+    edge: "var(--wz-active)",
+    fg: "var(--wz-fg-2)",
+    icon: Split,
+    meta: "If",
+    name: "Spend over 5,000",
+    tile: "var(--wz-raised)",
+    x: 175,
+    y: 230,
+  },
+  {
+    delay: ".45s",
+    dot: "var(--wz-dim)",
+    edge: "var(--wz-active)",
+    fg: "var(--wz-green-2)",
+    icon: Tag,
+    meta: "Shopify · tagsAdd",
+    name: "Add tag vip-gold",
+    tile: "color-mix(in srgb, var(--wz-green) 12%, transparent)",
+    x: 35,
+    y: 344,
+  },
+  {
+    delay: ".6s",
+    dot: "var(--wz-dim)",
+    edge: "var(--wz-active)",
+    fg: "var(--wz-fg-4)",
+    icon: X,
+    meta: "No changes",
+    name: "Stop",
+    tile: "var(--wz-raised)",
+    x: 315,
+    y: 344,
+  },
+];
+
+const PILLS = [
+  { dot: "var(--wz-green)", label: "Stores connected" },
+  { dot: "var(--wz-accent)", label: "Flow running" },
+  { dot: "var(--wz-green)", label: "OMS reachable" },
 ] as const;
 
-const PREVIEW_CARD =
-  "flex flex-col rounded-card bg-card px-4 py-3.5 shadow-[0_0_0_1px_var(--border),0_24px_48px_-24px_rgba(22,23,26,0.2)]";
-
-/** A static target and run, as an illustration of what the product does. */
-const ProductPreview = () => (
-  <div className="relative flex w-full max-w-[440px] flex-col gap-3.5">
-    <div className={`${PREVIEW_CARD} gap-2.5`}>
-      <div className="flex items-center">
-        <span className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
-          Target
-        </span>
-        <span className="text-faint font-mono text-xs">always visible</span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <ContextChip>
-          <IdentityChip id="atelier-uk" name="atelier-uk" size={18} />
-          atelier-uk
-        </ContextChip>
-        <ContextChip risk="staging">
-          <EnvTag environment="STAGING" />
-          OMS
-        </ContextChip>
-        <ContextChip risk="production">
-          <EnvTag environment="PROD" />
-          OMS
-        </ContextChip>
-      </div>
-    </div>
-    <div className={`${PREVIEW_CARD} ml-12 gap-2`}>
-      <div className="flex items-center">
-        <span className="text-faint flex-1 text-xs font-medium tracking-[0.06em] uppercase">
-          Run · Add tags
-        </span>
-        <StatusBadge tone="info">Running</StatusBadge>
-      </div>
-      <div className="bg-muted flex h-1.5 gap-0.5 overflow-hidden rounded-[3px]">
-        {RUN_SEGMENTS.map((segment) => (
-          <span
-            key={segment.color}
-            style={{ background: segment.color, flex: segment.size }}
+const Illustration = () => (
+  <aside
+    aria-hidden="true"
+    className="border-wz-line-1 relative m-2 hidden min-w-0 flex-1 overflow-hidden rounded-[16px] border lg:block"
+    style={{
+      background:
+        "radial-gradient(ellipse 70% 55% at 60% 35%, color-mix(in srgb, var(--wz-accent) 10%, transparent), transparent 70%), var(--wz-inset)",
+    }}
+  >
+    <div
+      className="absolute inset-0"
+      style={{
+        backgroundImage:
+          "radial-gradient(var(--wz-active) 1px, transparent 1px)",
+        backgroundSize: "22px 22px",
+        maskImage: "linear-gradient(to bottom, #000 40%, transparent)",
+      }}
+    />
+    <div className="absolute top-[46%] left-1/2 h-[430px] w-[560px] -translate-x-1/2 -translate-y-1/2">
+      <svg
+        aria-hidden="true"
+        className="absolute inset-0"
+        fill="none"
+        height="430"
+        viewBox="0 0 560 430"
+        width="560"
+      >
+        <g stroke="var(--wz-border-2)" strokeWidth="1.5">
+          <path d="M280 58v58" />
+          <path d="M280 172v58" />
+          <path d="M280 286c0 30-140 20-140 58" />
+          <path d="M280 286c0 30 140 20 140 58" />
+        </g>
+        <g
+          fill="var(--wz-fg-4)"
+          fontFamily="Geist Mono, ui-monospace, monospace"
+          fontSize="11"
+        >
+          <text x="176" y="318">
+            true
+          </text>
+          <text x="352" y="318">
+            false
+          </text>
+        </g>
+        <circle fill="var(--wz-accent-2)" r="3.5">
+          <animateMotion
+            dur="3.2s"
+            path="M280 58v58 M280 172v58"
+            repeatCount="indefinite"
           />
-        ))}
-      </div>
-      <div className="flex gap-1.5">
-        <StatusBadge tone="success">290</StatusBadge>
-        <StatusBadge tone="danger">9</StatusBadge>
-        <StatusBadge tone="unknown">3 unknown</StatusBadge>
-      </div>
+        </circle>
+      </svg>
+      {NODES.map((node) => (
+        <div
+          className="wz-up bg-wz-subtle absolute flex w-[210px] items-center gap-2.5 rounded-[12px] border px-3 py-2.5 shadow-[0_10px_30px_color-mix(in_srgb,var(--wz-shadow)_35%,transparent)]"
+          key={node.name}
+          style={{
+            animationDelay: node.delay,
+            borderColor: node.edge,
+            left: node.x,
+            top: node.y,
+          }}
+        >
+          <span
+            className="grid size-7 flex-none place-items-center rounded-[8px]"
+            style={{ background: node.tile, color: node.fg }}
+          >
+            <node.icon className="size-[15px]" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[13px] font-medium">{node.name}</span>
+            <span className="text-wz-fg-4 text-[11.5px]">{node.meta}</span>
+          </span>
+          <span
+            className={cn("size-[7px] rounded-full", node.dotClass)}
+            style={{ background: node.dot }}
+          />
+        </div>
+      ))}
     </div>
-    <p className="text-foreground-2 mt-6 text-xl leading-[30px] font-[550] tracking-[-0.02em] text-pretty">
-      Every store, every run, every environment —{" "}
-      <span className="text-foreground">
-        and always the one you're about to change.
-      </span>
-    </p>
-  </div>
+    <div className="absolute top-7 right-7 flex flex-col items-end gap-2">
+      {PILLS.map((pill) => (
+        <span
+          className="border-wz-active text-wz-fg-2 inline-flex h-7 items-center gap-2 rounded-full border bg-[color-mix(in_srgb,var(--wz-subtle)_90%,transparent)] px-2.5 text-[12px]"
+          key={pill.label}
+        >
+          <span
+            className="size-1.5 rounded-full"
+            style={{ background: pill.dot }}
+          />
+          {pill.label}
+        </span>
+      ))}
+    </div>
+    <div className="absolute right-10 bottom-9 left-10 flex max-w-[480px] flex-col gap-2">
+      <p className="m-0 text-[20px] font-semibold tracking-[-0.01em]">
+        Every store, flow and database in one workspace.
+      </p>
+      <p className="text-wz-fg-3 m-0">
+        Query Shopify, run automation and manage OMS data with an audit trail
+        for every change.
+      </p>
+    </div>
+  </aside>
 );
 
 /**
- * The auth pages: a form column with the brand and a footer, beside a
- * quiet panel that shows what the product keeps in view.
+ * The auth pages: a form column with the brand and a footer, beside a panel
+ * that shows what the product runs.
  */
 export function AuthSplit({ children }: { children: ReactNode }) {
   return (
-    <div className="bg-card text-foreground grid min-h-screen md:grid-cols-2">
-      <div className="flex min-h-screen flex-col px-4 py-8 sm:px-10">
-        <div className="flex items-center gap-2.5 self-start">
-          <BrandLogo height={22} label={appConfig.name} />
-          <span className="bg-hover text-foreground-2 inline-flex h-5 items-center rounded-[5px] px-1.5 text-xs font-medium">
-            devkit
+    <div className="bg-wz-bg text-wz-fg flex min-h-screen text-sm leading-[1.45]">
+      <div className="flex w-full flex-none flex-col px-5 py-7 sm:px-10 lg:w-[560px]">
+        <div className="flex items-center gap-2.5">
+          <BrandLogo className="text-wz-pri" height={20} label="wizloft" />
+          <span className="text-wz-fg-3 bg-wz-raised inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium">
+            Wizdek
           </span>
         </div>
-        <main className="flex flex-1 items-center justify-center py-10">
-          <div className="flex w-full max-w-[360px] flex-col gap-5">
+        <main className="flex flex-1 items-center py-10">
+          <div className="mx-auto flex w-full max-w-[380px] flex-col gap-[22px]">
             {children}
           </div>
         </main>
-        <footer className="text-faint flex items-center font-mono text-xs">
-          <span>{appConfig.versionLabel}</span>
-          <span className="flex-1" />
-          <span>© {new Date().getFullYear()} Wizloft</span>
+        <footer className="text-wz-dim text-[12px]">
+          © {new Date().getFullYear()} Wizloft
         </footer>
       </div>
-      <aside
-        aria-hidden="true"
-        className="bg-background relative hidden items-center justify-center overflow-hidden p-12 md:flex"
-      >
-        <div className="absolute inset-0 bg-[linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] bg-size-[48px_48px] opacity-60" />
-        <ProductPreview />
-      </aside>
+      <Illustration />
     </div>
   );
 }
 
-/** The title and one sentence at the top of each auth form. */
+/** The 24px title and one sentence at the top of each auth screen. */
 export const AuthHeading = ({
   children,
   title,
@@ -118,12 +238,12 @@ export const AuthHeading = ({
   children?: ReactNode;
   title: string;
 }) => (
-  <div>
-    <h1 className="m-0 text-xl leading-[1.15] font-semibold tracking-[-0.02em]">
+  <div className="flex flex-col gap-2">
+    <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-[-0.02em]">
       {title}
     </h1>
     {children ? (
-      <p className="text-muted-foreground [&_strong]:text-foreground mt-1.5 text-sm leading-normal [&_strong]:font-semibold">
+      <p className="text-wz-fg-3 [&_strong]:text-wz-fg m-0 [&_strong]:font-medium">
         {children}
       </p>
     ) : null}
@@ -131,9 +251,12 @@ export const AuthHeading = ({
 );
 
 const ICON_TONES = {
-  accent: "bg-accent-soft text-accent-ink",
-  success: "bg-(--status-success-bg) text-(--status-success-fg)",
-  warning: "bg-(--status-warning-bg) text-(--status-warning-fg)",
+  amber:
+    "border-[color-mix(in_srgb,var(--wz-amber)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-amber)_10%,transparent)] text-wz-amber-2",
+  green:
+    "border-[color-mix(in_srgb,var(--wz-green)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-green)_10%,transparent)] text-wz-green-2",
+  neutral: "border-wz-border bg-wz-raised text-wz-fg",
+  red: "border-[color-mix(in_srgb,var(--wz-red)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-red)_8%,transparent)] text-wz-red-2",
 } as const;
 
 /** A 44px icon tile above a confirmation heading. */
@@ -144,12 +267,37 @@ export const AuthIcon = ({
   children: ReactNode;
   tone: keyof typeof ICON_TONES;
 }) => (
-  <div
+  <span
     className={cn(
-      "grid size-11 place-items-center rounded-xl [&_svg]:size-5",
+      "grid size-11 place-items-center rounded-[12px] border [&_svg]:size-5 [&_svg]:stroke-[1.75]",
       ICON_TONES[tone]
     )}
   >
     {children}
+  </span>
+);
+
+/** The red notice an auth form shows above its fields when something fails. */
+export const AuthAlert = ({ children }: { children: ReactNode }) => (
+  <div
+    className="wz-up text-wz-red-5 flex gap-2 rounded-[10px] border border-[color-mix(in_srgb,var(--wz-red)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-red)_8%,transparent)] px-3 py-2.5 text-[13px]"
+    role="alert"
+  >
+    <TriangleAlert
+      aria-hidden="true"
+      className="text-wz-red-2 mt-0.5 size-[15px] flex-none stroke-[1.75]"
+    />
+    <span>{children}</span>
+  </div>
+);
+
+/** A notice in the board's amber, for an account mismatch and the like. */
+export const AuthWarning = ({ children }: { children: ReactNode }) => (
+  <div className="text-wz-amber-2 flex gap-2 rounded-[10px] border border-[color-mix(in_srgb,var(--wz-amber)_25%,transparent)] bg-[color-mix(in_srgb,var(--wz-amber)_8%,transparent)] px-3 py-2.5 text-[13px]">
+    <TriangleAlert
+      aria-hidden="true"
+      className="mt-0.5 size-[15px] flex-none stroke-[1.75]"
+    />
+    <span>{children}</span>
   </div>
 );
