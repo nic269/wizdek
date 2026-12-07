@@ -46,3 +46,6 @@ __pycache__/
 # OS and editor files
 .DS_Store
 *.swp
+
+# Written by `next dev` on each start
+/apps/app/AGENTS.md
