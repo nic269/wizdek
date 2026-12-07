@@ -141,6 +141,10 @@ export const signUp = async ({
  */
 export const openShellNavigation = async (page: Page) => {
   const open = page.getByRole("button", { name: "Open navigation" });
+  const switcher = page.getByRole("button", { name: SWITCHER_NAME });
+  // The page is blank until the organizations load, so wait for the shell:
+  // the menu button on narrow screens, the switcher otherwise.
+  await expect(open.or(switcher).first()).toBeVisible({ timeout: 15_000 });
   if (!(await open.isVisible())) {
     return false;
   }
