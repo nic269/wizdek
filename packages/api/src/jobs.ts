@@ -25,7 +25,7 @@ import {
 } from "@repo/jobs";
 import { keys } from "@repo/jobs/keys";
 import { createPgBossJobProvider } from "@repo/jobs/pg-boss";
-import { getStorageProvider } from "@repo/storage";
+import { getStorageProvider, organizationObjectPrefix } from "@repo/storage";
 
 let provider: JobQueueProvider | undefined;
 
@@ -81,6 +81,10 @@ export const runOrganizationMaintenance = async (now = new Date()) => {
   const [organizations, auditLogs] = await Promise.all([
     deleteDueOrganizations({
       deleteObject: (key) => storage.deleteObject({ key }),
+      deleteOrganizationFolder: (organizationId) =>
+        storage.deletePrefix({
+          prefix: organizationObjectPrefix(organizationId),
+        }),
       now,
     }),
     purgeExpiredAuditLogs(now),

@@ -41,6 +41,11 @@ export interface DeleteObjectInput {
   key: string;
 }
 
+/** A folder-like prefix ending in "/", such as "organizations/abc/". */
+export interface DeletePrefixInput {
+  prefix: string;
+}
+
 export interface SignedUploadInput {
   contentType: string;
   expiresInSeconds?: number;
@@ -65,6 +70,8 @@ export interface SignedDownload {
 
 export interface StorageProvider {
   deleteObject(input: DeleteObjectInput): Promise<void>;
+  /** Deletes every object whose key starts with the prefix. */
+  deletePrefix(input: DeletePrefixInput): Promise<void>;
   getObject(input: GetObjectInput): Promise<StoredObjectBody>;
   getObjectStream(input: GetObjectInput): Promise<StoredObjectStream>;
   getSignedDownloadUrl?(input: SignedDownloadInput): Promise<SignedDownload>;
@@ -93,4 +100,26 @@ export const buildTenantObjectKey = (input: {
     scope = `user/${sanitizeObjectKeySegment(input.ownerId)}`;
   }
   return `${scope}/${crypto.randomUUID()}-${sanitizeObjectKeySegment(input.fileName)}`;
+};
+
+/**
+ * The prefix under which flows keep an organization's exports and
+ * checkpoints. Deleting the organization deletes everything under it.
+ */
+export const organizationObjectPrefix = (organizationId: string) =>
+  `organizations/${sanitizeObjectKeySegment(organizationId)}/`;
+
+/**
+ * Rejects a prefix that is empty, lacks its trailing "/" or climbs out of
+ * the store, so a prefix delete can only ever remove one folder.
+ */
+export const assertDeletablePrefix = (prefix: string) => {
+  if (
+    !prefix.endsWith("/") ||
+    prefix === "/" ||
+    prefix.startsWith("/") ||
+    prefix.split("/").some((segment) => segment === ".." || segment === ".")
+  ) {
+    throw new Error(`Refusing to delete objects under "${prefix}".`);
+  }
 };

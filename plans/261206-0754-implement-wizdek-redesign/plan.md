@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) 8 (`53ba6a9`), 9 (`720f71f`) and 10 (`75fbab3`) done.
+Status: done (2026-12-07). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) 8 (`53ba6a9`), 9 (`720f71f`), 10 (`75fbab3`), 11 (`1afc416`), 12 (`5537c69`) and 13 done. Lint, types, unit, integration and the full e2e suite (61 passed, 15 skipped by design) pass.
 
 ## Outcome
 
@@ -33,9 +33,9 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | done `53ba6a9` — [phase-08](phase-08-functions.md) |
 | 9 | Database | Database | `/database/*` | done `720f71f` — [phase-09](phase-09-database.md) |
 | 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | done `75fbab3` — [phase-10](phase-10-works.md) |
-| 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | done — [phase-11](phase-11-organization.md) |
-| 12 | Auth | Auth | `(auth)/*`, `/invite/[token]` | done — [phase-12](phase-12-auth.md) |
-| 13 | Organization cleanup | — | deletion job | pending — when an organization is deleted, also delete its flow checkpoint files under `organizations/{id}/flow-checkpoints/` (needs a storage list or prefix delete, or tracking the files in the database). (User decision, 2026-12-07.) |
+| 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | done `1afc416` — [phase-11](phase-11-organization.md) |
+| 12 | Auth | Auth | `(auth)/*`, `/invite/[token]` | done `5537c69` — [phase-12](phase-12-auth.md) |
+| 13 | Organization cleanup | — | deletion job | done — [phase-13](phase-13-organization-cleanup.md) |
 
 Phases 3–12 depend on 1 and 2 and are independent of each other.
 

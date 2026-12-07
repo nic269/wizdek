@@ -1,13 +1,15 @@
 import { Readable, Transform } from "node:stream";
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import type { StorageProvider } from "../provider";
+import { assertDeletablePrefix, type StorageProvider } from "../provider";
 
 // Multipart parts held in memory at once: STREAM_PART_BYTES * STREAM_QUEUE_SIZE.
 const STREAM_PART_BYTES = 8 * 1024 * 1024;
@@ -62,6 +64,40 @@ export const createS3StorageProvider = (
       await client.send(
         new DeleteObjectCommand({ Bucket: config.bucket, Key: input.key })
       );
+    },
+    async deletePrefix(input) {
+      assertDeletablePrefix(input.prefix);
+      // A listing page holds at most 1,000 keys, the most one delete takes.
+      let continuationToken: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({
+            Bucket: config.bucket,
+            ContinuationToken: continuationToken,
+            Prefix: input.prefix,
+          })
+        );
+        const keys = (page.Contents ?? []).flatMap(({ Key }) =>
+          Key ? [{ Key }] : []
+        );
+        if (keys.length > 0) {
+          const result = await client.send(
+            new DeleteObjectsCommand({
+              Bucket: config.bucket,
+              Delete: { Objects: keys, Quiet: true },
+            })
+          );
+          const failed = result.Errors ?? [];
+          if (failed.length > 0) {
+            throw new Error(
+              `Couldn't delete ${failed.length} objects under "${input.prefix}": ${failed[0]?.Message ?? "unknown error"}`
+            );
+          }
+        }
+        continuationToken = page.IsTruncated
+          ? page.NextContinuationToken
+          : undefined;
+      } while (continuationToken);
     },
     async getObject(input) {
       const response = await client.send(

@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { StorageProvider } from "../provider";
+import { assertDeletablePrefix, type StorageProvider } from "../provider";
 
 const PARENT_DIRECTORY_PREFIX_PATTERN = /^(\.\.(\/|\\|$))+/;
 
@@ -16,6 +16,10 @@ export const createLocalStorageProvider = (
   return {
     async deleteObject(input) {
       await rm(resolveKey(input.key), { force: true });
+    },
+    async deletePrefix(input) {
+      assertDeletablePrefix(input.prefix);
+      await rm(resolveKey(input.prefix), { force: true, recursive: true });
     },
     async getObject(input) {
       const body = await readFile(resolveKey(input.key));

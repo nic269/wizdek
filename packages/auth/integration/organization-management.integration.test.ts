@@ -602,15 +602,22 @@ describe("organization", () => {
     });
 
     const deletedKeys: string[] = [];
+    const deletedFolders: string[] = [];
     const result = await deleteDueOrganizations({
       deleteObject: (key) => {
         deletedKeys.push(key);
+        return Promise.resolve();
+      },
+      deleteOrganizationFolder: (organizationId) => {
+        deletedFolders.push(organizationId);
         return Promise.resolve();
       },
       now,
     });
 
     expect(result).toEqual({ deleted: [due.organization.id], failed: [] });
+    // Files not on record, such as flow checkpoints, go with the folder.
+    expect(deletedFolders).toEqual([due.organization.id]);
     expect(deletedKeys.sort()).toEqual([
       `organizations/${due.organization.id}/backups/b.dump`,
       `organizations/${due.organization.id}/flow-exports/a.csv`,
@@ -646,6 +653,30 @@ describe("organization", () => {
 
     const result = await deleteDueOrganizations({
       deleteObject: () => Promise.reject(new Error("storage down")),
+      deleteOrganizationFolder: () => Promise.resolve(),
+      now,
+    });
+
+    expect(result.failed).toContain(organization.id);
+    await expect(
+      prisma.organization.findUnique({ where: { id: organization.id } })
+    ).resolves.not.toBeNull();
+  });
+
+  it("keeps an organization whose folder couldn't be deleted", async () => {
+    const { organization } = await createOrganization();
+    const now = new Date();
+    await prisma.organization.update({
+      data: { deletionScheduledFor: new Date(now.getTime() - 1000) },
+      where: { id: organization.id },
+    });
+
+    const result = await deleteDueOrganizations({
+      deleteObject: () => Promise.resolve(),
+      deleteOrganizationFolder: (organizationId) =>
+        organizationId === organization.id
+          ? Promise.reject(new Error("storage down"))
+          : Promise.resolve(),
       now,
     });
 

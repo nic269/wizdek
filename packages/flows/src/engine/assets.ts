@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@repo/database";
-import { getStorageProvider, type StorageProvider } from "@repo/storage";
+import {
+  getStorageProvider,
+  organizationObjectPrefix,
+  type StorageProvider,
+} from "@repo/storage";
 import { FlowItemError, type NodeAsset } from "../registry/define-node";
 
 /**
@@ -47,7 +51,7 @@ export const writeRunAsset = async (
   }.csv`;
   const stored = await storage.putObject({
     ...input.asset,
-    key: `organizations/${input.organizationId}/flow-exports/${id}.csv`,
+    key: `${organizationObjectPrefix(input.organizationId)}flow-exports/${id}.csv`,
   });
   const data = {
     contentType: input.asset.contentType,
@@ -81,7 +85,7 @@ export const createCheckpointStorage = (
         JSON.stringify([scope.organizationId, scope.runId, scope.nodeId, key])
       )
       .digest("hex");
-    return `organizations/${scope.organizationId}/flow-checkpoints/${id}.json`;
+    return `${organizationObjectPrefix(scope.organizationId)}flow-checkpoints/${id}.json`;
   };
   return {
     read: async (key: string): Promise<Record<string, unknown>> => {

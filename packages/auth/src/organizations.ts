@@ -250,11 +250,15 @@ const storedObjectKeys = async (organizationId: string) => {
 
 /**
  * Deletes every organization whose deletion date has passed: first its stored
- * files, then the organization with everything it owns. If a file can't be
- * deleted the organization is left for the next run, so nothing is orphaned.
+ * files (the ones on record, then everything in its storage folder, such as
+ * flow checkpoints), then the organization with everything it owns. If a
+ * file can't be deleted the organization is left for the next run, so
+ * nothing is orphaned.
  */
 export const deleteDueOrganizations = async (input: {
   deleteObject: (key: string) => Promise<void>;
+  /** Deletes everything stored under the organization's own folder. */
+  deleteOrganizationFolder: (organizationId: string) => Promise<void>;
   now?: Date;
 }) => {
   const now = input.now ?? new Date();
@@ -269,6 +273,7 @@ export const deleteDueOrganizations = async (input: {
       for (const key of await storedObjectKeys(id)) {
         await input.deleteObject(key);
       }
+      await input.deleteOrganizationFolder(id);
       await prisma.$transaction(async (transaction) => {
         await transaction.fileAsset.deleteMany({
           where: { organizationId: id },

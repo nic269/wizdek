@@ -1,5 +1,9 @@
 import { Readable } from "node:stream";
-import type { StorageProvider, StoredObjectBody } from "../provider";
+import {
+  assertDeletablePrefix,
+  type StorageProvider,
+  type StoredObjectBody,
+} from "../provider";
 
 export const createMemoryStorageProvider = (): StorageProvider => {
   const objects = new Map<string, StoredObjectBody>();
@@ -15,6 +19,15 @@ export const createMemoryStorageProvider = (): StorageProvider => {
   return {
     deleteObject(input) {
       objects.delete(input.key);
+      return Promise.resolve();
+    },
+    deletePrefix(input) {
+      assertDeletablePrefix(input.prefix);
+      for (const key of [...objects.keys()]) {
+        if (key.startsWith(input.prefix)) {
+          objects.delete(key);
+        }
+      }
       return Promise.resolve();
     },
     getObject(input) {

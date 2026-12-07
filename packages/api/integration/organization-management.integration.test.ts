@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@repo/database";
+import { getStorageProvider, organizationObjectPrefix } from "@repo/storage";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { runOrganizationMaintenance } from "../src/jobs";
 import { createApiHarness } from "./support";
@@ -158,9 +159,28 @@ describe("organization maintenance", () => {
       },
     });
 
+    // Checkpoints have no database record; the organization's folder goes.
+    const storage = getStorageProvider();
+    const checkpoint = `${organizationObjectPrefix(due.organizationId)}flow-checkpoints/c.json`;
+    const keptFile = `${organizationObjectPrefix(kept.organizationId)}flow-checkpoints/c.json`;
+    for (const key of [checkpoint, keptFile]) {
+      await storage.putObject({
+        body: new TextEncoder().encode("{}"),
+        contentType: "application/json",
+        key,
+      });
+    }
+
     const result = await runOrganizationMaintenance();
 
     expect(result.organizations.deleted).toContain(due.organizationId);
+    await expect(storage.getObject({ key: checkpoint })).rejects.toThrow();
+    await expect(storage.getObject({ key: keptFile })).resolves.toMatchObject({
+      key: keptFile,
+    });
+    await storage.deletePrefix({
+      prefix: organizationObjectPrefix(kept.organizationId),
+    });
     await expect(
       prisma.organization.findUnique({ where: { id: due.organizationId } })
     ).resolves.toBeNull();
