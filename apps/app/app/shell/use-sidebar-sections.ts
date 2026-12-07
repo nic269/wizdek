@@ -8,6 +8,7 @@ import type {
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { flowState } from "../flows/flow-labels";
+import { lastRunLine } from "../functions/functions-list";
 import { useSavedQueryGroups } from "../graphql/saved-queries-sidebar";
 import { useActiveOrganization } from "../lib/active-organization";
 import {
@@ -21,6 +22,7 @@ import {
   isRunActive,
   useDatabaseConnections,
   useFlows,
+  useFunctions,
   useOrganizationRuns,
   useStores,
 } from "../lib/queries";
@@ -69,6 +71,12 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
   const stores = useStores(organizationId, can("stores:read")).data;
   const runs = useOrganizationRuns(organizationId, can("flows:read")).data;
   const flows = useFlows(organizationId, can("flows:read")).data;
+  // On the functions pages, the Automation list is the functions.
+  const onFunctions = path.startsWith("/functions");
+  const functions = useFunctions(
+    organizationId,
+    onFunctions && can("functions:read")
+  ).data;
   const connections = useDatabaseConnections(
     organizationId,
     can("databases:read")
@@ -125,6 +133,27 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
         };
       });
 
+    const functionItems: AppShellListItem[] = (functions ?? []).map((fn) => {
+      const { tone } = lastRunLine(fn.lastRun);
+      const looks: Record<
+        typeof tone,
+        Pick<AppShellListItem, "dot" | "meta">
+      > = {
+        err: { dot: "red", meta: "Failed" },
+        live: { dot: "accent", meta: "Running" },
+        none: { dot: "neutral", meta: fn.lastRun ? "" : "Never run" },
+        ok: { dot: "green", meta: "" },
+      };
+      return {
+        ...looks[tone],
+        current: path.startsWith(`/functions/${fn.id}`),
+        href: `/functions/${fn.id}`,
+        id: fn.id,
+        name: fn.name,
+        pulse: tone === "live",
+      };
+    });
+
     const connectionItems: AppShellListItem[] = (connections ?? []).map(
       (connection) => {
         let dot: AppShellTone = "neutral";
@@ -156,6 +185,8 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
           name: item.label,
         })
       ),
+      // A fixed list of resource types, so the number says nothing.
+      count: false,
       label: group.label,
     }));
 
@@ -188,8 +219,15 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
           ? { "/flows": { label: `${running.length} running`, tone: "info" } }
           : {},
         dot: running.length ? "accent" : null,
-        groups: [{ items: flowItems, label: "Flows" }],
-        listTitle: "Flows",
+        ...(onFunctions
+          ? {
+              groups: [{ items: functionItems, label: "Functions" }],
+              listTitle: "Functions",
+            }
+          : {
+              groups: [{ items: flowItems, label: "Flows" }],
+              listTitle: "Flows",
+            }),
         pulse: running.length > 0,
       },
       data: {
@@ -217,7 +255,9 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
   }, [
     connections,
     flows,
+    functions,
     metafieldsStore,
+    onFunctions,
     onConsole,
     openResource,
     organization?.name,

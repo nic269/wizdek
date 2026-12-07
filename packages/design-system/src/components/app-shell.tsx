@@ -88,6 +88,8 @@ export interface AppShellListItem {
 }
 
 export interface AppShellListGroup {
+  /** Shows how many entries the group holds; off for fixed lists. */
+  count?: boolean | undefined;
   items: readonly AppShellListItem[];
   label: string;
 }
@@ -463,7 +465,9 @@ const ListGroups = ({
           <div className="flex flex-col gap-px" key={group.label}>
             <div className="text-wz-fg-4 flex justify-between px-2.5 py-1 text-[12px]">
               <span>{group.label}</span>
-              <span className="tabular-nums">{group.items.length}</span>
+              {group.count === false ? null : (
+                <span className="tabular-nums">{group.items.length}</span>
+              )}
             </div>
             {group.shown.map((item) => (
               <ListRow
