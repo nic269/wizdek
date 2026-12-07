@@ -77,10 +77,14 @@ export interface DatabaseEngineAdapter {
     statements: readonly QueryStatement[],
     limits: QueryLimits
   ): Promise<QueryResult[]>;
+  /** Whether a stored sslmode refuses to connect without TLS. */
+  requiresSsl(sslMode: string | null | undefined): boolean;
   /** URL schemes this adapter owns, without the trailing colon. */
   schemes: readonly string[];
   /** The version of the dump tool that `dump` runs. */
   toolVersion(signal?: AbortSignal): Promise<ToolVersion>;
   /** Fails unless the file at `path` is a readable backup. */
   verify(input: { path: string; signal: AbortSignal }): Promise<void>;
+  /** The URL with TLS required, or turned off. */
+  withSsl(url: string, requireSsl: boolean): string;
 }

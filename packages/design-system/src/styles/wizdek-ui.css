@@ -1,6 +1,7 @@
 /*
  * Small behaviours shared by the redesign's components, as on the canvas:
- * label tooltips drawn from aria-label, the pop-up entrance, the pulsing
+ * label tooltips drawn from aria-label (or a shorter data-tip), the pop-up
+ * entrance, the pulsing
  * status dot and the sliding thumb of button tab groups.
  */
 .wz-tip,
@@ -31,6 +32,18 @@
   bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
+}
+
+/* A short visible tip when the accessible name is longer than it needs. */
+:is(.wz-tip, .wz-tipb, .wz-tipr)[data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+}
+
+/* Lined up with the control's right edge, for the last column of a table. */
+.wz-tip.wz-tip-end:is(:hover, :focus-visible)::after {
+  right: 0;
+  left: auto;
+  transform: none;
 }
 
 /* Below the control. */
@@ -201,13 +214,4 @@
   .wz-dk {
     transition: none;
   }
-}
-
-/* Toasts sit bottom right, where a right drawer keeps its footer actions:
-   while one is open, lift them above the footer so Save stays reachable. */
-body:has(
-    [data-slot="sheet-content"][data-side="right"] [data-slot="sheet-footer"]
-  )
-  [data-sonner-toaster][data-y-position="bottom"] {
-  bottom: 88px !important;
 }

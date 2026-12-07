@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AppShellLayout } from "../../app-shell-layout";
+import { DatabaseView } from "../database-view";
 import { requireConnectionAccess } from "./connection-access";
-import { ConnectionDetail } from "./connection-detail";
 
 export const metadata: Metadata = { title: "Database connection" };
 
@@ -11,15 +11,12 @@ export default async function DatabaseConnectionPage({
   params: Promise<{ connectionId: string }>;
 }) {
   const { connectionId } = await params;
-  const { canBackup, canManage } = await requireConnectionAccess(connectionId);
+  // Answers 404 for a connection the user can't see.
+  await requireConnectionAccess(connectionId);
 
   return (
-    <AppShellLayout>
-      <ConnectionDetail
-        canBackup={canBackup}
-        canManage={canManage}
-        connectionId={connectionId}
-      />
+    <AppShellLayout width="full">
+      <DatabaseView connectionId={connectionId} />
     </AppShellLayout>
   );
 }

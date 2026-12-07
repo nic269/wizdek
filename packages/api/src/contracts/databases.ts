@@ -21,9 +21,13 @@ export const databaseConnectionSchema = z.object({
   id: z.string(),
   lastCheckError: z.string().nullable(),
   lastCheckedAt: z.date().nullable(),
+  /** Milliseconds the last successful check took; null after a failed one. */
+  lastCheckLatencyMs: z.number().int().nullable(),
   name: z.string(),
   organizationId: z.string(),
   port: z.number().int(),
+  /** True when the connection refuses to connect without TLS. */
+  requiresSsl: z.boolean(),
   serverVersion: z.string().nullable(),
   /** The URL's sslmode parameter, or null when it has none. */
   sslMode: z.string().nullable(),
@@ -56,6 +60,18 @@ const connectionIdInput = z.object({ connectionId: z.string().min(1) });
 const backupIdInput = z.object({ backupId: z.string().min(1) });
 const connectionName = z.string().trim().min(1).max(100);
 const connectionUrl = z.string().trim().min(1).max(4096);
+/** Sets the URL's sslmode: require (keeping a stricter mode) or disable. */
+const requireSsl = z.boolean().optional();
+
+export const databaseConnectionTestSchema = z.object({
+  databaseName: z.string(),
+  engine: databaseEngineSchema,
+  host: z.string(),
+  latencyMs: z.number().int(),
+  port: z.number().int(),
+  serverVersion: z.string(),
+  sslMode: z.string().nullable(),
+});
 
 export const databaseConnectionsContract = {
   check: apiContract
@@ -79,6 +95,7 @@ export const databaseConnectionsContract = {
       organizationIdInput.extend({
         environment: targetEnvironmentSchema.optional(),
         name: connectionName,
+        requireSsl,
         url: connectionUrl,
       })
     )
@@ -115,16 +132,26 @@ export const databaseConnectionsContract = {
       method: "PATCH",
       operationId: "databaseConnections.update",
       path: "/api/databases/connections/{connectionId}",
-      summary: "Rename a connection or replace its URL",
+      summary: "Rename a connection, or replace its URL or SSL choice",
     })
     .input(
       connectionIdInput.extend({
         environment: targetEnvironmentSchema.optional(),
         name: connectionName.optional(),
+        requireSsl,
         url: connectionUrl.optional(),
       })
     )
     .output(dataEnvelope(databaseConnectionSchema)),
+  test: apiContract
+    .route({
+      method: "POST",
+      operationId: "databaseConnections.test",
+      path: "/api/organizations/{organizationId}/databases/connections/test",
+      summary: "Try a connection URL without saving it",
+    })
+    .input(organizationIdInput.extend({ requireSsl, url: connectionUrl }))
+    .output(dataEnvelope(databaseConnectionTestSchema)),
 };
 
 export const databaseBackupsContract = {

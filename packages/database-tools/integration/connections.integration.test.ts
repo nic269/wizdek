@@ -1,4 +1,5 @@
 import { prisma } from "@repo/database";
+import { encryptSecret } from "@repo/security/crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   checkConnection,
@@ -6,6 +7,7 @@ import {
   DatabaseToolsError,
   deleteConnection,
   listConnections,
+  testConnectionUrl,
   updateConnection,
 } from "../src";
 import {
@@ -123,9 +125,9 @@ describe("database connections", () => {
       organizationId: organization.organizationId,
     };
 
-    await expect(checkConnection(scope)).resolves.toMatchObject({
-      lastCheckError: null,
-    });
+    const checked = await checkConnection(scope);
+    expect(checked.lastCheckError).toBeNull();
+    expect(checked.lastCheckLatencyMs).toBeGreaterThanOrEqual(0);
 
     await prisma.$executeRawUnsafe(
       `ALTER ROLE "${role.username}" PASSWORD 'rotated-elsewhere-123'`
@@ -134,11 +136,71 @@ describe("database connections", () => {
       const failed = await checkConnection(scope);
       expect(failed.lastCheckError).toContain("password authentication failed");
       expect(failed.lastCheckError).not.toContain(role.password);
+      expect(failed.lastCheckLatencyMs).toBeNull();
     } finally {
       await prisma.$executeRawUnsafe(
         `ALTER ROLE "${role.username}" PASSWORD '${role.password}'`
       );
     }
+  });
+
+  it("tests a URL without saving it, applying the SSL choice", async () => {
+    const before = await prisma.databaseConnection.count();
+    const result = await testConnectionUrl({
+      requireSsl: false,
+      url: urlFor(databaseName, role),
+    });
+    expect(result).toMatchObject({
+      databaseName,
+      engine: "POSTGRESQL",
+      sslMode: "disable",
+    });
+    expect(result.serverVersion).toMatch(SERVER_VERSION);
+    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+    await expect(prisma.databaseConnection.count()).resolves.toBe(before);
+
+    const wrong = await failureOf(
+      testConnectionUrl({
+        url: urlFor(databaseName, { ...role, password: "not-the-password" }),
+      })
+    );
+    expect(wrong.failure).toBe("CONNECTION_FAILED");
+    expect(wrong.message).not.toContain("not-the-password");
+  });
+
+  it("rewrites the stored URL when only the SSL choice changes", async () => {
+    const [connection] = await listConnections(organization.organizationId);
+    if (!connection) {
+      throw new Error("expected a connection");
+    }
+    const scope = {
+      connectionId: connection.id,
+      organizationId: organization.organizationId,
+    };
+    const sameChoice = await updateConnection({
+      actorId: organization.actorId,
+      requireSsl: false,
+      scope,
+    });
+    expect(sameChoice.urlEncrypted).toBe(connection.urlEncrypted);
+
+    // As if it had been saved with TLS required.
+    await prisma.databaseConnection.update({
+      data: {
+        sslMode: "verify-full",
+        urlEncrypted: encryptSecret(
+          `${urlFor(databaseName, role)}?sslmode=verify-full`
+        ),
+      },
+      where: { id: connection.id },
+    });
+    const updated = await updateConnection({
+      actorId: organization.actorId,
+      requireSsl: false,
+      scope,
+    });
+    expect(updated.sslMode).toBe("disable");
+    expect(updated.lastCheckError).toBeNull();
   });
 
   it("renames, and refuses to delete while a backup is running", async () => {

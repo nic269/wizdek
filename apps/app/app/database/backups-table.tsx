@@ -1,33 +1,16 @@
 "use client";
 
-import { apiClient } from "@repo/api/client";
+import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
-  Button,
-  buttonVariants,
+  Check,
   cn,
   Download,
-  notifyAction,
-  StatusBadge,
-  Trash2,
+  InlineDelete,
+  LoaderCircle,
+  toast,
 } from "@repo/design-system";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/design-system/components/ui/alert-dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/design-system/components/ui/table";
-import { useEffect, useState } from "react";
+import { Checkbox } from "@repo/design-system/components/ui/checkbox";
+import { type ReactNode, useEffect, useState } from "react";
 import { formatBytes, formatDuration, formatWhen } from "../lib/format";
 import {
   backupDownloadPath,
@@ -35,8 +18,11 @@ import {
   isBackupActive,
 } from "./database-labels";
 
+const GRID =
+  "grid items-center gap-4 pr-3 pl-4 grid-cols-[18px_minmax(170px,1.3fr)_minmax(170px,1.6fr)_90px_80px_120px]";
+
 /** Re-renders every second while something on screen is still running. */
-const useTick = (active: boolean) => {
+export const useTick = (active: boolean) => {
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!active) {
@@ -47,186 +33,336 @@ const useTick = (active: boolean) => {
   }, [active]);
 };
 
+interface StatusLook {
+  dot: string;
+  label: ReactNode;
+  labelClass: string;
+  note: string;
+  noteClass: string;
+  pulse: boolean;
+}
+
+const statusLook = (backup: DatabaseBackup): StatusLook => {
+  switch (backup.status) {
+    case "COMPLETED":
+      return {
+        dot: "var(--wz-green)",
+        label: "Completed",
+        labelClass: "text-wz-fg",
+        // The recorded version already names the tool.
+        note: `${backup.toolVersion ?? "pg_dump"} · custom format`,
+        noteClass: "text-wz-fg-4",
+        pulse: false,
+      };
+    case "FAILED":
+      return {
+        dot: "var(--wz-red)",
+        label: "Failed",
+        labelClass: "text-wz-red-3",
+        note: backup.error ?? "No reason was recorded.",
+        noteClass: "text-wz-red-3",
+        pulse: false,
+      };
+    case "RUNNING":
+      return {
+        dot: "var(--wz-accent)",
+        label: <span className="wz-shine">Backing up…</span>,
+        labelClass: "text-wz-accent-3",
+        note: `Running for ${formatDuration(backup.startedAt ?? backup.createdAt)}`,
+        noteClass: "text-wz-fg-4",
+        pulse: true,
+      };
+    default:
+      return {
+        dot: "var(--wz-accent)",
+        label: "Waiting to start",
+        labelClass: "text-wz-accent-3",
+        note: "Queued",
+        noteClass: "text-wz-fg-4",
+        pulse: true,
+      };
+  }
+};
+
 const StatusCell = ({ backup }: { backup: DatabaseBackup }) => {
-  const active = isBackupActive(backup.status);
+  const look = statusLook(backup);
   return (
-    <div className="flex min-w-0 flex-col items-start gap-1.5">
-      <StatusBadge status={backup.status} />
-      {active ? (
-        <div className="flex w-full max-w-[260px] items-center gap-2">
-          <div className="bg-border relative h-[5px] flex-1 overflow-hidden rounded-full">
-            <div className="absolute inset-y-0 w-2/5 animate-[wz-indeterminate_1s_ease-in-out_infinite] rounded-full bg-(--status-info-dot)" />
-          </div>
-          <span className="text-muted-foreground text-xs font-medium tabular-nums">
-            {backup.status === "QUEUED"
-              ? "waiting"
-              : formatDuration(backup.startedAt ?? backup.createdAt)}
-          </span>
-        </div>
-      ) : null}
-      {backup.status === "FAILED" ? (
-        <span className="text-xs leading-[1.35] whitespace-normal text-(--status-danger-fg)">
-          {backup.error ?? "No reason was recorded."}
-        </span>
-      ) : null}
-      {backup.status === "COMPLETED" ? (
-        <span className="text-muted-foreground text-xs leading-[1.35]">
-          {/* The recorded version already names the tool. */}
-          {backup.toolVersion ?? "pg_dump"} · custom format
-        </span>
-      ) : null}
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span
+        className={cn("flex items-center gap-2 text-[13px]", look.labelClass)}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 flex-none rounded-full",
+            look.pulse && "animate-pulse"
+          )}
+          style={{ background: look.dot }}
+        />
+        {look.label}
+      </span>
+      <span className={cn("text-[12px] break-words", look.noteClass)}>
+        {look.note}
+      </span>
     </div>
   );
 };
 
-const DeleteBackup = ({
+/** How long the link shows it is preparing, then that the file is on its way. */
+const PREPARING_MS = 1200;
+const STARTED_MS = 1600;
+
+/**
+ * Downloads one backup through the browser. The page can't see the
+ * download's progress, so the link shows a short "preparing" spinner with
+ * the file's size, then a tick, and the browser's own bar takes over.
+ */
+const DownloadLink = ({
   backup,
-  onDeleted,
+  when,
 }: {
   backup: DatabaseBackup;
-  onDeleted: () => void;
+  when: string;
 }) => {
-  const [open, setOpen] = useState(false);
-  const [isWorking, setIsWorking] = useState(false);
-  const remove = async () => {
-    setIsWorking(true);
-    try {
-      await notifyAction(
-        apiClient.databaseBackups.delete({ backupId: backup.id }),
-        {
-          error: "Could not delete the backup",
-          loading: "Deleting backup…",
-          success: "Backup deleted",
-        }
-      );
-      setOpen(false);
-      onDeleted();
-    } catch {
-      // The action toast reports the error. Keep the dialog available to retry.
-    } finally {
-      setIsWorking(false);
+  const [phase, setPhase] = useState<"idle" | "preparing" | "started">("idle");
+  useEffect(() => {
+    if (phase === "idle") {
+      return;
     }
-  };
+    const timer = window.setTimeout(
+      () => setPhase(phase === "preparing" ? "started" : "idle"),
+      phase === "preparing" ? PREPARING_MS : STARTED_MS
+    );
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+  const size = formatBytes(backup.sizeBytes);
+  let content: ReactNode = <Download aria-hidden="true" />;
+  if (phase === "preparing") {
+    content = (
+      <>
+        <LoaderCircle aria-hidden="true" className="animate-spin" />
+        {size}
+      </>
+    );
+  } else if (phase === "started") {
+    content = <Check aria-hidden="true" className="text-wz-green-2" />;
+  }
   return (
-    <>
-      <Button
-        aria-label="Delete backup"
-        className="text-muted-foreground hover:bg-(--alert-danger-bg) hover:text-(--status-danger-fg)"
-        onClick={() => setOpen(true)}
-        size="icon-sm"
-        title="Delete backup"
-        variant="ghost"
-      >
-        <Trash2 className="size-[15px]" />
-      </Button>
-      <AlertDialog onOpenChange={setOpen} open={open}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this backup?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The file from {formatWhen(backup.createdAt)} is removed from
-              storage. This can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button disabled={isWorking} onClick={remove} variant="danger">
-              {isWorking ? "Deleting…" : "Delete backup"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+    <a
+      aria-busy={phase === "preparing"}
+      aria-label={`Download backup from ${when}, ${size}`}
+      className="wz-tip text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:outline-wz-accent inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 rounded-[8px] px-[7px] text-[12px] whitespace-nowrap tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]"
+      data-tip="Download"
+      download
+      href={backupDownloadPath(backup.id)}
+      onClick={() => setPhase("preparing")}
+    >
+      <span className="wz-swap gap-1.5" key={phase}>
+        {content}
+      </span>
+    </a>
   );
 };
 
-/** A backup history, with download and delete for those allowed to. */
+const RowActions = ({
+  backup,
+  canBackup,
+  onDeleted,
+  when,
+}: {
+  backup: DatabaseBackup;
+  canBackup: boolean;
+  onDeleted: (backup: DatabaseBackup) => void;
+  when: string;
+}) => {
+  const [deleting, setDeleting] = useState(false);
+  if (!canBackup) {
+    return <span />;
+  }
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await apiClient.databaseBackups.delete({ backupId: backup.id });
+      toast.success("Backup deleted", { description: when });
+      onDeleted(backup);
+    } catch (cause) {
+      toast.error("Couldn't delete the backup", {
+        description: getApiErrorMessage(cause, "Try again."),
+      });
+      setDeleting(false);
+    }
+  };
+  return (
+    <div className="flex justify-end gap-1">
+      {backup.status === "COMPLETED" && backup.fileName ? (
+        <DownloadLink backup={backup} when={when} />
+      ) : null}
+      {deleting ? (
+        <span className="grid size-[30px] place-items-center">
+          <LoaderCircle
+            aria-label="Deleting backup"
+            className="text-wz-fg-3 size-4 animate-spin"
+          />
+        </span>
+      ) : (
+        <InlineDelete
+          className="wz-tip-end h-[30px]"
+          disabled={isBackupActive(backup.status)}
+          label={`Delete backup from ${when}`}
+          onConfirm={remove}
+          tooltip="Delete"
+        />
+      )}
+    </div>
+  );
+};
+
+const BackupRow = ({
+  backup,
+  canBackup,
+  fresh,
+  onDeleted,
+  onToggle,
+  selected,
+  showConnection,
+}: {
+  backup: DatabaseBackup;
+  canBackup: boolean;
+  fresh: boolean;
+  onDeleted: (backup: DatabaseBackup) => void;
+  onToggle: (backup: DatabaseBackup) => void;
+  selected: boolean;
+  showConnection: boolean;
+}) => {
+  const when = formatWhen(backup.startedAt ?? backup.createdAt);
+  return (
+    <tr
+      className={cn(
+        GRID,
+        "border-wz-raised min-h-[58px] border-t py-2 transition-colors",
+        selected && "bg-[color-mix(in_srgb,var(--wz-accent)_6%,transparent)]",
+        fresh && "wz-flash"
+      )}
+      data-testid={`database-backup-${backup.id}`}
+    >
+      <td>
+        {canBackup ? (
+          <Checkbox
+            aria-label={`Select backup from ${when}`}
+            checked={selected}
+            onCheckedChange={() => onToggle(backup)}
+          />
+        ) : null}
+      </td>
+      <td className="flex min-w-0 flex-col">
+        <span suppressHydrationWarning>{when}</span>
+        <span className="text-wz-fg-4 truncate text-[12px]">
+          {showConnection ? `${backup.connectionName} · ` : "Manual · "}
+          {backup.requestedByName ?? "someone"}
+        </span>
+      </td>
+      <td className="min-w-0">
+        <StatusCell backup={backup} />
+      </td>
+      <td className="text-wz-fg-3 text-[13px] tabular-nums">
+        {backup.sizeBytes === null ? "—" : formatBytes(backup.sizeBytes)}
+      </td>
+      <td className="text-wz-fg-3 text-[13px] tabular-nums">
+        {backup.startedAt && backup.completedAt
+          ? formatDuration(backup.startedAt, backup.completedAt)
+          : "—"}
+      </td>
+      <td>
+        <RowActions
+          backup={backup}
+          canBackup={canBackup}
+          onDeleted={onDeleted}
+          when={when}
+        />
+      </td>
+    </tr>
+  );
+};
+
+/**
+ * A backup history: when, status, size and duration, with download and an
+ * inline delete for those allowed to back up. Rows can be checked for the
+ * selection dock.
+ */
 export function BackupsTable({
   backups,
   canBackup,
+  empty,
   freshId,
-  onChanged,
+  onDeleted,
+  onToggle,
+  onToggleAll,
+  selected,
   showConnection = false,
 }: {
-  backups: DatabaseBackup[];
+  backups: readonly DatabaseBackup[];
   canBackup: boolean;
-  /** A backup that just finished, highlighted for a moment. */
+  /** Shown in place of rows when there are none. */
+  empty?: ReactNode;
+  /** A backup that just finished, flashed once. */
   freshId: string | null;
-  onChanged: () => void;
+  onDeleted: (backup: DatabaseBackup) => void;
+  onToggle: (backup: DatabaseBackup) => void;
+  onToggleAll: () => void;
+  selected: ReadonlySet<string>;
   /** Names the connection on each row, for backups listed outside it. */
   showConnection?: boolean | undefined;
 }) {
   useTick(backups.some((backup) => isBackupActive(backup.status)));
+  const chosen = backups.filter(({ id }) => selected.has(id)).length;
   return (
-    <Table className="min-w-[820px] table-fixed">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-[206px]">Started</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead className="w-[116px]">Size</TableHead>
-          <TableHead className="w-[116px]">Duration</TableHead>
-          <TableHead className="w-[176px] text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {backups.map((backup) => {
-          const active = isBackupActive(backup.status);
-          return (
-            <TableRow
-              className={cn(
-                "transition-colors duration-700",
-                backup.id === freshId && "bg-[#f3faf5] hover:bg-[#f3faf5]",
-                active && "bg-[#f6f9fe] hover:bg-[#f6f9fe]"
-              )}
-              data-testid={`database-backup-${backup.id}`}
+    <div className="border-wz-line-2 overflow-x-auto rounded-[10px] border">
+      <table className="block min-w-[680px] border-collapse text-left">
+        <thead className="block">
+          <tr
+            className={cn(
+              GRID,
+              "bg-wz-subtle text-wz-fg-4 h-10 text-[12px] [&_th]:font-normal"
+            )}
+          >
+            <th scope="col">
+              {canBackup ? (
+                <Checkbox
+                  aria-label="Select all backups"
+                  checked={backups.length > 0 && chosen === backups.length}
+                  disabled={backups.length === 0}
+                  indeterminate={chosen > 0 && chosen < backups.length}
+                  onCheckedChange={onToggleAll}
+                />
+              ) : null}
+            </th>
+            <th scope="col">Started</th>
+            <th scope="col">Status</th>
+            <th scope="col">Size</th>
+            <th scope="col">Duration</th>
+            <th scope="col">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="block">
+          {backups.map((backup) => (
+            <BackupRow
+              backup={backup}
+              canBackup={canBackup}
+              fresh={backup.id === freshId}
               key={backup.id}
-            >
-              <TableCell className="h-[62px]">
-                <div className="text-foreground text-sm font-medium">
-                  {formatWhen(backup.startedAt ?? backup.createdAt)}
-                </div>
-                <div className="text-muted-foreground truncate text-xs leading-[1.4]">
-                  {showConnection ? `${backup.connectionName} · ` : ""}by{" "}
-                  {backup.requestedByName ?? "someone"}
-                </div>
-              </TableCell>
-              <TableCell className="whitespace-normal">
-                <StatusCell backup={backup} />
-              </TableCell>
-              <TableCell className="text-sm tabular-nums">
-                {formatBytes(backup.sizeBytes)}
-              </TableCell>
-              <TableCell className="text-sm tabular-nums">
-                {backup.startedAt && !active
-                  ? formatDuration(backup.startedAt, backup.completedAt)
-                  : "—"}
-              </TableCell>
-              <TableCell>
-                <div className="flex justify-end gap-1.5">
-                  {canBackup &&
-                  backup.status === "COMPLETED" &&
-                  backup.fileName ? (
-                    <a
-                      className={buttonVariants({
-                        size: "sm",
-                        variant: "outline",
-                      })}
-                      download
-                      href={backupDownloadPath(backup.id)}
-                    >
-                      <Download />
-                      Download
-                    </a>
-                  ) : null}
-                  {canBackup && !active ? (
-                    <DeleteBackup backup={backup} onDeleted={onChanged} />
-                  ) : null}
-                </div>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+              onDeleted={onDeleted}
+              onToggle={onToggle}
+              selected={selected.has(backup.id)}
+              showConnection={showConnection}
+            />
+          ))}
+        </tbody>
+      </table>
+      {backups.length === 0 ? (
+        <div className="min-w-[680px]">{empty}</div>
+      ) : null}
+    </div>
   );
 }

@@ -19,6 +19,7 @@ export const InlineDelete = ({
   disabled,
   label,
   onConfirm,
+  tooltip,
 }: {
   className?: string | undefined;
   confirmLabel?: string;
@@ -26,6 +27,8 @@ export const InlineDelete = ({
   /** The trash button's tooltip and accessible name, e.g. "Delete backup". */
   label: string;
   onConfirm: () => void;
+  /** A shorter visible tooltip than the label, e.g. "Delete". */
+  tooltip?: string | undefined;
 }) => {
   const [asking, setAsking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,6 +80,7 @@ export const InlineDelete = ({
         "wz-tip text-wz-fg-3 focus-visible:outline-wz-accent hover:text-wz-red-2 grid size-8 place-items-center rounded-[8px] border border-transparent bg-transparent outline-none hover:bg-[color-mix(in_srgb,var(--wz-red)_14%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]",
         className
       )}
+      data-tip={tooltip}
       disabled={disabled}
       onClick={() => {
         setAsking(true);

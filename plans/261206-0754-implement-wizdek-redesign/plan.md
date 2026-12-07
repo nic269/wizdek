@@ -1,6 +1,6 @@
 # Implement the Wizdek redesign in the app
 
-Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`) and 7 (`1416b24`) done; phase 8 done.
+Status: in progress (2026-12-06). Phases 1 (`bda2b6c`), 2 (`ee5550f`), 3 (`23f9502`), 4 (`369cbcb`), 5 (`ab9e683`), 6 (`21dd523`), 7 (`1416b24`) and 8 (`53ba6a9`) done; phase 9 done.
 
 ## Outcome
 
@@ -12,7 +12,7 @@ Every screen of the app matches its board on the Wizdek redesign canvas (https:/
 - Real data and real actions only. Board sample data (Evisu stores, Anh Nguyen) never ships.
 - Colors come from tokens. The canvas palette is ported as-is as `--wz-*` tokens with the same names and values, so a board's `var(--wz-x)` maps to `var(--wz-x)` in code.
 - Keep public contracts: API routes, query keys, permissions and the OMS module isolation (`check:oms-isolation`).
-- Success toasts are used sparingly; failures always toast (see the Actions board).
+- Success toasts are used sparingly; failures always toast (see the Actions board). Toasts sit at the top centre (user decision, 2026-12-07).
 - Each phase ends with lint, typecheck, unit tests and a check in the running app in dark and light.
 
 ## Backend gaps
@@ -30,8 +30,8 @@ When a board shows a feature the API does not have yet (for example a flow sched
 | 5 | Metafields | Metafields | `/shopify/metafields` | done — [phase-05](phase-05-metafields.md) |
 | 6 | GraphQL console | GraphQL, GraphQLLight | `/graphql` (saved queries in the sidebar) | done `21dd523` — [phase-06](phase-06-graphql-console.md) |
 | 7 | Flows | Flows, FlowBuilder, FlowRuns | `/flows`, `/flows/[id]`, `/flows/[id]/runs/*` | done `1416b24` — [phase-07](phase-07-flows.md) |
-| 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | done — [phase-08](phase-08-functions.md) |
-| 9 | Database | Database | `/database/*` | pending |
+| 8 | Functions | FunctionsList, Functions | `/functions`, `/functions/[id]` | done `53ba6a9` — [phase-08](phase-08-functions.md) |
+| 9 | Database | Database | `/database/*` | done — [phase-09](phase-09-database.md) |
 | 10 | Works | Works | `/works/oms-management` (OMS connections in the sidebar) | pending |
 | 11 | Organization | Organization | `/settings`, `/settings/members`, `/settings/access` | pending |
 | 12 | Auth | Auth | `(auth)/*`, `/invite/[token]` | pending |
@@ -58,3 +58,4 @@ Phases 3–12 depend on 1 and 2 and are independent of each other.
 - Deleting a metafield definition lets the person choose, in the confirm, whether its stored values are deleted too.
 - Every page sits in the shared `PageFrame` column (1180px) and opens with the shared `PageTitle`; the old `PageHeader` is deleted once the last page that uses it (settings, members, access, database, functions, OMS, store OAuth callback) is redesigned. (User decision, 2026-12-06.)
 - Form controls come from the design system: `Input`, `SearchInput`, `OptionSelect` (shadcn Select), `Checkbox`, `RadioGroup`, `Switch`, `SegmentedControl`, `InputGroup`; never a native `<select>`, `<input>` or hand-drawn check box. Header store pickers use the shared `StorePicker`. (User decision, 2026-12-06.)
+- A delete button says only "Delete", with the trash icon; the thing it deletes is in its section, row or confirm, never in the button. Tooltips stay short (the accessible name can say more, shown via `data-tip`), and a control in a table's last column or at a drawer's edge lines its tooltip up with its right edge (`wz-tip-end`) so nothing is cut off. (User decision, 2026-12-07.)

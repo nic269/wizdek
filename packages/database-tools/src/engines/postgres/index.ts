@@ -6,7 +6,12 @@ import type { DatabaseEngineAdapter, ToolVersion } from "../types";
 import { checkPostgres } from "./check";
 import { libpqEnvironment, pgDumpArguments } from "./env";
 import { queryPostgres } from "./query";
-import { POSTGRES_SCHEMES, parsePostgresUrl } from "./url";
+import {
+  POSTGRES_SCHEMES,
+  parsePostgresUrl,
+  postgresRequiresSsl,
+  withPostgresSsl,
+} from "./url";
 
 // e.g. "pg_dump (PostgreSQL) 18.6" or "pg_dump (PostgreSQL) 16.4 (Homebrew)".
 const TOOL_VERSION = /\(PostgreSQL\)\s+(\d+)(?:\.\d+)?/;
@@ -40,6 +45,7 @@ export const postgresAdapter: DatabaseEngineAdapter = {
   label: "PostgreSQL",
   parseUrl: parsePostgresUrl,
   query: queryPostgres,
+  requiresSsl: postgresRequiresSsl,
   schemes: POSTGRES_SCHEMES,
   async toolVersion(signal) {
     const { stdoutTail } = await runTool({
@@ -64,4 +70,5 @@ export const postgresAdapter: DatabaseEngineAdapter = {
       );
     }
   },
+  withSsl: withPostgresSsl,
 };

@@ -47,6 +47,9 @@ let organization: Awaited<ReturnType<typeof createOrganization>>;
 let fake: FakeRunner;
 
 beforeAll(async () => {
+  // Runs here get only their variables; the helpers' address, which a local
+  // .env may set, adds runtime keys that the API's runtime tests cover.
+  Reflect.deleteProperty(process.env, "FUNCTIONS_RUNTIME_URL");
   organization = await createOrganization();
   fake = await useFakeRunner();
 });

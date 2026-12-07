@@ -34,6 +34,7 @@ export {
   Ellipsis,
   ExternalLink,
   Eye,
+  EyeOff,
   FileCode,
   FilePlus,
   FileSpreadsheet,

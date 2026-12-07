@@ -73,3 +73,24 @@ export const parsePostgresUrl = (url: string): DatabaseTarget => {
     ...(sslMode ? { sslMode } : {}),
   };
 };
+
+const SSL_REQUIRED_MODES = new Set(["require", "verify-ca", "verify-full"]);
+
+/** Whether a URL's sslmode refuses to connect without TLS. */
+export const postgresRequiresSsl = (sslMode: string | null | undefined) =>
+  sslMode ? SSL_REQUIRED_MODES.has(sslMode) : false;
+
+/**
+ * Returns the URL with its sslmode set for the "Require SSL" choice. A URL that
+ * already requires TLS keeps its stricter mode; turning the choice off
+ * disables TLS, which only a local database should need.
+ */
+export const withPostgresSsl = (url: string, requireSsl: boolean): string => {
+  const parsed = new URL(url.trim());
+  const current = parsed.searchParams.get("sslmode");
+  if (requireSsl && postgresRequiresSsl(current)) {
+    return parsed.toString();
+  }
+  parsed.searchParams.set("sslmode", requireSsl ? "require" : "disable");
+  return parsed.toString();
+};

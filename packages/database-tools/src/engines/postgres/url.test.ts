@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DatabaseToolsError } from "../../errors";
-import { parsePostgresUrl } from "./url";
+import { parsePostgresUrl, postgresRequiresSsl, withPostgresSsl } from "./url";
 
 const failureOf = (url: string) => {
   try {
@@ -76,5 +76,31 @@ describe("parsePostgresUrl", () => {
       expect(failure).toBe("INVALID_URL");
       expect(message).not.toContain("secret");
     }
+  });
+});
+
+describe("withPostgresSsl", () => {
+  it("requires TLS, keeping a stricter mode and other parameters", () => {
+    expect(withPostgresSsl("postgres://u:p@h/d?schema=x", true)).toBe(
+      "postgres://u:p@h/d?schema=x&sslmode=require"
+    );
+    expect(withPostgresSsl("postgres://u:p@h/d?sslmode=prefer", true)).toBe(
+      "postgres://u:p@h/d?sslmode=require"
+    );
+    expect(
+      withPostgresSsl("postgres://u:p@h/d?sslmode=verify-full", true)
+    ).toBe("postgres://u:p@h/d?sslmode=verify-full");
+  });
+
+  it("turns TLS off", () => {
+    expect(withPostgresSsl("postgres://u:p@h/d?sslmode=require", false)).toBe(
+      "postgres://u:p@h/d?sslmode=disable"
+    );
+  });
+
+  it("tells which modes require TLS", () => {
+    expect(postgresRequiresSsl("verify-ca")).toBe(true);
+    expect(postgresRequiresSsl("prefer")).toBe(false);
+    expect(postgresRequiresSsl(null)).toBe(false);
   });
 });

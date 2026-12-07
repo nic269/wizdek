@@ -386,8 +386,8 @@ test("a database connection is granted to a function and removed again", async (
   await page.goto("/database/new");
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Name", { exact: true }).fill("Analytics");
-  await sheet.getByLabel("Database URL").fill(url);
-  await sheet.getByRole("button", { name: "Test & save" }).click();
+  await sheet.getByLabel("Connection URL").fill(url);
+  await sheet.getByRole("button", { name: "Test and save" }).click();
   await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible({
     timeout: 30_000,
   });

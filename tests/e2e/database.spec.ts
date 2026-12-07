@@ -16,6 +16,9 @@ const VERIFY_EMAIL_URL_PATTERN = /\/verify-email\?/;
 const NO_PERMISSION_PATTERN = /permission/i;
 const SIGN_IN_URL_PATTERN = /\/sign-in/;
 const ARCHIVE_NAME_PATTERN = /^E2E-source-.+\.dump$/;
+const REACHABLE_PATTERN = /^Reachable · \d+ ms$/;
+const DOWNLOAD_PATTERN = /^Download backup from /;
+const DELETE_BACKUP_PATTERN = /^Delete backup from /;
 
 /** The database the browser tests run against doubles as the one to back up. */
 const databaseUrl = () => {
@@ -56,23 +59,37 @@ test("an owner backs up a database, downloads it, and a member has no access", a
   await page.goto("/database/new");
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Name", { exact: true }).fill("E2E source");
-  await sheet.getByLabel("Database URL").fill(url);
-  await expect(sheet.getByText("This URL points at localhost")).toBeVisible();
-  await sheet.getByRole("button", { name: "Test & save" }).click();
+  await sheet.getByLabel("Connection URL").fill(url);
+  // A database on this machine has no SSL, so the switch turns itself off.
+  await expect(
+    sheet.getByRole("switch", { name: "Require SSL" })
+  ).not.toBeChecked();
+  await sheet.getByRole("button", { name: "Test connection" }).click();
+  await expect(sheet.getByText("Connection works")).toBeVisible({
+    timeout: 30_000,
+  });
+  await sheet.getByRole("button", { name: "Save connection" }).click();
   await expect(page).toHaveURL(CONNECTION_URL_PATTERN, { timeout: 30_000 });
   const connectionPath = new URL(page.url()).pathname;
   await expect(page.getByRole("heading", { name: "E2E source" })).toBeVisible();
+  await expect(page.getByText(REACHABLE_PATTERN).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Back up now" }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Start backup" })
-    .click();
   const row = page.locator('[data-testid^="database-backup-"]').first();
   await expect(row).toContainText("Completed", { timeout: 90_000 });
 
+  // Checking a row brings up the selection dock.
+  await row.getByRole("checkbox").check();
+  const dock = page.getByRole("toolbar", { name: "Actions for the selection" });
+  await expect(dock).toContainText("1 selected");
+  await expect(
+    dock.getByRole("button", { name: "Copy restore command" })
+  ).toBeEnabled();
+  await dock.getByRole("button", { name: "Clear selection" }).click();
+  await expect(dock).toHaveCount(0);
+
   const downloadEvent = page.waitForEvent("download");
-  await row.getByRole("link", { name: "Download" }).click();
+  await row.getByRole("link", { name: DOWNLOAD_PATTERN }).click();
   const download = await downloadEvent;
   expect(download.suggestedFilename()).toMatch(ARCHIVE_NAME_PATTERN);
   const archive = await readFile(await download.path());
@@ -121,18 +138,14 @@ test("an owner backs up a database, downloads it, and a member has no access", a
 
   // The owner deletes the backup, then the connection.
   await page.goto(connectionPath);
-  await row.getByRole("button", { name: "Delete backup" }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Delete backup" })
-    .click();
-  await expect(page.getByText("No backups")).toBeVisible();
+  await row.getByRole("button", { name: DELETE_BACKUP_PATTERN }).click();
+  await row.getByRole("button", { exact: true, name: "Delete?" }).click();
+  await expect(page.getByText("No backups", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Delete connection…" }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Delete connection" })
-    .click();
+  await page.getByRole("button", { name: "Edit connection" }).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByRole("button", { name: "Delete connection" }).click();
+  await editor.getByRole("button", { exact: true, name: "Delete?" }).click();
   await expect(page).toHaveURL(DATABASE_URL_PATTERN);
   await expect(page.getByText("No database connections")).toBeVisible();
 });

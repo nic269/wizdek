@@ -170,8 +170,8 @@ export function NodeConfigPanel({
             type="button"
             variant="ghost"
           >
-            <Trash2 />
-            Delete step
+            <Trash2 aria-hidden="true" />
+            Delete
           </Button>
         ) : null
       }

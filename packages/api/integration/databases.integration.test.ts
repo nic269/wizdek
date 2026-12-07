@@ -138,6 +138,8 @@ describe("database tools API", () => {
       `/api/databases/connections/${connectionId}/check`
     );
     expect(checked.json.data.lastCheckError).toBeNull();
+    expect(checked.json.data.lastCheckLatencyMs).toBeGreaterThanOrEqual(0);
+    expect(checked.json.data.requiresSsl).toBe(false);
 
     const renamed = await call(
       owner,
@@ -146,6 +148,37 @@ describe("database tools API", () => {
       { name: "EVISU production" }
     );
     expect(renamed.json.data.name).toBe("EVISU production");
+  });
+
+  it("tests a URL without saving it", async () => {
+    const path = `/api/organizations/${owner.organizationId}/databases/connections/test`;
+    const tested = await call(owner, "POST", path, {
+      requireSsl: false,
+      url: databaseUrl(),
+    });
+    expect(tested.status).toBe(200);
+    expect(tested.json.data).toMatchObject({
+      databaseName,
+      host: expect.any(String),
+      latencyMs: expect.any(Number),
+      sslMode: "disable",
+    });
+    const listed = await call(
+      owner,
+      "GET",
+      `/api/organizations/${owner.organizationId}/databases/connections`
+    );
+    expect(listed.json.data).toHaveLength(1);
+
+    const failed = await call(owner, "POST", path, {
+      url: databaseUrl().replace(rolePassword, "not-the-password-654"),
+    });
+    expect(failed.status).toBe(422);
+    expect(failed.json.error.details.reason).toBe("CONNECTION_FAILED");
+    expect(JSON.stringify(failed.json)).not.toContain("not-the-password-654");
+
+    const notAllowed = await call(member, "POST", path, { url: databaseUrl() });
+    expect(notAllowed.status).toBe(403);
   });
 
   it("explains a connection that cannot be reached or is not supported", async () => {

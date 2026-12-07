@@ -288,7 +288,7 @@ test("someone who can only read flows sees the canvas read-only", async ({
     await expect(panel.getByLabel("File", { exact: true })).toBeDisabled();
     await expect(panel.getByLabel("Delimiter")).toBeDisabled();
     await expect(
-      panel.getByRole("button", { name: "Delete step" })
+      panel.getByRole("button", { exact: true, name: "Delete" })
     ).toHaveCount(0);
 
     // Deleting from the keyboard does nothing either.

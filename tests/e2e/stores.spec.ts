@@ -298,8 +298,8 @@ test("an owner edits a store, changes its API version and copies masked credenti
   await expect(
     toaster.getByText("EVISU staging deleted", { exact: true })
   ).toBeVisible();
-  await expect(toaster).toHaveAttribute("data-x-position", "right");
-  await expect(toaster).toHaveAttribute("data-y-position", "bottom");
+  await expect(toaster).toHaveAttribute("data-x-position", "center");
+  await expect(toaster).toHaveAttribute("data-y-position", "top");
   await expect(drawer).toHaveCount(0);
   await expect(page).toHaveURL(STORES_URL_PATTERN);
   await expect(page.getByTestId(`store-${shopDomain}`)).toHaveCount(0);

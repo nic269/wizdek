@@ -1,7 +1,13 @@
 "use client";
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
-import { Button, ErrorAlert, Input, notifyAction } from "@repo/design-system";
+import {
+  Button,
+  ErrorAlert,
+  Input,
+  notifyAction,
+  Trash2,
+} from "@repo/design-system";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -61,7 +67,8 @@ const DeleteFunction = ({ fn }: { fn: CodeFunction }) => {
         type="button"
         variant="destructive"
       >
-        Delete function…
+        <Trash2 aria-hidden="true" />
+        Delete
       </Button>
       <AlertDialog onOpenChange={setOpen} open={open}>
         <AlertDialogContent>

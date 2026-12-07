@@ -1,4 +1,5 @@
 import {
+  adapterForEngine,
   checkConnection,
   createConnection,
   type DatabaseBackupRecord,
@@ -9,6 +10,7 @@ import {
   listConnections,
   requesterNamesOf,
   startBackup,
+  testConnectionUrl,
   updateConnection,
 } from "@repo/database-tools";
 import { removeGrantsOf } from "@repo/functions";
@@ -32,9 +34,13 @@ export const toPublicConnection = (connection: DatabaseConnectionRecord) => ({
   id: connection.id,
   lastCheckError: connection.lastCheckError,
   lastCheckedAt: connection.lastCheckedAt,
+  lastCheckLatencyMs: connection.lastCheckLatencyMs,
   name: connection.name,
   organizationId: connection.organizationId,
   port: connection.port,
+  requiresSsl: adapterForEngine(connection.engine).requiresSsl(
+    connection.sslMode
+  ),
   serverVersion: connection.serverVersion,
   sslMode: connection.sslMode,
   updatedAt: connection.updatedAt,
@@ -96,6 +102,7 @@ export const databaseConnectionsRouter = {
         environment: input.environment,
         name: input.name,
         organizationId: input.organizationId,
+        requireSsl: input.requireSsl,
         url: input.url,
       })
     );
@@ -142,12 +149,25 @@ export const databaseConnectionsRouter = {
       updateConnection({
         actorId: user.id,
         environment: input.environment,
+        name: input.name,
+        requireSsl: input.requireSsl,
         scope: scopeOf(connection),
-        ...(input.name === undefined ? {} : { name: input.name }),
-        ...(input.url ? { url: input.url } : {}),
+        url: input.url || undefined,
       })
     );
     return { data: toPublicConnection(updated) };
+  }),
+  test: os.databaseConnections.test.handler(async ({ context, input }) => {
+    await requireOrganizationAccess(
+      context.headers,
+      input.organizationId,
+      "databases",
+      "manage"
+    );
+    const result = await withDatabaseErrors(() =>
+      testConnectionUrl({ requireSsl: input.requireSsl, url: input.url })
+    );
+    return { data: result };
   }),
 };
 

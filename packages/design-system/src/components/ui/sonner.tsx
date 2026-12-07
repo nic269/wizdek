@@ -11,8 +11,9 @@ import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
- * The toast stack from the Actions board: bottom right, 360px, icon, title,
- * description and an optional action under them, with a dismiss button.
+ * The toast stack: top centre, so it never covers a drawer's footer or a
+ * dock, 360px, icon, title, description and an optional action under them,
+ * with a dismiss button.
  */
 const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
   const { theme } = useTheme();
@@ -36,7 +37,7 @@ const Toaster = ({ theme: themeProp, ...props }: ToasterProps) => {
         warning: <TriangleAlertIcon className="text-wz-amber size-[18px]" />,
       }}
       offset={20}
-      position="bottom-right"
+      position="top-center"
       style={{ "--width": "360px" } as React.CSSProperties}
       theme={resolvedTheme}
       toastOptions={{

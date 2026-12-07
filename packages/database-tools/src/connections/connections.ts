@@ -37,11 +37,30 @@ const normalizeName = (name: string) => {
   return trimmed;
 };
 
+/** Connects once and reports the server version and how long it took. */
+const timedCheck = async (
+  adapter: DatabaseEngineAdapter,
+  target: DatabaseTarget
+) => {
+  const started = performance.now();
+  const server = await adapter.check(target);
+  return { latencyMs: Math.round(performance.now() - started), server };
+};
+
+/** Applies the "Require SSL" choice to a URL, when one was made. */
+const applySsl = (url: string, requireSsl: boolean | undefined) => {
+  const trimmed = url.trim();
+  if (requireSsl === undefined) {
+    return trimmed;
+  }
+  return resolveAdapter(trimmed).withSsl(trimmed, requireSsl);
+};
+
 /** Parses and checks a URL; the URL itself is never kept outside `encrypted`. */
 const inspectUrl = async (url: string) => {
   const adapter = resolveAdapter(url);
   const target = adapter.parseUrl(url);
-  const server = await adapter.check(target);
+  const { latencyMs, server } = await timedCheck(adapter, target);
   return {
     adapter,
     columns: {
@@ -50,12 +69,44 @@ const inspectUrl = async (url: string) => {
       host: target.host,
       lastCheckError: null,
       lastCheckedAt: new Date(),
+      lastCheckLatencyMs: latencyMs,
       port: target.port,
       serverVersion: server.text,
       sslMode: target.sslMode ?? null,
       urlEncrypted: encryptSecret(url.trim()),
       username: target.username,
     },
+  };
+};
+
+export interface ConnectionTestResult {
+  databaseName: string;
+  engine: DatabaseConnectionRecord["engine"];
+  host: string;
+  latencyMs: number;
+  port: number;
+  serverVersion: string;
+  sslMode: string | null;
+}
+
+/**
+ * Connects to a URL without saving anything, so a form can show whether it
+ * works before the connection is added.
+ */
+export const testConnectionUrl = async (input: {
+  requireSsl?: boolean | undefined;
+  url: string;
+}): Promise<ConnectionTestResult> => {
+  const url = applySsl(input.url, input.requireSsl);
+  const { columns } = await inspectUrl(url);
+  return {
+    databaseName: columns.databaseName,
+    engine: columns.engine,
+    host: columns.host,
+    latencyMs: columns.lastCheckLatencyMs,
+    port: columns.port,
+    serverVersion: columns.serverVersion,
+    sslMode: columns.sslMode,
   };
 };
 
@@ -116,10 +167,11 @@ export const createConnection = async (input: {
   environment?: ConnectionEnvironment | undefined;
   name: string;
   organizationId: string;
+  requireSsl?: boolean | undefined;
   url: string;
 }): Promise<DatabaseConnectionRecord> => {
   const name = normalizeName(input.name);
-  const { columns } = await inspectUrl(input.url);
+  const { columns } = await inspectUrl(applySsl(input.url, input.requireSsl));
   try {
     return await prisma.$transaction(async (db) => {
       const connection = await db.databaseConnection.create({
@@ -152,18 +204,45 @@ export const createConnection = async (input: {
   }
 };
 
-/** Renames a connection, replaces its URL, or both. A new URL is checked first. */
+/**
+ * The URL an update should save, or undefined to keep the stored one. A
+ * "Require SSL" change alone rewrites the stored URL.
+ */
+const nextUrl = (
+  existing: DatabaseConnectionRecord,
+  url: string | undefined,
+  requireSsl: boolean | undefined
+) => {
+  if (url) {
+    return applySsl(url, requireSsl);
+  }
+  if (requireSsl === undefined) {
+    return;
+  }
+  const adapter = adapterForEngine(existing.engine);
+  if (adapter.requiresSsl(existing.sslMode) === requireSsl) {
+    return;
+  }
+  return adapter.withSsl(decryptSecret(existing.urlEncrypted), requireSsl);
+};
+
+/**
+ * Renames a connection, replaces its URL or SSL choice, or several at once. A
+ * changed URL is checked first.
+ */
 export const updateConnection = async (input: {
   actorId: string;
   environment?: ConnectionEnvironment | undefined;
-  name?: string;
+  name?: string | undefined;
+  requireSsl?: boolean | undefined;
   scope: ConnectionScope;
-  url?: string;
+  url?: string | undefined;
 }): Promise<DatabaseConnectionRecord> => {
   const existing = await getConnection(input.scope);
   const name =
     input.name === undefined ? existing.name : normalizeName(input.name);
-  const columns = input.url ? (await inspectUrl(input.url)).columns : {};
+  const url = nextUrl(existing, input.url, input.requireSsl);
+  const columns = url ? (await inspectUrl(url)).columns : {};
   try {
     return await prisma.$transaction(async (db) => {
       const connection = await db.databaseConnection.update({
@@ -181,6 +260,7 @@ export const updateConnection = async (input: {
           ...auditMetadata(connection),
           environmentChanged: connection.environment !== existing.environment,
           renamed: name !== existing.name,
+          sslChanged: Boolean(url) && connection.sslMode !== existing.sslMode,
           urlReplaced: Boolean(input.url),
         },
         organizationId: connection.organizationId,
@@ -210,11 +290,12 @@ export const checkConnection = async (
   const connection = await getConnection(scope);
   const { adapter, secrets, target } = openConnection(connection);
   try {
-    const server = await adapter.check(target);
+    const { latencyMs, server } = await timedCheck(adapter, target);
     return await prisma.databaseConnection.update({
       data: {
         lastCheckError: null,
         lastCheckedAt: new Date(),
+        lastCheckLatencyMs: latencyMs,
         serverVersion: server.text,
       },
       where: { id: connection.id },
@@ -225,7 +306,11 @@ export const checkConnection = async (
       secrets
     ).slice(0, MAX_ERROR_LENGTH);
     return prisma.databaseConnection.update({
-      data: { lastCheckError: message, lastCheckedAt: new Date() },
+      data: {
+        lastCheckError: message,
+        lastCheckedAt: new Date(),
+        lastCheckLatencyMs: null,
+      },
       where: { id: connection.id },
     });
   }
