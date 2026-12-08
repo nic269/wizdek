@@ -5,6 +5,18 @@ import type { Connection } from "../profiles/schema";
 import { cronWithCatalog } from "./cron-catalog";
 import { decryptOmsSecret } from "./oms-secrets";
 
+export async function storeCatalog(db: PoolClient, connection: Connection) {
+  const stores = await db.query(
+    `SELECT id,"accountId",name,code,"shopDomain","orderPrefix","connectionMode","customAppClientId",status,"updatedAt",
+    COALESCE(length("webhookSignatureEncrypted")>0,false) AS "hasWebhookSignature",
+    EXISTS(SELECT 1 FROM shopify_token t WHERE t."storeId"=shopify_store.id AND t."revokedAt" IS NULL) AS "hasAccessToken"
+    FROM shopify_store
+    WHERE ($1::boolean OR "accountId"=ANY($2::text[])) ORDER BY name,id`,
+    [connection.globalDiagnostics, connection.accountIds]
+  );
+  return stores.rows;
+}
+
 export async function directCatalog(db: PoolClient, connection: Connection) {
   invariant(
     connection.globalDiagnostics,
@@ -16,18 +28,14 @@ export async function directCatalog(db: PoolClient, connection: Connection) {
   const apps =
     await db.query(`SELECT id,name,"clientId","installLink","availableStoreDomains",scopes,"apiVersion",status,
     COALESCE(length("clientSecretEncrypted")>0,false) AS "hasClientSecret","updatedAt" FROM shopify_app ORDER BY "updatedAt" DESC,id LIMIT 1000`);
-  const stores = await db.query(
-    `SELECT id,"accountId",name,"shopDomain","updatedAt" FROM shopify_store
-    WHERE ($1::boolean OR "accountId"=ANY($2::text[])) ORDER BY name,id LIMIT 1000`,
-    [connection.globalDiagnostics, connection.accountIds]
-  );
+  const stores = await storeCatalog(db, connection);
   const settings = await db.query(
     'SELECT key,value,"updatedAt" FROM site_setting WHERE key=ANY($1::text[]) ORDER BY key',
     [Object.keys(DEFAULT_SITE_CONFIG)]
   );
   return {
     jobs: cron.catalog,
-    shopify: { apps: apps.rows, settings: settings.rows, stores: stores.rows },
+    shopify: { apps: apps.rows, settings: settings.rows, stores },
     timeZone: cron.timeZone,
   };
 }

@@ -53,6 +53,7 @@ export function OperationButton({
   accountId,
   restoreOperationId,
   disabled = false,
+  toastErrorsOnly = false,
   variant = "default",
 }: {
   /** `outline` for secondary actions in rows; the default is the primary. */
@@ -66,6 +67,7 @@ export function OperationButton({
   accountId?: string;
   restoreOperationId?: string;
   disabled?: boolean;
+  toastErrorsOnly?: boolean;
 }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [ack, setAck] = useState("");
@@ -108,14 +110,18 @@ export function OperationButton({
             method: "POST",
           }),
           {
-            error: () => "Could not prepare operation",
+            error: toastErrorsOnly
+              ? "Could not prepare operation"
+              : () => "Could not prepare operation",
             loading: "Preparing operation preview…",
             success: "Operation preview ready",
           }
         )
       );
     } catch (e) {
-      setError((e as Error).message);
+      if (!toastErrorsOnly) {
+        setError((e as Error).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -138,7 +144,9 @@ export function OperationButton({
           method: "POST",
         }),
         {
-          error: () => "Could not confirm operation completion",
+          error: toastErrorsOnly
+            ? "Could not confirm operation completion"
+            : () => "Could not confirm operation completion",
           loading: "Executing operation…",
           success: "Operation completed",
         }
@@ -148,7 +156,9 @@ export function OperationButton({
       await client.invalidateQueries({ queryKey: ["oms"] });
       await client.invalidateQueries({ queryKey: ["oms-operations"] });
     } catch (e) {
-      setError((e as Error).message);
+      if (!toastErrorsOnly) {
+        setError((e as Error).message);
+      }
       setPreview(null);
       await client.invalidateQueries({ queryKey: ["oms-operations"] });
     } finally {

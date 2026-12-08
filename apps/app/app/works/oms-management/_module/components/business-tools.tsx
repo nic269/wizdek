@@ -1,7 +1,6 @@
 "use client";
 import {
   Button,
-  Clock,
   Download,
   InlineAlert,
   LoaderCircle,
@@ -10,7 +9,7 @@ import {
 import { Input } from "@repo/design-system/components/ui/input";
 import { Masonry } from "@repo/design-system/components/ui/masonry";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { PublicProfile } from "../lib/contracts";
 import { AccountSelect } from "./account-select";
 import { request } from "./management-app";
@@ -22,11 +21,12 @@ import {
   WritesNote,
 } from "./oms-ui";
 import { OperationButton, OperationHistory } from "./operation-controls";
-
-type Row = Record<string, unknown>;
+import {
+  StoreConnectionDrawer,
+  type StoreSummary,
+} from "./store-connection-drawer";
 
 const CONTENT_DISPOSITION_FILENAME = /filename="([^"]+)"/;
-const REVEAL_SECONDS = 15;
 const MONO_INPUT = "h-9 font-mono text-[12.5px]";
 const WIDE_BUTTON = "h-8 min-w-[170px] px-3.5";
 
@@ -63,173 +63,64 @@ function StoreCredentials({
   setDirty: (dirty: boolean) => void;
 }) {
   const [selected, setSelected] = useState("");
-  const [signature, setSignature] = useState("");
-  const [secret, setSecret] = useState<string | null>(null);
-  const [left, setLeft] = useState(REVEAL_SECONDS);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [drawer, setDrawer] = useState<"create" | StoreSummary | null>(null);
   const catalog = useQuery({
     queryFn: ({ signal }) =>
-      request<{
-        data: {
-          shopify: { apps: Row[]; stores: Row[]; settings: Row[] };
-          jobs: Row[];
-        };
-      }>(
+      request<{ stores: StoreSummary[] }>(
         `bridge?${new URLSearchParams({
+          resource: "stores",
           profileId: profile.id,
           revision: String(profile.revision),
         })}`,
         { signal }
       ),
-    queryKey: ["oms", profile.id, profile.revision, "bridge-catalog"],
+    queryKey: ["oms", profile.id, profile.revision, "store-catalog"],
   });
-  useEffect(() => {
-    if (secret === null) {
-      return;
-    }
-    setLeft(REVEAL_SECONDS);
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const remaining =
-        REVEAL_SECONDS - Math.floor((Date.now() - started) / 1000);
-      if (remaining <= 0) {
-        setSecret(null);
-      } else {
-        setLeft(remaining);
-      }
-    }, 250);
-    return () => clearInterval(timer);
-  }, [secret]);
-  const stores = catalog.data?.data.shopify.stores ?? [];
+  const stores = catalog.data?.stores ?? [];
   const store = stores.find((row) => row.id === selected);
-  const canReveal = profile.capabilities.includes("secrets:reveal");
-  async function reveal(action: string) {
-    setError("");
-    setSecret(null);
-    setBusy(action);
-    try {
-      const result = await request<{ secret: string | null }>("bridge", {
-        body: JSON.stringify({
-          accountId: store?.accountId,
-          action,
-          payload: { storeId: selected },
-          profileId: profile.id,
-          revision: profile.revision,
-        }),
-        method: "POST",
-      });
-      setSecret(result.secret ?? "No secret stored.");
-    } catch (e) {
-      toast.error("Could not retrieve credential");
-      setError((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  }
+  const writable =
+    profile.writable && profile.capabilities.includes("settings:write");
   return (
     <Panel
-      description="Secrets are revealed only after an explicit audited request, and hidden again after 15 seconds."
+      description="Manage Shopify connections for your OMS accounts."
       title="Store credentials"
     >
       {catalog.error ? <ErrorNotice message={catalog.error.message} /> : null}
       <ChoiceSelect
         choices={stores.map((row) => ({
-          label: `${String(row.name)} · ${String(row.shopDomain)}`,
-          value: String(row.id),
+          label: `${row.name} · ${row.shopDomain} · ${row.accountId}`,
+          value: row.id,
         }))}
         id="store-credential"
         label="Store"
-        onValueChange={(value) => {
-          setSecret(null);
-          setSelected(value);
-        }}
+        onValueChange={setSelected}
         placeholder={catalog.isPending ? "Loading stores…" : "Select store"}
         value={selected}
       />
-      {secret === null ? null : (
-        <div className="wz-up bg-wz-inset border-wz-border flex flex-col gap-2 rounded-[10px] border p-3">
-          <code className="text-wz-fg font-mono text-[12.5px] break-all">
-            {secret}
-          </code>
-          <span className="text-wz-amber-2 flex items-center gap-2 text-[12px]">
-            <Clock aria-hidden="true" className="size-3.5" />
-            <span>
-              Hidden again in {left} s · this reveal is in the audit log
-            </span>
-            <span className="flex-1" />
-            <button
-              className="text-wz-accent-2 hover:text-wz-accent-3 border-0 bg-transparent p-0 text-[12.5px]"
-              onClick={() => setSecret(null)}
-              type="button"
-            >
-              Hide now
-            </button>
-          </span>
-        </div>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!writable} onClick={() => setDrawer("create")}>
+          Add store connection
+        </Button>
+        <Button
+          disabled={!store}
+          onClick={() => store && setDrawer(store)}
+          variant="secondary"
+        >
+          Edit store
+        </Button>
+      </div>
+      {drawer !== null && (
+        <StoreConnectionDrawer
+          onClose={() => {
+            setDrawer(null);
+            setDirty(false);
+          }}
+          profile={profile}
+          setDirty={setDirty}
+          store={drawer === "create" ? undefined : drawer}
+        />
       )}
-      {store ? (
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["shopify.token.reveal", "Reveal access token"],
-              ["shopify.signature.reveal", "Reveal webhook signature"],
-            ] as const
-          ).map(([action, label]) => (
-            <Button
-              aria-busy={busy === action}
-              className={WIDE_BUTTON}
-              disabled={!canReveal || busy !== null}
-              key={action}
-              onClick={() => reveal(action)}
-              type="button"
-              variant="secondary"
-            >
-              {busy === action ? (
-                <>
-                  <LoaderCircle aria-hidden="true" className="animate-spin" />
-                  Recording request…
-                </>
-              ) : (
-                label
-              )}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {error ? <ErrorNotice message={error} /> : null}
-      {store ? (
-        <div className="border-wz-line-1 flex flex-col gap-3.5 border-t pt-3.5">
-          <TextField
-            autoComplete="new-password"
-            description="Empty value clears the signature after confirmation."
-            id="webhook-signature"
-            label="Replace webhook signature"
-            onChange={(e) => {
-              setSignature(e.target.value);
-              setDirty(true);
-            }}
-            type="password"
-            value={signature}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <OperationButton
-              accountId={String(store.accountId)}
-              action="shopify.signature.update"
-              expectedVersion={String(store.updatedAt)}
-              label="Review signature change"
-              onComplete={() => {
-                setSignature("");
-                setDirty(false);
-              }}
-              payload={{ signature, storeId: selected }}
-              profile={profile}
-              variant="outline"
-            />
-            {profile.writable ? null : <WritesNote profileId={profile.id} />}
-          </div>
-        </div>
-      ) : null}
+      {profile.writable ? null : <WritesNote profileId={profile.id} />}
     </Panel>
   );
 }

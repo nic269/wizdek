@@ -6,6 +6,7 @@ import { fingerprint } from "../oms-api/client";
 import type { Connection } from "../profiles/schema";
 import { localCronDefinitions } from "./cron-catalog";
 import { encryptOmsSecret } from "./oms-secrets";
+import { previewStore, saveStore } from "./store-connection";
 
 export interface SettingsInput {
   accountId?: string | undefined;
@@ -135,6 +136,9 @@ export async function previewDirectSettings(
   input: SettingsInput
 ) {
   const p = input.payload;
+  if (input.action.startsWith("shopify.store.")) {
+    return previewStore(db, input);
+  }
   if (input.action === "shopify.settings.update") {
     return plain(
       (
@@ -191,6 +195,9 @@ export function executeDirectSettings(
   connection: Connection,
   input: SettingsInput
 ) {
+  if (input.action.startsWith("shopify.store.")) {
+    return saveStore(db, connection, input);
+  }
   if (input.action === "shopify.settings.update") {
     return updateGeneralSettings(db, input);
   }

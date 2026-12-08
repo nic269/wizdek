@@ -16,7 +16,7 @@ async function setup(page: Page, writable = true, hasApi = writable) {
     name: "Operator",
   };
   const profiles = ["stage", "production"].map((id) => ({
-    capabilities: ["read", "settings:write", "commands"],
+    capabilities: ["read", "settings:write", "commands", "secrets:reveal"],
     databaseLabel: `${id} database`,
     enabled: true,
     hasApi,
@@ -351,4 +351,227 @@ test("reflows Tools cards into the shorter column and stacks them on mobile", as
       );
     })
     .toBe(true);
+});
+
+test("creates and edits OMS store connections in the Tools drawer", async ({
+  page,
+}) => {
+  await setup(page);
+  const store = {
+    id: "s1",
+    hasAccessToken: true,
+    hasWebhookSignature: true,
+    accountId: "a1",
+    name: "Fixture shop",
+    shopDomain: "fixture.myshopify.com",
+    orderPrefix: "HK",
+    status: "CONNECTED",
+    updatedAt: "2026-11-01T00:00:00.000Z",
+  };
+  await page.route("**/api/bridge?**", (route) =>
+    route.fulfill({ json: { stores: [store] } })
+  );
+  await page.route("**/api/diagnostics?**", (route) =>
+    route.fulfill({
+      json: { data: { rows: [{ id: "a1", name: "Workspace", users: [] }] } },
+    })
+  );
+  await page.goto(
+    "/works/oms-management/settings/site-config/tools?profile=stage"
+  );
+  await page.getByRole("button", { name: "Add store connection" }).click();
+  const create = page.getByRole("dialog", { name: "Add store connection" });
+  await create.getByLabel("OMS account").click();
+  await page.getByRole("option", { name: "Workspace · a1" }).click();
+  await create.getByLabel("Store name").fill("New store");
+  const domainField = create.getByLabel("Shop domain");
+  await expect(domainField).toHaveAttribute("placeholder", "your-store");
+  await expect(
+    create.getByText(".myshopify.com", { exact: true })
+  ).toBeVisible();
+  await domainField.fill("old-shop.myshopify.com");
+  await expect(domainField).toHaveValue("old-shop");
+  await domainField.fill("new-shop");
+  await create.getByLabel("Admin API access token").fill("fixture-token");
+  await page.route("**/api/operations", (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fulfill({ json: { operations: [] } });
+    }
+    const body = route.request().postDataJSON();
+    if (body.kind === "execute") {
+      return route.fulfill({ json: { status: "completed" } });
+    }
+    return route.fulfill({
+      json: {
+        action: body.data.action,
+        before: null,
+        after: { accessToken: "[redacted]" },
+        confirmation: "fixture-confirm",
+        operationId: "fixture-op",
+        expiresAt: "2030-01-01T00:00:00Z",
+        target: { name: "Staging", revision: 1, safetyClass: "staging" },
+      },
+    });
+  });
+  const prepareError = "This account already uses the shop domain.";
+  await page.route(
+    "**/api/operations",
+    (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { message: prepareError } },
+      }),
+    { times: 1 }
+  );
+  await create.getByRole("button", { name: "Review connection" }).click();
+  await expect(
+    page.locator("[data-sonner-toast]").filter({ hasText: prepareError })
+  ).toBeVisible();
+  await expect(create).not.toContainText(prepareError);
+  const prepare = page.waitForRequest(
+    (r) => r.url().includes("/api/operations") && r.method() === "POST"
+  );
+  await create.getByRole("button", { name: "Review connection" }).click();
+  expect((await prepare).postDataJSON().data).toMatchObject({
+    action: "shopify.store.create",
+    accountId: "a1",
+    payload: {
+      accessToken: "fixture-token",
+      shopDomain: "new-shop.myshopify.com",
+      method: "token",
+    },
+  });
+  const review = page.getByRole("dialog", { name: "shopify.store.create" });
+  await expect(review).toContainText("[redacted]");
+  await review.getByRole("button", { name: "Confirm change" }).click();
+  await expect(create).toHaveCount(0);
+  await page.getByLabel("Store", { exact: true }).click();
+  await page
+    .getByRole("option", { name: "Fixture shop · fixture.myshopify.com" })
+    .click();
+  await page.getByRole("button", { name: "Edit store" }).click();
+  const edit = page.getByRole("dialog", { name: "Fixture shop" });
+  await expect(edit.getByText("Connected", { exact: true })).toHaveAttribute(
+    "data-tone",
+    "success"
+  );
+  const adminLink = edit.getByRole("link", { name: "Open Shopify Admin" });
+  await expect(adminLink).toHaveAttribute(
+    "href",
+    "https://fixture.myshopify.com/admin"
+  );
+  await expect(adminLink).toHaveAttribute("target", "_blank");
+  await expect(edit.getByLabel("Store name")).toHaveValue("Fixture shop");
+  await expect(edit.getByLabel("Order prefix (optional)")).toHaveValue("HK");
+  await expect(edit.getByLabel("Connection method")).toContainText(
+    "Keep current credentials"
+  );
+  await edit.getByLabel("Connection method").click();
+  await page.getByRole("option", { name: "App credentials" }).click();
+  await expect(edit.getByLabel("Client secret")).toHaveValue("");
+  await expect(
+    edit.getByRole("button", { name: "Review changes" })
+  ).toBeDisabled();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async write(items: ClipboardItem[]) {
+          const blob = await items[0]?.getType("text/plain");
+          document.documentElement.dataset.fixtureCopy = await blob?.text();
+        },
+      },
+    })
+  );
+  const requests: string[] = [];
+  for (const [label, value] of [
+    ["access token", "saved-token"],
+    ["webhook signature", "saved-signature"],
+  ] as const) {
+    const copy = edit.getByRole("button", { name: `Copy ${label}` });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      "**/api/bridge",
+      async (route) => {
+        const body = route.request().postDataJSON();
+        expect(body).toMatchObject({
+          accountId: "a1",
+          profileId: "stage",
+          revision: 1,
+          payload: { storeId: "s1" },
+        });
+        requests.push(body.action);
+        await gate;
+        await route.fulfill({ json: { secret: value } });
+      },
+      { times: 1 }
+    );
+    await copy.click();
+    await expect(copy).toHaveAttribute("aria-busy", "true");
+    await expect(copy).toBeDisabled();
+    await expect(copy).toContainText("Copying…");
+    release();
+    await expect(copy).toContainText("Copied");
+    await expect(copy).toBeEnabled();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.dataset.fixtureCopy)
+      )
+      .toBe(value);
+    await expect(edit).not.toContainText(value);
+  }
+  expect(requests).toEqual([
+    "shopify.token.reveal",
+    "shopify.signature.reveal",
+  ]);
+  await edit.getByRole("button", { name: "Replace access token" }).click();
+  await edit.getByLabel("Access token", { exact: true }).fill("discard-token");
+  await edit.getByRole("button", { name: "Keep current access token" }).click();
+  await expect(
+    edit.getByRole("button", { name: "Review changes" })
+  ).toBeDisabled();
+  await edit.getByRole("button", { name: "Replace access token" }).click();
+  await edit.getByLabel("Access token", { exact: true }).fill("new-token");
+  await edit.getByRole("button", { name: "Replace webhook signature" }).click();
+  await edit
+    .getByLabel("Webhook signature", { exact: true })
+    .fill("new-signature");
+  const update = page.waitForRequest(
+    (r) => r.url().includes("/api/operations") && r.method() === "POST"
+  );
+  await edit.getByRole("button", { name: "Review changes" }).click();
+  expect((await update).postDataJSON().data).toMatchObject({
+    action: "shopify.store.update",
+    expectedVersion: store.updatedAt,
+    payload: {
+      storeId: store.id,
+      method: "token",
+      accessToken: "new-token",
+      webhookSignature: "new-signature",
+    },
+  });
+  const executeError = "Shopify rejected the updated credentials.";
+  await page.route(
+    "**/api/operations",
+    (route) =>
+      route.fulfill({
+        status: 422,
+        json: { error: { message: executeError } },
+      }),
+    { times: 1 }
+  );
+  await page
+    .getByRole("dialog", { name: "shopify.store.update" })
+    .getByRole("button", { name: "Confirm change" })
+    .click();
+  await expect(
+    page.locator("[data-sonner-toast]").filter({ hasText: executeError })
+  ).toBeVisible();
+  await expect(edit).not.toContainText(executeError);
+  await expect(edit.getByLabel("Access token", { exact: true })).toHaveValue(
+    "new-token"
+  );
 });

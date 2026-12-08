@@ -6,6 +6,7 @@ import { guard, readBody } from "../../_module/server/http/guard";
 import {
   directCatalog,
   directReveal,
+  storeCatalog,
 } from "../../_module/server/services/direct-reads";
 import { workflowImportFile } from "../../_module/server/services/workflow-import-file";
 import { profiles, readTarget } from "../../_module/server/target/context";
@@ -18,6 +19,16 @@ export const GET = (request: Request) =>
       profileId: params.get("profileId"),
       revision: Number(params.get("revision")),
     });
+    if (params.get("resource") === "stores") {
+      const stores = await readTarget(
+        actor,
+        ref,
+        config,
+        "health",
+        storeCatalog
+      );
+      return Response.json({ stores });
+    }
     const data = await readTarget(actor, ref, config, "health", directCatalog);
     return Response.json({ data });
   });

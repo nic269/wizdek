@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "../icons";
+import { Check, Copy, LoaderCircle } from "../icons";
 import { cn } from "../lib/cn";
 import { toast } from "../lib/toast";
 import { Button } from "./ui/button";
@@ -19,6 +19,7 @@ export function CopyAction({
   iconOnly = false,
   disabled = false,
   idleLabel = "Copy",
+  pendingLabel,
   className,
   variant = "outline",
 }: {
@@ -27,9 +28,11 @@ export function CopyAction({
   iconOnly?: boolean;
   disabled?: boolean;
   idleLabel?: string;
+  pendingLabel?: string;
   label: string;
   onCopy: () => Promise<void>;
 }) {
+  const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -41,6 +44,10 @@ export function CopyAction({
     []
   );
   const copy = async () => {
+    if (pendingLabel) {
+      setPending(true);
+      setCopied(false);
+    }
     try {
       await onCopy();
     } catch (cause) {
@@ -51,6 +58,10 @@ export function CopyAction({
             : "The browser blocked the clipboard. Select the text and copy it instead.",
       });
       return;
+    } finally {
+      if (pendingLabel) {
+        setPending(false);
+      }
     }
     if (timer.current) {
       clearTimeout(timer.current);
@@ -64,20 +75,25 @@ export function CopyAction({
     <Copy aria-hidden="true" />
   );
   const word = copied ? "Copied" : idleLabel;
-  const text = iconOnly ? null : <span>{word}</span>;
+  const status = pending ? pendingLabel : word;
   return (
     <Button
+      aria-busy={pending || undefined}
       aria-label={label}
       className={cn(iconOnly ? "wz-tip" : "tabular-nums", className)}
-      disabled={disabled}
+      disabled={disabled || pending}
       onClick={copy}
       size={iconOnly ? "icon" : "sm"}
       type="button"
       variant={variant}
     >
-      <span className="wz-swap gap-1.5" key={String(copied)}>
-        {icon}
-        {text}
+      <span className="wz-swap gap-1.5" key={status}>
+        {pending ? (
+          <LoaderCircle aria-hidden="true" className="animate-spin" />
+        ) : (
+          icon
+        )}
+        {iconOnly ? null : <span>{status}</span>}
       </span>
       <span className="sr-only" role="status">
         {copied ? "Copied" : ""}

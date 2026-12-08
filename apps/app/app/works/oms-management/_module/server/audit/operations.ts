@@ -42,6 +42,8 @@ export const operationSchema = z
       "shopify.app.update",
       "shopify.app.delete",
       "shopify.signature.update",
+      "shopify.store.create",
+      "shopify.store.update",
       "fraud.review",
     ]),
     expectedVersion: z.string().max(128).nullable(),
@@ -126,7 +128,8 @@ function directReceipt(action: string, id: string) {
 function requiresGlobal(input: OperationInput) {
   return (
     isDirectSettingsAction(input.action) &&
-    input.action !== "shopify.signature.update"
+    input.action !== "shopify.signature.update" &&
+    !input.action.startsWith("shopify.store.")
   );
 }
 function requireWrites(
