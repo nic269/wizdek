@@ -47,6 +47,38 @@ function rejection(status: number | undefined) {
     definitive ? status : 502
   );
 }
+const policyLineError =
+  /^(allowed-ips|api-exceptions)\.txt:\d+: [a-zA-Z0-9 ()/*.-]{1,100}$/;
+function policyRejection(status: number | undefined, chunks: Buffer[]) {
+  let reason: unknown;
+  try {
+    reason = JSON.parse(Buffer.concat(chunks).toString("utf8")).error;
+  } catch {
+    return rejection(status);
+  }
+  if (status === 409 && reason === "policy_conflict") {
+    return new ManagementError(
+      "policy_conflict",
+      "The server policy changed. Copy any edits you want to keep, then reload the server version.",
+      409
+    );
+  }
+  if (status === 422) {
+    const message =
+      typeof reason === "string" && policyLineError.test(reason)
+        ? reason
+        : "Check the IPs, CIDRs and API exceptions.";
+    return new ManagementError("invalid_policy", message, 422);
+  }
+  if (status && status >= 500) {
+    return new ManagementError(
+      "policy_unavailable",
+      "OMS could not confirm the host policy. Reload the server version to check its state.",
+      502
+    );
+  }
+  return rejection(status);
+}
 export async function bridgeRequest(
   connection: Connection,
   config: Config,
@@ -72,6 +104,10 @@ export async function bridgeRequest(
   invariant(apiAddress, "api_required", "No API endpoint is available.", 409);
   const url = new URL(`/api/v1/management/${path}`, api.origin);
   const serialized = body === undefined ? undefined : JSON.stringify(body);
+  const isPolicyRequest =
+    (body as { action?: string } | undefined)?.action ===
+    "access-policy.manage";
+  const rejectResponse = isPolicyRequest ? policyRejection : rejection;
   return new Promise((resolve, reject) => {
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;
     const request = send(
@@ -94,7 +130,7 @@ export async function bridgeRequest(
         },
         lookup: pinnedLookup(apiAddress),
         method: serialized ? "POST" : "GET",
-        timeout: 10_000,
+        timeout: isPolicyRequest ? 20_000 : 10_000,
       },
       (response) => {
         const chunks: Buffer[] = [];
@@ -133,7 +169,7 @@ export async function bridgeRequest(
             response.statusCode < 200 ||
             response.statusCode >= 300
           ) {
-            reject(rejection(response.statusCode));
+            reject(rejectResponse(response.statusCode, chunks));
             return;
           }
           if (path === "download") {
@@ -166,7 +202,9 @@ export async function bridgeRequest(
       reject(
         new ManagementError(
           "bridge_unavailable",
-          "OMS API could not be reached; inspect operation status before retrying.",
+          isPolicyRequest
+            ? "OMS could not confirm the policy. Reload the server version before retrying."
+            : "OMS API could not be reached; inspect operation status before retrying.",
           502
         )
       )

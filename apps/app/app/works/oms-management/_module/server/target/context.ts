@@ -18,7 +18,11 @@ export async function readTarget<T>(
   ref: TargetRef,
   config: Config,
   feature: string,
-  fn: (db: PoolClient, connection: Connection) => Promise<T>
+  fn: (
+    db: PoolClient,
+    connection: Connection,
+    compatibility: Awaited<ReturnType<typeof probe>>
+  ) => Promise<T>
 ) {
   const repository = profiles(config);
   const resolved = repository.acquire(actor, ref);
@@ -59,7 +63,7 @@ export async function readTarget<T>(
       "This database does not support this feature with the configured grants.",
       409
     );
-    const result = await fn(lease.client, resolved.connection);
+    const result = await fn(lease.client, resolved.connection, compatibility);
     await lease.client.query("COMMIT");
     return result;
   } catch (error) {

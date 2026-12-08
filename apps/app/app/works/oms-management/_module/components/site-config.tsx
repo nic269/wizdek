@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { type Actor, type PublicProfile, queryKey } from "../lib/contracts";
 import { mergeCronJobs, type SiteConfigData } from "../lib/site-config";
+import { AccessPolicyEditor } from "./access-policy-editor";
 import { CronControls } from "./cron-controls";
 import { request } from "./management-app";
 import { ErrorNotice, Panel, refreshView } from "./oms-ui";
@@ -93,7 +94,8 @@ export function SiteConfig({
           title="Settings are read and saved directly in the selected database."
           tone="info"
         >
-          Add the OMS API connection only to run scheduled jobs immediately.
+          Add the OMS API connection to manage the access policy or run jobs
+          immediately.
         </InlineAlert>
       )}
       {data.maintenance ? (
@@ -106,6 +108,14 @@ export function SiteConfig({
       ) : (
         <ErrorNotice message="Maintenance settings are unavailable with this database's schema or permissions." />
       )}
+      {profile.hasApi ? (
+        <AccessPolicyEditor
+          actor={actor}
+          key={`${profile.id}:${profile.revision}`}
+          profile={profile}
+          setDirty={(dirty) => sectionDirty("access-policy", dirty)}
+        />
+      ) : null}
       <Panel
         action={
           <div className="flex items-center gap-1">

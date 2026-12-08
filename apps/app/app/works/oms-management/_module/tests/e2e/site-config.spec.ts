@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
+const IP_LABEL = /^IP whitelist/;
+const EXCEPTIONS_LABEL = /^API exceptions/;
+const EMPTY_WARNING = /An empty whitelist/;
 const SWITCHER_NAME = /^Switch OMS connection/;
 const CURRENT_STAGING = /current Staging$/;
 const PRODUCTION_OPTION = /^Production/;
@@ -233,4 +236,61 @@ test("offers original imports without unused DHL document actions", async ({
   await expect(
     page.getByText("Get shipment documents", { exact: true })
   ).toHaveCount(0);
+});
+
+test("edits IPs and exceptions together and keeps the draft after a conflict", async ({
+  page,
+}) => {
+  const initial = {
+    version: "a".repeat(64),
+    ips: "192.0.2.1 # VPN",
+    exceptions: "GET /status",
+    applied: true,
+  };
+  let saves = 0;
+  await page.route("**/api/access-policy**", (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: initial });
+    }
+    const payload = route.request().postDataJSON();
+    expect(payload).toEqual({
+      profileId: "stage",
+      revision: 1,
+      version: initial.version,
+      ips: "",
+      exceptions: "POST /api/v1/example",
+    });
+    saves += 1;
+    if (saves === 1) {
+      initial.version = "c".repeat(64);
+      return route.fulfill({
+        status: 409,
+        json: { error: { message: "The server policy changed." } },
+      });
+    }
+    return route.fulfill({
+      json: { ...payload, applied: true, version: "b".repeat(64) },
+    });
+  });
+  await setup(page);
+  const policy = page.getByRole("region", { name: "OMS access policy" });
+  const ips = policy.getByRole("textbox", { name: IP_LABEL });
+  const exceptions = policy.getByRole("textbox", { name: EXCEPTIONS_LABEL });
+  await expect(ips).toHaveValue(initial.ips);
+  await ips.fill("");
+  await exceptions.fill("POST /api/v1/example");
+  await expect(policy.getByText(EMPTY_WARNING)).toBeVisible();
+  await policy.getByRole("button", { name: "Save and apply" }).click();
+  await expect(policy.getByRole("alert")).toContainText(
+    "server policy changed"
+  );
+  await expect(exceptions).toHaveValue("POST /api/v1/example");
+  await policy
+    .getByRole("button", { name: "Discard edits and reload" })
+    .click();
+  await expect(ips).toHaveValue(initial.ips);
+  await ips.fill("");
+  await exceptions.fill("POST /api/v1/example");
+  await policy.getByRole("button", { name: "Save and apply" }).click();
+  await expect(policy.getByRole("status")).toHaveText("Applied to Staging.");
 });
