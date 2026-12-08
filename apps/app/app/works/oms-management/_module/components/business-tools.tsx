@@ -8,6 +8,7 @@ import {
   toast,
 } from "@repo/design-system";
 import { Input } from "@repo/design-system/components/ui/input";
+import { Masonry } from "@repo/design-system/components/ui/masonry";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { PublicProfile } from "../lib/contracts";
@@ -44,11 +45,11 @@ export function BusinessTools({
           Credentials and documents use the selected database and storage.
         </InlineAlert>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Masonry className="gap-4 lg:grid-cols-2">
         <StoreCredentials profile={profile} setDirty={setDirty} />
         <FraudReview profile={profile} />
         <DocumentTools profile={profile} />
-      </div>
+      </Masonry>
       <OperationHistory profile={profile} />
     </>
   );

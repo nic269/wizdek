@@ -294,3 +294,61 @@ test("edits IPs and exceptions together and keeps the draft after a conflict", a
   await policy.getByRole("button", { name: "Save and apply" }).click();
   await expect(policy.getByRole("status")).toHaveText("Applied to Staging.");
 });
+
+test("reflows Tools cards into the shorter column and stacks them on mobile", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto(
+    "/works/oms-management/settings/site-config/tools?profile=stage"
+  );
+  const region = (name: string) =>
+    page.getByRole("region", { name, exact: true });
+  const credentials = region("Store credentials");
+  const fraud = region("Review fraud risk");
+  const document = region("Retrieve original import file");
+  const history = region("Recent operations");
+  const bounds = (card: typeof document) =>
+    card.evaluate((node) => node.getBoundingClientRect().toJSON());
+
+  for (const [short, tall] of [
+    [credentials, fraud],
+    [fraud, credentials],
+  ] as const) {
+    await short.evaluate((node) => node.style.removeProperty("min-height"));
+    await tall.evaluate((node) =>
+      node.style.setProperty("min-height", "800px")
+    );
+    await expect
+      .poll(async () => {
+        const [a, b, c, h] = await Promise.all(
+          [short, tall, document, history].map(bounds)
+        );
+        return (
+          a.x !== b.x &&
+          c.x === a.x &&
+          c.top === a.bottom + 16 &&
+          h.top >= Math.max(c.bottom, b.bottom) &&
+          h.width >= a.width + b.width
+        );
+      })
+      .toBe(true);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(async () => {
+      const [a, b, c, h] = await Promise.all(
+        [credentials, fraud, document, history].map(bounds)
+      );
+      return (
+        a.x === b.x &&
+        b.x === c.x &&
+        c.width === h.width &&
+        b.top >= a.bottom &&
+        c.top >= b.bottom &&
+        h.top >= c.bottom
+      );
+    })
+    .toBe(true);
+});
