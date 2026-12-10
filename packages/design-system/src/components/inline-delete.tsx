@@ -51,7 +51,7 @@ export const InlineDelete = ({
     return (
       <button
         className={cn(
-          "text-wz-red-2 focus-visible:outline-wz-accent h-8 rounded-[8px] border border-[color-mix(in_srgb,var(--wz-red)_40%,transparent)] bg-[color-mix(in_srgb,var(--wz-red)_12%,transparent)] px-2.5 text-[12px] font-medium whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+          "text-wz-red-2 focus-visible:outline-wz-accent h-8 rounded-[8px] border border-[color-mix(in_srgb,var(--wz-red)_40%,transparent)] bg-[color-mix(in_srgb,var(--wz-red)_12%,transparent)] px-2.5 text-[12px] font-medium whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2 max-xl:h-10 max-xl:rounded-[10px] max-xl:px-3 max-xl:text-[13px]",
           className
         )}
         onClick={() => {
@@ -77,7 +77,7 @@ export const InlineDelete = ({
     <button
       aria-label={label}
       className={cn(
-        "wz-tip text-wz-fg-3 focus-visible:outline-wz-accent hover:text-wz-red-2 grid size-8 place-items-center rounded-[8px] border border-transparent bg-transparent outline-none hover:bg-[color-mix(in_srgb,var(--wz-red)_14%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]",
+        "wz-tip text-wz-fg-3 focus-visible:outline-wz-accent hover:text-wz-red-2 grid size-8 place-items-center rounded-[8px] border border-transparent bg-transparent outline-none hover:bg-[color-mix(in_srgb,var(--wz-red)_14%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45 max-xl:size-10 max-xl:rounded-[10px] [&_svg]:size-[15px] [&_svg]:stroke-[1.75]",
         className
       )}
       data-tip={tooltip}

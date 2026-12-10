@@ -67,6 +67,32 @@
   display: none;
 }
 
+/* Tooltips need a pointer: with touch, controls carry a visible label. */
+@media (hover: none) {
+  :is(.wz-tip, .wz-tipb, .wz-tipr):is(:hover, :focus-visible)::after {
+    display: none;
+  }
+}
+
+/*
+ * On phones the top bar and the page title stand in for the breadcrumb, so
+ * the panel header shows only what a page puts in it.
+ */
+@media (max-width: 639px) {
+  .wz-shell-head [data-default-crumbs] {
+    display: none;
+  }
+
+  .wz-shell-head:not(
+    :has(
+      [data-shell-lead] > :not([data-default-crumbs]),
+      [data-shell-trail] > *
+    )
+  ) {
+    display: none;
+  }
+}
+
 .wz-up {
   animation: wz-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -155,6 +181,46 @@
 .wz-dk:disabled:hover {
   color: var(--wz-fg-3);
   background: transparent;
+}
+
+/* A dock icon's word, shown with touch (no tooltips) and on phones. */
+.wz-dk-label {
+  display: none;
+}
+
+@media (hover: none), (max-width: 639px) {
+  .wz-dk:has(> .wz-dk-label) {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 52px;
+    height: 44px;
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--wz-fg-2);
+    border-radius: 10px;
+  }
+
+  .wz-dk-red:has(> .wz-dk-label) {
+    color: var(--wz-red-3);
+  }
+
+  .wz-dk-label {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+/* A selection dock takes the place of the phone's tab bar. */
+@media (max-width: 639px) {
+  body:has([data-selection-dock]) [data-tab-bar] {
+    display: none;
+  }
 }
 
 .wz-dk-red:hover {

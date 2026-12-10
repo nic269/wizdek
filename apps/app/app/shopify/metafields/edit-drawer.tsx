@@ -1,6 +1,13 @@
 "use client";
 
-import { Button, Input, LoaderCircle, Lock, toast } from "@repo/design-system";
+import {
+  Button,
+  Input,
+  LoaderCircle,
+  Lock,
+  Trash2,
+  toast,
+} from "@repo/design-system";
 import {
   Sheet,
   SheetBody,
@@ -12,6 +19,7 @@ import {
 } from "@repo/design-system/components/ui/sheet";
 import { Textarea } from "@repo/design-system/components/ui/textarea";
 import { useId, useState } from "react";
+import { DeleteChoice, type DeleteMode } from "./definitions-table";
 import { typeLabel } from "./metafield-types";
 import { type Definition, definitionKey } from "./metafields-api";
 
@@ -23,22 +31,24 @@ export interface DefinitionChanges {
 const READ_ONLY =
   "bg-wz-subtle border-wz-line-2 text-wz-fg-3 flex h-9 items-center gap-2 rounded-[8px] border px-2.5 text-[13px]";
 
-/** Renames a definition or changes its description, in a right drawer. */
-export function EditDrawer({
-  canMutate,
-  definition,
-  onClose,
-  onSave,
-  resourceLabel,
-  storeName,
-}: {
+interface EditProps {
   canMutate: boolean;
-  definition: Definition | null;
   onClose: () => void;
+  /** Resolves true once the definition is gone. */
+  onDelete: (definition: Definition, mode: DeleteMode) => Promise<boolean>;
   onSave: (definition: Definition, changes: DefinitionChanges) => Promise<void>;
-  resourceLabel: string;
+  resource: { label: string; one: string };
   storeName: string;
-}) {
+}
+
+/**
+ * Renames a definition or changes its description, in a right drawer. It can
+ * also delete the definition, after asking what happens to its values.
+ */
+export function EditDrawer({
+  definition,
+  ...props
+}: EditProps & { definition: Definition | null }) {
   // Keep the contents mounted until the slide out finishes.
   const [last, setLast] = useState(definition);
   if (definition && definition !== last) {
@@ -47,7 +57,7 @@ export function EditDrawer({
   const shown = definition ?? last;
   return (
     <Sheet
-      onOpenChange={(next) => (next ? null : onClose())}
+      onOpenChange={(next) => (next ? null : props.onClose())}
       onOpenChangeComplete={(open) => {
         if (!open) {
           setLast(null);
@@ -60,15 +70,7 @@ export function EditDrawer({
         side="right"
       >
         {shown ? (
-          <EditForm
-            canMutate={canMutate}
-            definition={shown}
-            key={shown.id}
-            onClose={onClose}
-            onSave={onSave}
-            resourceLabel={resourceLabel}
-            storeName={storeName}
-          />
+          <EditForm {...props} definition={shown} key={shown.id} />
         ) : null}
       </SheetContent>
     </Sheet>
@@ -79,17 +81,12 @@ function EditForm({
   canMutate,
   definition,
   onClose,
+  onDelete,
   onSave,
-  resourceLabel,
+  resource,
   storeName,
-}: {
-  canMutate: boolean;
-  definition: Definition;
-  onClose: () => void;
-  onSave: (definition: Definition, changes: DefinitionChanges) => Promise<void>;
-  resourceLabel: string;
-  storeName: string;
-}) {
+}: EditProps & { definition: Definition }) {
+  const [asking, setAsking] = useState(false);
   const [name, setName] = useState(definition.name);
   const [description, setDescription] = useState(definition.description ?? "");
   const [busy, setBusy] = useState(false);
@@ -124,7 +121,7 @@ function EditForm({
       <SheetHeader>
         <SheetTitle className="truncate">Edit {definition.name}</SheetTitle>
         <SheetDescription>
-          {resourceLabel} definition on {storeName}
+          {resource.label} definition on {storeName}
         </SheetDescription>
       </SheetHeader>
       <SheetBody>
@@ -133,7 +130,7 @@ function EditForm({
             Name
           </label>
           <Input
-            disabled={!canMutate || busy}
+            disabled={!canMutate || busy || asking}
             id={nameId}
             maxLength={255}
             onChange={(event) => setName(event.target.value)}
@@ -146,7 +143,7 @@ function EditForm({
           </label>
           <Textarea
             className="field-sizing-fixed resize-y"
-            disabled={!canMutate || busy}
+            disabled={!canMutate || busy || asking}
             id={descriptionId}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
@@ -176,26 +173,61 @@ function EditForm({
           definition. Create a new one instead.
         </p>
       </SheetBody>
-      <SheetFooter>
-        <Button disabled={busy} onClick={onClose} type="button" variant="ghost">
-          Cancel
-        </Button>
-        <Button
-          aria-busy={busy}
-          className="min-w-[120px]"
-          disabled={busy || !canMutate || !changed || !name.trim()}
-          type="submit"
-        >
-          {busy ? (
-            <span className="wz-swap gap-1.5">
-              <LoaderCircle aria-hidden="true" className="animate-spin" />
-              Saving…
-            </span>
-          ) : (
-            <span className="wz-swap">Save changes</span>
-          )}
-        </Button>
-      </SheetFooter>
+      {asking ? (
+        <SheetFooter className="wz-up flex-wrap justify-start" role="alert">
+          <DeleteChoice
+            buttonClassName="h-8"
+            count={definition.metafieldsCount}
+            definitionKey={definitionKey(definition)}
+            onCancel={() => setAsking(false)}
+            onDelete={async (mode) => {
+              if (await onDelete(definition, mode)) {
+                onClose();
+              }
+            }}
+            resource={resource}
+          />
+        </SheetFooter>
+      ) : (
+        <SheetFooter>
+          <Button
+            className="text-wz-red-3 mr-auto"
+            disabled={busy || !canMutate}
+            onClick={() => setAsking(true)}
+            title={
+              canMutate ? undefined : "Needs the graphql:mutate permission"
+            }
+            type="button"
+            variant="ghost"
+          >
+            <Trash2 aria-hidden="true" />
+            Delete
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={onClose}
+            type="button"
+            variant="ghost"
+          >
+            Cancel
+          </Button>
+          <Button
+            aria-busy={busy}
+            className="min-w-[120px]"
+            disabled={busy || !canMutate || !changed || !name.trim()}
+            type="submit"
+          >
+            {busy ? (
+              <span className="wz-swap gap-1.5">
+                <LoaderCircle aria-hidden="true" className="animate-spin" />
+                Saving…
+              </span>
+            ) : (
+              <span className="wz-swap">Save changes</span>
+            )}
+          </Button>
+        </SheetFooter>
+      )}
     </form>
   );
 }

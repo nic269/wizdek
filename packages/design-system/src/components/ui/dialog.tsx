@@ -52,6 +52,8 @@ function DialogContent({
       <DialogPrimitive.Popup
         className={cn(
           "data-open:fade-in-0 data-open:slide-in-from-bottom-2 data-closed:fade-out-0 data-closed:slide-out-to-bottom-2 bg-popover text-popover-foreground shadow-dialog data-closed:animate-out data-open:animate-in fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl text-sm duration-150 outline-none sm:max-w-sm",
+          // On phones a dialog is a bottom sheet.
+          "max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[calc(100dvh-24px)] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-[18px] max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[env(safe-area-inset-bottom)]",
           className
         )}
         data-slot="dialog-content"

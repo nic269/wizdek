@@ -40,13 +40,17 @@ const OrphanedBackups = ({
   canBackup,
   onDeleted,
   onSelectionChange,
+  onStartSelecting,
   selected,
+  selecting,
 }: {
   backups: readonly DatabaseBackup[];
   canBackup: boolean;
   onDeleted: () => void;
   onSelectionChange: (ids: ReadonlySet<string>) => void;
+  onStartSelecting: () => void;
   selected: ReadonlySet<string>;
+  selecting: boolean;
 }) => (
   <section className="flex flex-col gap-3">
     <div className="flex flex-col gap-1">
@@ -62,6 +66,7 @@ const OrphanedBackups = ({
       canBackup={canBackup}
       freshId={null}
       onDeleted={onDeleted}
+      onStartSelecting={onStartSelecting}
       onToggle={(backup) => {
         const next = new Set(selected);
         if (next.has(backup.id)) {
@@ -76,6 +81,7 @@ const OrphanedBackups = ({
         onSelectionChange(new Set(all ? [] : backups.map(({ id }) => id)));
       }}
       selected={selected}
+      selecting={selecting}
       showConnection
     />
   </section>
@@ -85,12 +91,14 @@ const OrphanedBackups = ({
 const SelectionDockFor = ({
   connectionId,
   onChanged,
+  onClear,
   orphaned,
   selected,
   setSelected,
 }: {
   connectionId: string | null;
   onChanged: () => void;
+  onClear: () => void;
   orphaned: readonly DatabaseBackup[];
   selected: ReadonlySet<string>;
   setSelected: (ids: ReadonlySet<string>) => void;
@@ -110,7 +118,7 @@ const SelectionDockFor = ({
   return (
     <BackupsDock
       backups={chosen}
-      onClear={() => setSelected(NO_SELECTION)}
+      onClear={onClear}
       onDeleted={(ids) => {
         const next = new Set(selected);
         for (const id of ids) {
@@ -285,13 +293,21 @@ export function DatabaseView({
 
   // Checked rows belong to the connection on screen.
   const currentId = current?.id ?? null;
+  // On phones, checkboxes show only in select mode; clearing leaves it.
   const [selection, setSelection] = useState<{
     ids: ReadonlySet<string>;
     owner: string | null;
-  }>({ ids: NO_SELECTION, owner: null });
-  const selected = selection.owner === currentId ? selection.ids : NO_SELECTION;
+    selecting: boolean;
+  }>({ ids: NO_SELECTION, owner: null, selecting: false });
+  const ours = selection.owner === currentId;
+  const selected = ours ? selection.ids : NO_SELECTION;
+  const selecting = ours && selection.selecting;
   const setSelected = (ids: ReadonlySet<string>) =>
-    setSelection({ ids, owner: currentId });
+    setSelection({ ids, owner: currentId, selecting });
+  const startSelecting = () =>
+    setSelection({ ids: selected, owner: currentId, selecting: true });
+  const clearSelection = () =>
+    setSelection({ ids: NO_SELECTION, owner: currentId, selecting: false });
 
   const refreshConnections = () =>
     Promise.all([
@@ -356,7 +372,9 @@ export function DatabaseView({
             onChecked={setChecked}
             onEdit={() => openDrawer("edit")}
             onSelectionChange={setSelected}
+            onStartSelecting={startSelecting}
             selected={selected}
+            selecting={selecting}
           />
         ) : null}
         {canRead && orphaned.length > 0 ? (
@@ -365,7 +383,9 @@ export function DatabaseView({
             canBackup={canBackup}
             onDeleted={() => orgBackups.refetch()}
             onSelectionChange={setSelected}
+            onStartSelecting={startSelecting}
             selected={selected}
+            selecting={selecting}
           />
         ) : null}
       </PageFrame>
@@ -374,6 +394,7 @@ export function DatabaseView({
         <SelectionDockFor
           connectionId={currentId}
           onChanged={() => orgBackups.refetch()}
+          onClear={clearSelection}
           orphaned={orphaned}
           selected={selected}
           setSelected={setSelected}

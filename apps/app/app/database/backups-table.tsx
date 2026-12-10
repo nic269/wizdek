@@ -2,12 +2,17 @@
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
+  CardCheck,
+  CardList,
   Check,
   cn,
   Download,
   InlineDelete,
+  ListCard,
   LoaderCircle,
+  SelectModeButton,
   toast,
+  usePhone,
 } from "@repo/design-system";
 import { Checkbox } from "@repo/design-system/components/ui/checkbox";
 import { type ReactNode, useEffect, useState } from "react";
@@ -18,8 +23,9 @@ import {
   isBackupActive,
 } from "./database-labels";
 
+// Below 1280px the duration moves under the size.
 const GRID =
-  "grid items-center gap-4 pr-3 pl-4 grid-cols-[18px_minmax(170px,1.3fr)_minmax(170px,1.6fr)_90px_80px_120px]";
+  "grid items-center gap-4 pr-3 pl-4 grid-cols-[18px_minmax(170px,1.3fr)_minmax(170px,1.6fr)_90px_80px_120px] max-xl:grid-cols-[18px_minmax(0,1.2fr)_minmax(0,1.5fr)_80px_auto] max-xl:gap-3";
 
 /** Re-renders every second while something on screen is still running. */
 export const useTick = (active: boolean) => {
@@ -151,7 +157,7 @@ const DownloadLink = ({
     <a
       aria-busy={phase === "preparing"}
       aria-label={`Download backup from ${when}, ${size}`}
-      className="wz-tip text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:outline-wz-accent inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 rounded-[8px] px-[7px] text-[12px] whitespace-nowrap tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]"
+      className="wz-tip text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:outline-wz-accent inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 rounded-[8px] px-[7px] text-[12px] whitespace-nowrap tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 max-xl:h-10 max-xl:min-w-10 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]"
       data-tip="Download"
       download
       href={backupDownloadPath(backup.id)}
@@ -217,6 +223,14 @@ const RowActions = ({
   );
 };
 
+const sizeOf = (backup: DatabaseBackup) =>
+  backup.sizeBytes === null ? "—" : formatBytes(backup.sizeBytes);
+
+const durationOf = (backup: DatabaseBackup) =>
+  backup.startedAt && backup.completedAt
+    ? formatDuration(backup.startedAt, backup.completedAt)
+    : "—";
+
 const BackupRow = ({
   backup,
   canBackup,
@@ -264,13 +278,14 @@ const BackupRow = ({
       <td className="min-w-0">
         <StatusCell backup={backup} />
       </td>
-      <td className="text-wz-fg-3 text-[13px] tabular-nums">
-        {backup.sizeBytes === null ? "—" : formatBytes(backup.sizeBytes)}
+      <td className="text-wz-fg-3 flex flex-col text-[13px] tabular-nums">
+        {sizeOf(backup)}
+        <span className="text-wz-fg-4 text-[12px] xl:hidden">
+          {durationOf(backup)}
+        </span>
       </td>
-      <td className="text-wz-fg-3 text-[13px] tabular-nums">
-        {backup.startedAt && backup.completedAt
-          ? formatDuration(backup.startedAt, backup.completedAt)
-          : "—"}
+      <td className="text-wz-fg-3 text-[13px] tabular-nums max-xl:hidden">
+        {durationOf(backup)}
       </td>
       <td>
         <RowActions
@@ -296,9 +311,12 @@ export function BackupsTable({
   freshId,
   onDeleted,
   onToggle,
+  onStartSelecting,
   onToggleAll,
   selected,
+  selecting = false,
   showConnection = false,
+  title,
 }: {
   backups: readonly DatabaseBackup[];
   canBackup: boolean;
@@ -308,16 +326,81 @@ export function BackupsTable({
   freshId: string | null;
   onDeleted: (backup: DatabaseBackup) => void;
   onToggle: (backup: DatabaseBackup) => void;
+  /** Phones only: shows the checkboxes, so cards can be picked for the dock. */
+  onStartSelecting?: (() => void) | undefined;
   onToggleAll: () => void;
   selected: ReadonlySet<string>;
+  /** Phones only: cards show checkboxes in place of their actions. */
+  selecting?: boolean | undefined;
   /** Names the connection on each row, for backups listed outside it. */
   showConnection?: boolean | undefined;
+  /** Phones only: a heading over the cards. */
+  title?: string | undefined;
 }) {
   useTick(backups.some((backup) => isBackupActive(backup.status)));
+  const phone = usePhone();
   const chosen = backups.filter(({ id }) => selected.has(id)).length;
+  if (phone) {
+    const allChosen = backups.every(({ id }) => selected.has(id));
+    const selectMode =
+      canBackup && onStartSelecting && backups.length > 0 ? (
+        <SelectModeButton
+          onSelectAll={() => {
+            if (!allChosen) {
+              onToggleAll();
+            }
+          }}
+          onStart={onStartSelecting}
+          selecting={selecting}
+        />
+      ) : null;
+    const toolbar =
+      title || selectMode ? (
+        <div className="flex min-h-8 items-center gap-2">
+          {title ? (
+            <h3 className="m-0 text-[15px] font-semibold">{title}</h3>
+          ) : null}
+          <span className="flex-1" />
+          {selectMode}
+        </div>
+      ) : null;
+    const list =
+      backups.length === 0 ? (
+        <section
+          aria-label="Backups"
+          className="border-wz-line-2 rounded-[12px] border"
+        >
+          {empty}
+        </section>
+      ) : (
+        <CardList aria-label="Backups">
+          {backups.map((backup) => (
+            <BackupCard
+              backup={backup}
+              canBackup={canBackup}
+              fresh={backup.id === freshId}
+              key={backup.id}
+              onDeleted={onDeleted}
+              onToggle={onToggle}
+              selected={selected.has(backup.id)}
+              selecting={selecting}
+              showConnection={showConnection}
+            />
+          ))}
+        </CardList>
+      );
+    return toolbar ? (
+      <div className="flex flex-col gap-2">
+        {toolbar}
+        {list}
+      </div>
+    ) : (
+      list
+    );
+  }
   return (
-    <div className="border-wz-line-2 overflow-x-auto rounded-[10px] border">
-      <table className="block min-w-[680px] border-collapse text-left">
+    <div className="border-wz-line-2 relative overflow-x-auto rounded-[10px] border">
+      <table className="block border-collapse text-left xl:min-w-[680px]">
         <thead className="block">
           <tr
             className={cn(
@@ -339,7 +422,9 @@ export function BackupsTable({
             <th scope="col">Started</th>
             <th scope="col">Status</th>
             <th scope="col">Size</th>
-            <th scope="col">Duration</th>
+            <th className="max-xl:hidden" scope="col">
+              Duration
+            </th>
             <th scope="col">
               <span className="sr-only">Actions</span>
             </th>
@@ -361,8 +446,89 @@ export function BackupsTable({
         </tbody>
       </table>
       {backups.length === 0 ? (
-        <div className="min-w-[680px]">{empty}</div>
+        <div className="xl:min-w-[680px]">{empty}</div>
       ) : null}
     </div>
   );
 }
+
+/**
+ * A backup on phones: when and size, who took it and how long it took, the
+ * status note, then download and delete. In select mode a checkbox feeds the
+ * dock in place of the actions.
+ */
+const BackupCard = ({
+  backup,
+  canBackup,
+  fresh,
+  onDeleted,
+  onToggle,
+  selected,
+  selecting,
+  showConnection,
+}: {
+  backup: DatabaseBackup;
+  canBackup: boolean;
+  fresh: boolean;
+  onDeleted: (backup: DatabaseBackup) => void;
+  onToggle: (backup: DatabaseBackup) => void;
+  selected: boolean;
+  selecting: boolean;
+  showConnection: boolean;
+}) => {
+  const when = formatWhen(backup.startedAt ?? backup.createdAt);
+  const look = statusLook(backup);
+  return (
+    <ListCard
+      className={cn(fresh && "wz-flash")}
+      data-testid={`database-backup-${backup.id}`}
+      selected={selected}
+    >
+      <div className="flex items-start gap-2.5">
+        {canBackup && selecting ? (
+          <CardCheck
+            checked={selected}
+            label={`Select backup from ${when}`}
+            onToggle={() => onToggle(backup)}
+          />
+        ) : null}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "mt-[7px] size-2 flex-none rounded-full",
+            look.pulse && "animate-pulse"
+          )}
+          style={{ background: look.dot }}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.35]">
+          <span className="flex items-baseline gap-2">
+            <span className="font-medium" suppressHydrationWarning>
+              {when}
+            </span>
+            <span className="text-wz-fg-4 text-[12.5px] tabular-nums">
+              {sizeOf(backup)}
+            </span>
+          </span>
+          <span className="text-wz-fg-4 truncate text-[12.5px]">
+            {showConnection ? `${backup.connectionName} · ` : ""}
+            {backup.requestedByName ?? "someone"} · took {durationOf(backup)}
+          </span>
+          <span className={cn("text-[12.5px]", look.labelClass)}>
+            {look.label}
+          </span>
+          <span className={cn("text-[12.5px] break-words", look.noteClass)}>
+            {look.note}
+          </span>
+        </span>
+      </div>
+      {selecting ? null : (
+        <RowActions
+          backup={backup}
+          canBackup={canBackup}
+          onDeleted={onDeleted}
+          when={when}
+        />
+      )}
+    </ListCard>
+  );
+};

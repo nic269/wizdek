@@ -329,7 +329,7 @@ function DataKeyCard({
         </form>
       ) : (
         <div className="flex items-center gap-2.5">
-          <span className="bg-wz-subtle border-wz-line-2 text-wz-fg-4 flex h-[34px] flex-1 items-center gap-2 rounded-[8px] border px-2.5 font-mono text-[12.5px]">
+          <span className="bg-wz-subtle border-wz-line-2 text-wz-fg-4 flex h-[34px] flex-1 items-center gap-2 rounded-[8px] border px-2.5 font-mono text-[12.5px] max-xl:h-10">
             <KeyRound aria-hidden="true" className="size-3.5" />
             {hasKey ? "Stored" : "Not set"}
           </span>

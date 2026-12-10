@@ -8,6 +8,8 @@ import {
 } from "@playwright/test";
 
 const SWITCHER_NAME = /^Switch organization/;
+/** The organization tile in the phone's top bar, which opens the account. */
+const ACCOUNT_TILE_NAME = /or open your account$/;
 export const DASHBOARD_URL_PATTERN = /\/dashboard$/;
 export const E2E_PASSWORD = "Password123!";
 export const ACCEPT_INVITATION_PATTERN = /^Accept and join /;
@@ -135,39 +137,24 @@ export const signUp = async ({
 };
 
 /**
- * On narrow screens the navigation, organization switcher and account menu
- * live in a sheet. Opens it when the page shows the menu button, and says
- * whether it did.
+ * Opens the account: the account menu at the foot of the sidebar, or on
+ * phones the sheet behind the organization tile in the top bar.
  */
-export const openShellNavigation = async (page: Page) => {
-  const open = page.getByRole("button", { name: "Open navigation" });
-  const switcher = page.getByRole("button", { name: SWITCHER_NAME });
-  // The page is blank until the organizations load, so wait for the shell:
-  // the menu button on narrow screens, the switcher otherwise.
-  await expect(open.or(switcher).first()).toBeVisible({ timeout: 15_000 });
-  if (!(await open.isVisible())) {
-    return false;
-  }
-  await open.click();
-  return true;
+export const openAccountMenu = async (page: Page, name: string) => {
+  const menu = page.getByRole("button", { name: `Account menu, ${name}` });
+  const tile = page.getByRole("button", { name: ACCOUNT_TILE_NAME });
+  await expect(menu.or(tile).first()).toBeVisible({ timeout: 15_000 });
+  await ((await tile.isVisible()) ? tile : menu).click();
 };
 
-const closeShellNavigation = async (page: Page) => {
-  await page.getByRole("button", { name: "Close navigation" }).click();
-};
-
-/** Checks which organization the switcher shows as active. */
+/**
+ * Checks which organization the switcher shows as active. On phones the
+ * switcher is the organization tile in the top bar.
+ */
 export const expectActiveOrganization = async (page: Page, name: string) => {
-  const switcher = page.getByRole("button", {
-    name: `Switch organization, current ${name}`,
-  });
-  const navigation = page.getByRole("button", { name: "Open navigation" });
-  await expect(switcher.or(navigation).first()).toBeVisible();
-  const opened = await openShellNavigation(page);
-  await expect(switcher).toBeVisible();
-  if (opened) {
-    await closeShellNavigation(page);
-  }
+  await expect(
+    page.getByRole("button", { name: `Switch organization, current ${name}` })
+  ).toBeVisible({ timeout: 15_000 });
 };
 
 /**
@@ -183,19 +170,11 @@ export const createOrganization = async ({
 }) => {
   const firstName = page.getByLabel("Organization name", { exact: true });
   const switcher = page.getByRole("button", { name: SWITCHER_NAME });
-  const openNavigation = page.getByRole("button", { name: "Open navigation" });
   // The shell shows while the page learns whether an organization exists,
-  // then gives way to the setup screen for someone without one. On narrow
-  // screens the switcher is in the navigation sheet.
-  await expect(async () => {
-    if (await firstName.isVisible()) {
-      return;
-    }
-    if (await openNavigation.isVisible()) {
-      await openNavigation.click({ timeout: 1000 });
-    }
-    await expect(firstName.or(switcher)).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 15_000 });
+  // then gives way to the setup screen for someone without one.
+  await expect(firstName.or(switcher).first()).toBeVisible({
+    timeout: 15_000,
+  });
   if (await firstName.isVisible()) {
     await firstName.fill(name);
     await page.getByRole("button", { name: "Create organization" }).click();
@@ -282,4 +261,28 @@ export const createFlowFromList = async (page: Page, name: string) => {
     .getByRole("region", { name: "Flows" })
     .getByRole("link", { name })
     .click();
+};
+
+/**
+ * Phones show row checkboxes only in select mode: start it with "Select".
+ * Elsewhere the checkboxes are always there.
+ */
+export const startSelecting = async (page: Page, testInfo: TestInfo) => {
+  if (testInfo.project.name === "mobile") {
+    await page.getByRole("button", { exact: true, name: "Select" }).click();
+  }
+};
+
+/** Checks every listed row: the header checkbox, or "Select all" on phones. */
+export const selectAllRows = async (
+  page: Page,
+  testInfo: TestInfo,
+  headerLabel: string
+) => {
+  if (testInfo.project.name === "mobile") {
+    await startSelecting(page, testInfo);
+    await page.getByRole("button", { exact: true, name: "Select all" }).click();
+    return;
+  }
+  await page.getByRole("checkbox", { name: headerLabel }).click();
 };

@@ -6,6 +6,9 @@ import { env } from "./env";
 const apiUrl = env.API_INTERNAL_URL ?? env.NEXT_PUBLIC_API_URL;
 
 const nextConfig: NextConfig = {
+  // The dev badge sits in a corner, over the phone's tab bar or top bar.
+  // Build and runtime errors still open the dev overlay.
+  devIndicators: false,
   experimental: {
     // How long the /api rewrite waits for the API. A function's HTTP
     // trigger waits up to 90 seconds for its run, below Cloudflare's limit

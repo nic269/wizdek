@@ -25,12 +25,13 @@ export const SecretInput = ({
     <div className="relative">
       <Lock
         aria-hidden="true"
-        className="text-muted-foreground pointer-events-none absolute top-[10px] left-2.5 size-3.5"
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 max-xl:left-3"
       />
+      {/* The touch scale's padding would otherwise run the text under the lock. */}
       <Input
         aria-describedby={helper && helperId ? helperId : undefined}
         autoComplete="off"
-        className={cn("pl-[30px] text-sm tabular-nums", className)}
+        className={cn("pl-[30px] text-sm tabular-nums max-xl:pl-8", className)}
         spellCheck={false}
         type="password"
         {...props}

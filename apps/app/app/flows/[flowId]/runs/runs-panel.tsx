@@ -32,8 +32,11 @@ type RunRow = RunsPage["data"][number];
 
 const PAGE_SIZE = 20;
 const REFRESH_INTERVAL_MS = 3000;
+// Below 1280px "started by" and duration go; on phones each run is a card.
 const COLUMNS =
-  "grid-cols-[110px_minmax(0,1.5fr)_minmax(0,1fr)_110px_minmax(0,1fr)_90px_110px]";
+  "grid-cols-[110px_minmax(0,1.5fr)_minmax(0,1fr)_110px_minmax(0,1fr)_90px_110px] max-xl:grid-cols-[90px_minmax(0,1.5fr)_minmax(0,1fr)_110px_90px]";
+const WIDE_ONLY = "max-xl:hidden";
+const CARD_META = "max-sm:text-[12px] max-sm:text-wz-fg-4";
 
 /** The shell header of a flow's runs and run trace: breadcrumb and tabs. */
 export const RunsHeader = ({
@@ -84,17 +87,18 @@ const RunLine = ({ flowId, run }: { flowId: string; run: RunRow }) => {
     <Link
       className={cn(
         COLUMNS,
-        "border-wz-line-1 hover:bg-wz-subtle text-wz-fg grid min-h-[52px] items-center gap-3 border-t px-4 no-underline"
+        "border-wz-line-1 hover:bg-wz-subtle text-wz-fg grid min-h-[52px] items-center gap-3 border-t px-4 no-underline",
+        "max-sm:border-wz-line-2 max-sm:flex max-sm:min-h-0 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1 max-sm:rounded-[12px] max-sm:border max-sm:p-3"
       )}
       href={`/flows/${flowId}/runs/${run.id}`}
     >
-      <span className="flex flex-col">
+      <span className="flex flex-col max-sm:w-full max-sm:flex-row max-sm:items-baseline max-sm:gap-2">
         <span className="font-medium tabular-nums">#{run.number}</span>
         <span className="text-wz-fg-4 text-xs">
           {runTriggerName(run.triggerType)}
         </span>
       </span>
-      <span className="flex min-w-0 flex-col gap-[5px]">
+      <span className="flex min-w-0 flex-col gap-[5px] max-sm:w-full">
         <span
           className={cn("flex items-center gap-2 text-[13px]", tone.fg)}
           data-testid="run-status-line"
@@ -117,19 +121,38 @@ const RunLine = ({ flowId, run }: { flowId: string; run: RunRow }) => {
           </span>
         ) : null}
       </span>
-      <span className="text-wz-fg-3 truncate text-[13px]">{run.storeName}</span>
-      <span className="text-wz-fg-4 text-[13px]">
+      <span className={cn("text-wz-fg-3 truncate text-[13px]", CARD_META)}>
+        {run.storeName}
+      </span>
+      <span className={cn("text-wz-fg-4 text-[13px]", CARD_META)}>
         {formatWhen(run.startedAt ?? run.createdAt)}
       </span>
-      <span className="text-wz-fg-3 truncate text-[13px]">
+      <span
+        className={cn(
+          "text-wz-fg-3 truncate text-[13px] max-sm:inline",
+          WIDE_ONLY,
+          CARD_META
+        )}
+      >
         {runStarter(run)}
       </span>
-      <span className="text-wz-fg-4 text-[13px] tabular-nums">
+      <span
+        className={cn(
+          "text-wz-fg-4 text-[13px] tabular-nums max-sm:inline",
+          WIDE_ONLY,
+          CARD_META
+        )}
+      >
         {run.startedAt && !running
           ? formatDuration(run.startedAt, run.completedAt)
           : "—"}
       </span>
-      <span className="text-wz-fg-3 text-right text-[13px] tabular-nums">
+      <span
+        className={cn(
+          "text-wz-fg-3 text-right text-[13px] tabular-nums max-sm:text-left",
+          CARD_META
+        )}
+      >
         {runItemsLine(run.itemCounts)}
       </span>
     </Link>
@@ -229,17 +252,20 @@ export function RunsPanel({ flowId }: { flowId: string }) {
     <Frame flowId={flowId}>
       <section
         aria-label="Runs"
-        className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border"
+        className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border max-sm:flex max-sm:flex-col max-sm:gap-2 max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent"
       >
         <div
-          className={cn(COLUMNS, "text-wz-fg-4 grid gap-3 px-4 py-2.5 text-xs")}
+          className={cn(
+            COLUMNS,
+            "text-wz-fg-4 grid gap-3 px-4 py-2.5 text-xs max-sm:hidden"
+          )}
         >
           <span>Run</span>
           <span>Status</span>
           <span>Store</span>
           <span>Started</span>
-          <span>Started by</span>
-          <span>Duration</span>
+          <span className={WIDE_ONLY}>Started by</span>
+          <span className={WIDE_ONLY}>Duration</span>
           <span className="text-right">Items</span>
         </div>
         {runs.isPending ? (

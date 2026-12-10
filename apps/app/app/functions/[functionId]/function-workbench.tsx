@@ -314,6 +314,7 @@ const EditorDock = ({
         disabled={run.isCanceling || Boolean(run.run?.cancelRequestedAt)}
         label="Stop run"
         onClick={run.cancel}
+        shortLabel="Stop"
       >
         <Square />
       </DockButton>
@@ -337,6 +338,7 @@ const EditorDock = ({
       label={layout.showFiles ? "Hide files" : "Show files"}
       onClick={layout.toggleFiles}
       pressed={layout.showFiles}
+      shortLabel="Files"
     >
       <PanelLeft />
     </DockButton>
@@ -344,6 +346,7 @@ const EditorDock = ({
       label={layout.showPanel ? "Hide run panel" : "Show run panel"}
       onClick={layout.togglePanel}
       pressed={layout.showPanel}
+      shortLabel="Run panel"
     >
       <PanelRight />
     </DockButton>

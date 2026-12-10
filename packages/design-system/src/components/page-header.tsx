@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { ShellTitle } from "./app-shell";
 import { ShellActions } from "./shell-header";
 
 /** The content column every page shares: 1180px wide, centred. */
 export const PAGE_COLUMN =
-  "mx-auto flex w-full max-w-[1180px] flex-col px-8 pt-7";
+  "mx-auto flex w-full max-w-[1180px] flex-col px-4 pt-4 sm:px-6 sm:pt-6 xl:px-8 xl:pt-7";
 
 /**
  * The scrolling content area of a page, with the shared column inside.
@@ -25,7 +26,7 @@ export const PageFrame = ({
       className={cn(
         PAGE_COLUMN,
         "gap-5",
-        dock ? "pb-[110px]" : "pb-16",
+        dock ? "pb-[110px]" : "pb-7 sm:pb-10 xl:pb-16",
         className
       )}
     >
@@ -85,14 +86,19 @@ export const PageTitle = ({
     <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
-          {title}
+          <ShellTitle>{title}</ShellTitle>
         </h1>
         {adornment}
       </div>
       {description ? <p className="text-wz-fg-3 m-0">{description}</p> : null}
       {children}
     </div>
-    {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+    {actions ? (
+      // Beside a title, buttons stay small on touch widths too (32px).
+      <div className="flex items-center gap-2 max-xl:[&_[data-slot=button]]:h-8 max-xl:[&_[data-slot=button]]:rounded-[8px] max-xl:[&_[data-slot=button]]:px-3 max-xl:[&_[data-slot=button]]:text-[13px]">
+        {actions}
+      </div>
+    ) : null}
   </div>
 );
 

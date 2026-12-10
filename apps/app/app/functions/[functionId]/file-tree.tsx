@@ -130,7 +130,7 @@ const FileMenu = ({
       render={
         <Button
           aria-label={`Actions for ${path}`}
-          className="text-muted-foreground size-6 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100"
+          className="text-muted-foreground size-6 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
           size="icon-sm"
           variant="ghost"
         />

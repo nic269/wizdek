@@ -66,19 +66,28 @@ function SheetContent({
           "data-[side=left]:border-wz-border data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=left]:sm:max-w-sm",
           // The right sheet is the drawer: a floating panel 8px off the edges.
           "data-[side=right]:border-wz-fill data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-auto data-[side=right]:w-[min(500px,calc(100%-16px))] data-[side=right]:overflow-hidden data-[side=right]:rounded-[14px] data-[side=right]:border data-[side=right]:shadow-[0_24px_60px_-16px_color-mix(in_srgb,var(--wz-shadow)_65%,transparent)] data-[side=right]:data-ending-style:translate-x-6 data-[side=right]:data-starting-style:translate-x-6",
+          // Tablet portrait: 420px. Phone: a bottom sheet with a sticky footer.
+          "sm:max-lg:data-[side=right]:w-[min(420px,calc(100%-16px))]",
+          "max-sm:data-[side=right]:inset-x-0 max-sm:data-[side=right]:top-auto max-sm:data-[side=right]:right-0 max-sm:data-[side=right]:bottom-0 max-sm:data-[side=right]:max-h-[calc(100dvh-24px)] max-sm:data-[side=right]:w-full max-sm:data-[side=right]:rounded-none max-sm:data-[side=right]:rounded-t-[18px] max-sm:data-[side=right]:border-x-0 max-sm:data-[side=right]:border-b-0 max-sm:data-[side=right]:pb-[env(safe-area-inset-bottom)] max-sm:data-[side=right]:data-ending-style:translate-x-0 max-sm:data-[side=right]:data-ending-style:translate-y-full max-sm:data-[side=right]:data-starting-style:translate-x-0 max-sm:data-[side=right]:data-starting-style:translate-y-full",
           className
         )}
         data-side={side}
         data-slot="sheet-content"
         {...props}
       >
+        {side === "right" ? (
+          <span
+            aria-hidden="true"
+            className="bg-wz-fill mx-auto mt-2 h-1 w-9 flex-none rounded-[2px] sm:hidden"
+          />
+        ) : null}
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
             render={
               <Button
-                className="absolute top-3.5 right-3.5 size-[30px]"
+                className="absolute top-3.5 right-3.5 size-[30px] max-xl:size-10 max-sm:top-5"
                 size="icon-sm"
                 variant="ghost"
               />

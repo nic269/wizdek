@@ -7,6 +7,8 @@ import {
   signUp,
 } from "./support/user-flows";
 
+const SWITCHER_TILE_NAME = /or open your account$/;
+
 test("drawers slide in and out on their opening edge", async ({
   page,
   isMobile,
@@ -38,14 +40,17 @@ test("drawers slide in and out on their opening edge", async ({
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   if (isMobile) {
+    // On phones the account sheet slides up from the bottom edge, and the
+    // tab bar takes the place of the sidebar.
     const slides = await observeDrawerSlides(page);
-    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("button", { name: SWITCHER_TILE_NAME }).click();
     await expect.poll(() => slides.jsonValue()).toContain("open");
-    const menu = page.getByRole("dialog");
-    // The menu opens on the current page's section; Home holds the dashboard.
-    await menu.getByRole("tab", { exact: true, name: "Home" }).click();
-    await menu.getByRole("link", { exact: true, name: "Dashboard" }).click();
+    await page.keyboard.press("Escape");
     await expect.poll(() => slides.jsonValue()).toContain("close");
+    await page
+      .getByRole("navigation", { name: "Sections" })
+      .getByRole("link", { exact: true, name: "Home" })
+      .click();
     await expect(page).toHaveURL(DASHBOARD_URL_PATTERN);
   }
   await page.emulateMedia({ reducedMotion: "reduce" });

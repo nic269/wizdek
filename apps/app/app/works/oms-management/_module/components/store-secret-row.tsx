@@ -98,14 +98,14 @@ export function StoreSecretRow({
         </>
       ) : (
         <div className="flex gap-1.5">
-          <span className="bg-wz-panel border-wz-line-2 text-wz-fg-3 flex h-[34px] min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[8px] border px-2.5 font-mono text-[12.5px]">
+          <span className="bg-wz-panel border-wz-line-2 text-wz-fg-3 flex h-[34px] min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[8px] border px-2.5 font-mono text-[12.5px] max-xl:h-10">
             <Lock className="size-3.5 shrink-0" />
             {saved ? "••••••••••••" : "Not set"}
           </span>
           {Boolean(saved) &&
             profile.capabilities.includes("secrets:reveal") && (
               <CopyAction
-                className="h-[34px] min-w-[84px]"
+                className="h-[34px] min-w-[84px] max-xl:h-10"
                 label={`Copy ${label.toLowerCase()}`}
                 onCopy={() => copySecret(profile, store, field)}
                 pendingLabel="Copying…"

@@ -14,12 +14,14 @@ import {
   RefreshCw,
   SearchInput,
   SelectionDock,
+  SelectModeButton,
   ShellHeader,
   StateCard,
   Store as StoreIcon,
   Tag,
   Trash2,
   toast,
+  usePhone,
 } from "@repo/design-system";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -340,24 +342,27 @@ const Toolbar = ({
   onRefresh,
   onSearch,
   search,
+  selectMode,
 }: {
   countLabel: string;
   fetching: boolean;
   onRefresh: () => void;
   onSearch: (value: string) => void;
   search: string;
+  /** On phones, the way into select mode. */
+  selectMode: ReactNode;
 }) => (
   <div className="flex items-center gap-2">
     <SearchInput
       aria-label="Search definitions"
-      className="h-[34px] w-[320px] max-w-full"
+      className="h-[34px] w-[320px] max-w-full max-sm:w-auto max-sm:flex-1"
       onChange={(event) => onSearch(event.target.value)}
       placeholder="Search name or namespace.key"
       value={search}
     />
     <Button
       aria-label="Refresh definitions"
-      className="wz-tip size-[34px] p-0"
+      className="wz-tip size-[34px] p-0 max-xl:size-10"
       disabled={fetching}
       onClick={onRefresh}
       variant="ghost"
@@ -367,8 +372,12 @@ const Toolbar = ({
         className={cn(fetching && "animate-spin")}
       />
     </Button>
-    <span className="flex-1" />
-    <span className="text-wz-fg-4 text-[13px] tabular-nums" role="status">
+    {selectMode}
+    <span className="flex-1 max-sm:hidden" />
+    <span
+      className="text-wz-fg-4 text-[13px] tabular-nums max-sm:sr-only"
+      role="status"
+    >
       {countLabel}
     </span>
   </div>
@@ -405,6 +414,7 @@ function SelectionActions({
           disabled={!canMutate || busy}
           label="Copy to store"
           onClick={onCopy}
+          shortLabel="Copy"
         >
           <Copy />
         </DockButton>
@@ -414,6 +424,7 @@ function SelectionActions({
           disabled={!canMutate || busy}
           label="Delete selected"
           onClick={() => onAsk(true)}
+          shortLabel="Delete"
         >
           <Trash2 />
         </DockButton>
@@ -494,6 +505,9 @@ function DefinitionsView({
   );
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Phones show checkboxes only in select mode, started by "Select".
+  const [selecting, setSelecting] = useState(false);
+  const phone = usePhone();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Definition | null>(null);
   const [copying, setCopying] = useState(false);
@@ -613,6 +627,7 @@ function DefinitionsView({
         onAsk={setAsking}
         onClear={() => {
           setSelected(new Set());
+          setSelecting(false);
           setAsking(false);
         }}
         onCopy={() => {
@@ -649,6 +664,17 @@ function DefinitionsView({
         }}
         onSearch={setSearch}
         search={search}
+        selectMode={
+          phone && shown.length > 0 ? (
+            <SelectModeButton
+              onSelectAll={() =>
+                setSelected(new Set(shown.map(({ id }) => id)))
+              }
+              onStart={() => setSelecting(true)}
+              selecting={selecting}
+            />
+          ) : null
+        }
       />
       {types.error ? (
         <p className="text-wz-red-3 m-0 text-[13px]" role="alert">
@@ -687,10 +713,12 @@ function DefinitionsView({
           onDelete={removeOne}
           onEdit={setEditing}
           onSelect={setSelected}
+          phone={phone}
           resource={resource}
           rows={shown}
           search={search}
           selected={selected}
+          selecting={selecting}
         />
       )}
       <CreateDrawer
@@ -711,8 +739,9 @@ function DefinitionsView({
         canMutate={canMutate}
         definition={editing}
         onClose={() => setEditing(null)}
+        onDelete={removeOne}
         onSave={save}
-        resourceLabel={resource.label}
+        resource={resource}
         storeName={store.name}
       />
       <CopyDrawer
@@ -720,6 +749,7 @@ function DefinitionsView({
           setCopying(false);
           if (copied) {
             setSelected(new Set());
+            setSelecting(false);
           }
         }}
         open={copying}

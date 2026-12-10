@@ -16,6 +16,19 @@ export interface SegmentedOption<Value extends string> {
 export const TAB_TRACK =
   "border-wz-border bg-wz-inset relative inline-grid shrink-0 auto-cols-fr grid-flow-col rounded-[10px] border p-[3px]";
 
+/**
+ * On phones a tab group spans the width with equal tabs; when its labels do
+ * not fit, it keeps their width and its wrapper scrolls sideways.
+ */
+export const PHONE_TRACK = "max-sm:grid max-sm:w-full max-sm:min-w-max";
+
+/** The phone scroller around a tab group; elsewhere it adds no box. */
+export const TabScroll = ({ children }: { children: ReactNode }) => (
+  <div className="contents max-sm:block max-sm:w-full max-sm:max-w-full max-sm:[scrollbar-width:none] max-sm:self-stretch max-sm:overflow-x-auto">
+    {children}
+  </div>
+);
+
 /** The thumb under the chosen tab; the caller sets its width and offset. */
 export const TabThumb = ({
   count,
@@ -38,7 +51,7 @@ export const TabThumb = ({
 
 /** One tab of a button tab group: grey, white and medium once chosen. */
 export const TAB_BUTTON =
-  "text-wz-fg-4 hover:text-wz-fg focus-visible:ring-wz-accent aria-selected:text-wz-fg aria-[current=page]:text-wz-fg relative inline-flex items-center justify-center gap-1.5 rounded-[7px] border-0 bg-transparent whitespace-nowrap no-underline outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 aria-selected:font-medium aria-[current=page]:font-medium [&_svg:not([class*='size-'])]:size-3.5";
+  "text-wz-fg-4 hover:text-wz-fg focus-visible:ring-wz-accent aria-selected:text-wz-fg aria-[current=page]:text-wz-fg relative inline-flex items-center justify-center gap-1.5 rounded-[7px] border-0 max-xl:h-8 max-xl:px-3 bg-transparent whitespace-nowrap no-underline outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-40 aria-selected:font-medium aria-[current=page]:font-medium [&_svg:not([class*='size-'])]:size-3.5";
 
 const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
   const keys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
@@ -82,40 +95,42 @@ export const SegmentedControl = <Value extends string>({
 }) => {
   const index = options.findIndex((option) => option.value === value);
   return (
-    <div
-      aria-label={ariaLabel}
-      className={cn(TAB_TRACK, className)}
-      onKeyDown={moveFocus}
-      role="tablist"
-    >
-      <TabThumb count={options.length} index={index} />
-      {options.map((option, position) => (
-        <button
-          aria-selected={position === index}
-          className={cn(
-            TAB_BUTTON,
-            {
-              default: "h-[26px] px-2.5 text-[13px]",
-              lg: "h-[30px] px-3.5 text-[13px]",
-              sm: "h-[22px] px-2 text-[12px]",
-            }[size]
-          )}
-          disabled={option.disabled}
-          key={option.value}
-          onClick={() => onValueChange(option.value)}
-          role="tab"
-          tabIndex={position === Math.max(index, 0) ? 0 : -1}
-          type="button"
-        >
-          {option.icon}
-          {option.label}
-          {option.count === undefined ? null : (
-            <span className="text-wz-fg-4 text-[12px] font-normal tabular-nums">
-              {option.count}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+    <TabScroll>
+      <div
+        aria-label={ariaLabel}
+        className={cn(TAB_TRACK, PHONE_TRACK, className)}
+        onKeyDown={moveFocus}
+        role="tablist"
+      >
+        <TabThumb count={options.length} index={index} />
+        {options.map((option, position) => (
+          <button
+            aria-selected={position === index}
+            className={cn(
+              TAB_BUTTON,
+              {
+                default: "h-[26px] px-2.5 text-[13px]",
+                lg: "h-[30px] px-3.5 text-[13px]",
+                sm: "h-[22px] px-2 text-[12px]",
+              }[size]
+            )}
+            disabled={option.disabled}
+            key={option.value}
+            onClick={() => onValueChange(option.value)}
+            role="tab"
+            tabIndex={position === Math.max(index, 0) ? 0 : -1}
+            type="button"
+          >
+            {option.icon}
+            {option.label}
+            {option.count === undefined ? null : (
+              <span className="text-wz-fg-4 text-[12px] font-normal tabular-nums">
+                {option.count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </TabScroll>
   );
 };

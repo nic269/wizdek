@@ -11,6 +11,7 @@ import {
   RAIL_BUTTON,
   SHELL_GHOST,
   SHELL_POPUP,
+  useCloseShellSheet,
 } from "@repo/design-system";
 import {
   Popover,
@@ -55,15 +56,15 @@ export const OrganizationTile = ({
   size,
 }: {
   organization: Pick<Organization, "id" | "name">;
-  size: 24 | 26;
+  size: 24 | 26 | 32;
 }) => (
   <span
     aria-hidden="true"
     className={cn(
       "grid flex-none place-items-center font-semibold",
-      size === 26
-        ? "size-[26px] rounded-[7px] text-[12px]"
-        : "size-6 rounded-[6px] text-[11.5px]",
+      size === 32 && "size-8 rounded-[8px] text-[13px]",
+      size === 26 && "size-[26px] rounded-[7px] text-[12px]",
+      size === 24 && "size-6 rounded-[6px] text-[11.5px]",
       tileOf(organization.id)
     )}
   >
@@ -157,17 +158,115 @@ const CreateForm = ({
   );
 };
 
-/** The active organization under the logo, with the others to switch to. */
-export const OrganizationSwitcher = ({
-  placement,
-}: {
-  placement: AppShellPlacement;
-}) => {
+/** The organization tile in the phone's top bar; the shell makes it the button. */
+const BarTile = () => {
+  const { isLoading, organization } = useActiveOrganization();
+  if (isLoading && !organization) {
+    return <span className="bg-wz-subtle size-8 animate-pulse rounded-[8px]" />;
+  }
+  if (!organization) {
+    return (
+      <>
+        <span className="border-wz-border-3 text-wz-fg-3 grid size-8 flex-none place-items-center rounded-[8px] border border-dashed">
+          <Plus aria-hidden="true" className="size-4" />
+        </span>
+        <span className="font-medium">Create an organization</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="sr-only">
+        Switch organization, current {organization.name}, or open your account
+      </span>
+      <OrganizationTile organization={organization} size={32} />
+      <span aria-hidden="true" className="flex min-w-0 flex-col leading-[1.2]">
+        <span className="truncate font-medium">{organization.name}</span>
+        <span className="text-wz-fg-4 truncate text-[12px]">
+          {roleAndStores(organization)}
+        </span>
+      </span>
+    </>
+  );
+};
+
+const SHEET_ITEM =
+  "flex w-full items-center gap-3 rounded-[10px] border-0 bg-transparent px-2.5 text-left text-wz-fg outline-none hover:bg-wz-active focus-visible:bg-wz-active";
+
+/** The organizations at the top of the phone's account sheet. */
+const SheetList = () => {
+  const { organization, organizations, setOrganizationId } =
+    useActiveOrganization();
+  const closeSheet = useCloseShellSheet();
+  const [creating, setCreating] = useState(false);
+  return (
+    <div aria-label="Organizations" className="flex flex-col" role="menu">
+      <span className="text-wz-fg-4 px-2.5 pt-0.5 pb-1 text-[12px]">
+        Organizations
+      </span>
+      {organizations.map((item) => {
+        const selected = item.id === organization?.id;
+        return (
+          <button
+            aria-checked={selected}
+            className={cn(SHEET_ITEM, "h-[52px]")}
+            key={item.id}
+            onClick={() => {
+              if (!selected) {
+                setOrganizationId(item.id);
+              }
+              closeSheet();
+            }}
+            role="menuitemradio"
+            type="button"
+          >
+            <OrganizationTile organization={item} size={32} />
+            <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+              <span className="truncate font-medium">{item.name}</span>
+              <span className="text-wz-fg-4 truncate text-[12.5px]">
+                {roleAndStores(item)}
+              </span>
+            </span>
+            {selected ? (
+              <Check
+                aria-hidden="true"
+                className="size-[18px] flex-none stroke-2"
+              />
+            ) : null}
+          </button>
+        );
+      })}
+      {creating ? (
+        <CreateForm
+          currentName={organization?.name ?? "your current organization"}
+          onDone={() => {
+            setCreating(false);
+            closeSheet();
+          }}
+        />
+      ) : (
+        <button
+          className={cn(SHEET_ITEM, "h-11")}
+          onClick={() => setCreating(true)}
+          role="menuitem"
+          type="button"
+        >
+          <span className="border-wz-border-3 text-wz-fg-3 grid size-8 flex-none place-items-center rounded-[8px] border border-dashed">
+            <Plus aria-hidden="true" className="size-4 stroke-[1.75]" />
+          </span>
+          Create organization
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** The sidebar or rail button, opening the organizations in a pop-up. */
+const MenuSwitcher = ({ rail }: { rail: boolean }) => {
   const { isLoading, organization, organizations, setOrganizationId } =
     useActiveOrganization();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const rail = placement === "rail";
 
   if (isLoading && !organization) {
     return (
@@ -306,4 +405,19 @@ export const OrganizationSwitcher = ({
       </PopoverContent>
     </Popover>
   );
+};
+
+/** The active organization, with the others to switch to, wherever the shell draws it. */
+export const OrganizationSwitcher = ({
+  placement,
+}: {
+  placement: AppShellPlacement;
+}) => {
+  if (placement === "bar") {
+    return <BarTile />;
+  }
+  if (placement === "sheet") {
+    return <SheetList />;
+  }
+  return <MenuSwitcher rail={placement === "rail"} />;
 };

@@ -427,7 +427,7 @@ const HealthCheck = ({
         <span
           className={cn(
             READ_BOX,
-            "text-wz-fg-2 h-[34px] min-w-0 flex-1 gap-2 text-[13px]"
+            "text-wz-fg-2 h-[34px] min-w-0 flex-1 gap-2 text-[13px] max-xl:h-10"
           )}
         >
           <span
@@ -439,7 +439,7 @@ const HealthCheck = ({
         </span>
         <ActionButton
           action={action}
-          className="h-[34px] min-w-[116px]"
+          className="h-[34px] min-w-[116px] max-xl:h-10"
           disabled={unavailable || action.busy}
           doneLabel="Checked"
           pendingLabel="Checking…"
@@ -531,7 +531,7 @@ const SecretRow = ({
           <span
             className={cn(
               READ_BOX,
-              "text-wz-fg-3 h-[34px] flex-1 gap-2 font-mono text-[12.5px]"
+              "text-wz-fg-3 h-[34px] flex-1 gap-2 font-mono text-[12.5px] max-xl:h-10"
             )}
           >
             <Lock aria-hidden="true" className="size-3.5 flex-none" />
@@ -539,7 +539,7 @@ const SecretRow = ({
           </span>
           {canManage && saved ? (
             <CopyAction
-              className="h-[34px] min-w-[84px] text-[13px]"
+              className="h-[34px] min-w-[84px] text-[13px] max-xl:h-10"
               label={`Copy ${label.toLowerCase()}`}
               onCopy={() => writeSecretToClipboard(store, secret)}
               variant="secondary"
@@ -548,7 +548,7 @@ const SecretRow = ({
           {canManage && replaceable ? (
             <Button
               aria-label={`Replace ${label.toLowerCase()}`}
-              className="h-[34px]"
+              className="h-[34px] max-xl:h-10"
               onClick={() => setReplacing(true)}
               type="button"
               variant="secondary"

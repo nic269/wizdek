@@ -14,7 +14,7 @@ export const SearchInput = ({
   className,
   ...props
 }: Omit<ComponentProps<typeof InputGroupInput>, "type">) => (
-  <InputGroup className={cn("h-9", className)}>
+  <InputGroup className={cn("h-9 max-xl:h-10", className)}>
     <InputGroupAddon>
       <Search aria-hidden="true" className="size-[15px]" />
     </InputGroupAddon>

@@ -50,6 +50,8 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Popup
         className={cn(
           "group/alert-dialog-content data-open:fade-in-0 data-open:slide-in-from-bottom-2 data-closed:fade-out-0 data-closed:slide-out-to-bottom-2 border-wz-border bg-wz-surface text-wz-fg data-closed:animate-out data-open:animate-in fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[14px] border text-[14px] shadow-[0_18px_44px_color-mix(in_srgb,var(--wz-shadow)_55%,transparent)] duration-150 outline-none data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-[420px]",
+          // On phones a confirmation is a bottom sheet.
+          "max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-[18px] max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-[size=sm]:max-w-none",
           className
         )}
         data-size={size}

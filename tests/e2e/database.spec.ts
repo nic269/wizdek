@@ -8,8 +8,8 @@ import {
   DASHBOARD_URL_PATTERN,
   fillSignUpForm,
   inviteMember,
-  openShellNavigation,
   signUp,
+  startSelecting,
 } from "./support/user-flows";
 
 const CONNECTION_URL_PATTERN = /\/database\/(?!new$)[^/]+$/;
@@ -82,6 +82,7 @@ test("an owner backs up a database, downloads it, and a member has no access", a
   await expect(row).toContainText("Completed", { timeout: 90_000 });
 
   // Checking a row brings up the selection dock.
+  await startSelecting(page, testInfo);
   await row.getByRole("checkbox").check();
   const dock = page.getByRole("toolbar", { name: "Actions for the selection" });
   await expect(dock).toContainText("1 selected");
@@ -151,8 +152,10 @@ test("an owner backs up a database, downloads it, and a member has no access", a
 });
 
 test("the sidebar's add button reopens the add-connection drawer after it was closed", async ({
+  isMobile,
   page,
 }, testInfo) => {
+  test.skip(isMobile, "Phones have no sidebar; the page has its own button.");
   const suffix = createTestSuffix(testInfo);
   await signUp({
     email: `database-add-${suffix}@example.com`,
@@ -163,7 +166,6 @@ test("the sidebar's add button reopens the add-connection drawer after it was cl
   await page.goto("/database");
   const drawer = page.getByRole("dialog");
   for (const attempt of [1, 2]) {
-    await openShellNavigation(page);
     const header = page.locator(".group\\/head:visible", {
       hasText: "Connections",
     });

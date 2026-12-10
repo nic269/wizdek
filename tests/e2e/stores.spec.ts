@@ -6,8 +6,9 @@ import {
   connectStoreWithToken,
   createOrganization,
   createTestSuffix,
-  openShellNavigation,
+  selectAllRows,
   signUp,
+  startSelecting,
 } from "./support/user-flows";
 
 const SIGN_IN_URL_PATTERN = /\/sign-in/;
@@ -33,16 +34,12 @@ async function expectSidebarStoreCount(
   organizationName: string,
   count: number
 ) {
-  const opened = await openShellNavigation(page);
   const organization = page.getByRole("button", {
     name: `Switch organization, current ${organizationName}`,
   });
   await expect(organization).toContainText(
     `${count} ${count === 1 ? "store" : "stores"}`
   );
-  if (opened) {
-    await page.getByRole("button", { name: "Close navigation" }).click();
-  }
 }
 
 test("signed-out visitors are sent to sign-in from the stores page", async ({
@@ -96,6 +93,7 @@ test("an owner connects, disconnects, reconnects, and permanently deletes a stor
   await expectSidebarStoreCount(page, organizationName, 1);
 
   // Disconnect from the selection dock.
+  await startSelecting(page, testInfo);
   await row.getByRole("checkbox", { name: "Select Fake Store" }).click();
   const dock = page.getByRole("toolbar", {
     name: "Actions for the selection",
@@ -455,7 +453,7 @@ test("stores filter by search and view, and export the selection", async ({
   await expect(page.getByText("No stores in this view.")).toBeVisible();
   await page.getByRole("tab", { name: "All" }).click();
 
-  await page.getByRole("checkbox", { name: "Select all stores" }).click();
+  await selectAllRows(page, testInfo, "Select all stores");
   const dock = page.getByRole("toolbar", {
     name: "Actions for the selection",
   });
@@ -470,8 +468,10 @@ test("stores filter by search and view, and export the selection", async ({
 });
 
 test("the sidebar's add button reopens the connect drawer after it was closed", async ({
+  isMobile,
   page,
 }, testInfo) => {
+  test.skip(isMobile, "Phones have no sidebar; the page has its own button.");
   const suffix = createTestSuffix(testInfo);
   await signUp({
     email: `stores-add-${suffix}@example.com`,
@@ -482,7 +482,6 @@ test("the sidebar's add button reopens the connect drawer after it was closed", 
   await page.goto("/stores");
   const drawer = page.getByRole("dialog", { name: "Connect store" });
   for (const attempt of [1, 2]) {
-    await openShellNavigation(page);
     const header = page.locator(".group\\/head:visible", { hasText: "Stores" });
     await header.hover();
     await header.getByRole("link", { name: "Connect a store" }).click();

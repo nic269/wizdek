@@ -1,6 +1,12 @@
 import type { ComponentType, ReactNode } from "react";
 import { cn } from "../lib/cn";
-import { TAB_BUTTON, TAB_TRACK, TabThumb } from "./segmented-control";
+import {
+  PHONE_TRACK,
+  TAB_BUTTON,
+  TAB_TRACK,
+  TabScroll,
+  TabThumb,
+} from "./segmented-control";
 
 export interface NavTab {
   count?: number | string | undefined;
@@ -39,58 +45,60 @@ export const NavTabs = ({
   /** Kept for callers; every variant is the same tab group now. */
   variant?: "header" | "page" | "segmented";
 }) => (
-  <nav
-    aria-label={ariaLabel}
-    className={cn(TAB_TRACK, "self-start", className)}
-  >
-    <TabThumb
-      count={tabs.length}
-      index={tabs.findIndex((tab) => tab.current)}
-    />
-    {tabs.map((tab) => {
-      const content = (
-        <>
-          {tab.label}
-          {tab.count === undefined ? null : (
-            <span className="text-wz-fg-4 text-[12px] font-normal tabular-nums">
-              {tab.count}
-            </span>
-          )}
-        </>
-      );
-      const current = tab.current ? ("page" as const) : undefined;
-      if (tab.href) {
-        return Link ? (
-          <Link
-            aria-current={current}
-            className={TAB}
-            href={tab.href}
-            key={tab.key}
-          >
-            {content}
-          </Link>
-        ) : (
-          <a
-            aria-current={current}
-            className={TAB}
-            href={tab.href}
-            key={tab.key}
-          >
-            {content}
-          </a>
+  <TabScroll>
+    <nav
+      aria-label={ariaLabel}
+      className={cn(TAB_TRACK, "self-start", PHONE_TRACK, className)}
+    >
+      <TabThumb
+        count={tabs.length}
+        index={tabs.findIndex((tab) => tab.current)}
+      />
+      {tabs.map((tab) => {
+        const content = (
+          <>
+            {tab.label}
+            {tab.count === undefined ? null : (
+              <span className="text-wz-fg-4 text-[12px] font-normal tabular-nums">
+                {tab.count}
+              </span>
+            )}
+          </>
         );
-      }
-      return (
-        <button
-          aria-current={current}
-          className={TAB}
-          key={tab.key}
-          onClick={tab.onSelect}
-          type="button"
-        >
-          {content}
-        </button>
-      );
-    })}
-  </nav>
+        const current = tab.current ? ("page" as const) : undefined;
+        if (tab.href) {
+          return Link ? (
+            <Link
+              aria-current={current}
+              className={TAB}
+              href={tab.href}
+              key={tab.key}
+            >
+              {content}
+            </Link>
+          ) : (
+            <a
+              aria-current={current}
+              className={TAB}
+              href={tab.href}
+              key={tab.key}
+            >
+              {content}
+            </a>
+          );
+        }
+        return (
+          <button
+            aria-current={current}
+            className={TAB}
+            key={tab.key}
+            onClick={tab.onSelect}
+            type="button"
+          >
+            {content}
+          </button>
+        );
+      })}
+    </nav>
+  </TabScroll>
 );

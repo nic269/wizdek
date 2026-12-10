@@ -3,6 +3,8 @@
 import { getApiErrorMessage } from "@repo/api/client";
 import {
   Button,
+  CardChevron,
+  CardList,
   ChevronRight,
   cn,
   KeyRound,
@@ -14,6 +16,7 @@ import {
   SquareCode,
   StateCard,
   TriangleAlert,
+  usePhone,
 } from "@repo/design-system";
 import { RUNTIME_LABELS } from "@repo/functions/definition";
 import Link from "next/link";
@@ -31,8 +34,9 @@ import { GlobalSettingsDrawer } from "./global-settings-drawer";
 import { NewFunctionDrawer } from "./new-function-drawer";
 import { FunctionsNotEnabled, RunnerUnreachable } from "./not-enabled";
 
+// Below 1280px the "updated" column goes.
 const GRID =
-  "grid grid-cols-[minmax(0,2fr)_170px_minmax(0,1.3fr)_minmax(0,1fr)_60px] gap-3";
+  "grid grid-cols-[minmax(0,2fr)_170px_minmax(0,1.3fr)_minmax(0,1fr)_60px] gap-3 max-xl:grid-cols-[minmax(0,2fr)_auto_minmax(0,1.3fr)_24px]";
 
 const DESCRIPTION =
   "Write a script with a main function, fill in its parameters and run it — like checking an API response or fixing a batch of records.";
@@ -110,7 +114,7 @@ const FunctionRow = ({ fn }: { fn: FunctionListItem }) => {
         <span className={cn("size-[7px] flex-none rounded-full", tone.dot)} />
         <span className="truncate">{last.text}</span>
       </span>
-      <span className="text-wz-fg-4 truncate text-[13px]">
+      <span className="text-wz-fg-4 truncate text-[13px] max-xl:hidden">
         {updatedLine(fn)}
       </span>
       <span className="text-wz-fg-4 flex justify-end [&_svg]:size-4">
@@ -194,6 +198,54 @@ const Body = ({
       </StateCard>
     );
   }
+  return <FunctionsTable all={all} />;
+};
+
+/** A function on phones: name, description, runtime and last run. */
+const FunctionCard = ({ fn }: { fn: FunctionListItem }) => {
+  const last = lastRunLine(fn.lastRun);
+  const tone = TONES[last.tone];
+  return (
+    <li>
+      <Link
+        className="border-wz-line-2 text-wz-fg flex items-start gap-2.5 rounded-[12px] border py-3 pr-2 pl-3 no-underline"
+        data-testid={`function-row-${fn.id}`}
+        href={`/functions/${fn.id}`}
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate font-mono text-[13.5px] font-medium">
+            {fn.name}
+          </span>
+          <span className="text-wz-fg-3 text-[13px]">
+            {fn.description || "No description"}
+          </span>
+          <span className="text-wz-fg-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
+            {RUNTIME_LABELS[fn.runtime]}
+            <span className={cn("inline-flex items-center gap-1.5", tone.text)}>
+              <span
+                className={cn("size-1.5 flex-none rounded-full", tone.dot)}
+              />
+              {last.text}
+            </span>
+          </span>
+        </span>
+        <CardChevron className="mt-0.5" />
+      </Link>
+    </li>
+  );
+};
+
+const FunctionsTable = ({ all }: { all: FunctionListItem[] }) => {
+  const phone = usePhone();
+  if (phone) {
+    return (
+      <CardList aria-label="Functions">
+        {all.map((fn) => (
+          <FunctionCard fn={fn} key={fn.id} />
+        ))}
+      </CardList>
+    );
+  }
   return (
     <section
       aria-label="Functions"
@@ -203,7 +255,7 @@ const Body = ({
         <span>Function</span>
         <span>Runtime</span>
         <span>Last run</span>
-        <span>Updated</span>
+        <span className="max-xl:hidden">Updated</span>
         <span />
       </div>
       {all.map((fn) => (

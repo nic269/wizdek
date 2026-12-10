@@ -134,6 +134,7 @@ export function BackupsDock({
           disabled={completed.length === 0}
           label={downloadLabel}
           onClick={() => downloadAll(completed)}
+          shortLabel="Download"
         >
           <Download />
         </DockButton>
@@ -141,6 +142,7 @@ export function BackupsDock({
           disabled={completed.length === 0}
           label={copied ? "Copied" : "Copy restore command"}
           onClick={copyRestore}
+          shortLabel="Copy"
         >
           {copied ? <Check /> : <Copy />}
         </DockButton>

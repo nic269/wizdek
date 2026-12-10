@@ -341,6 +341,7 @@ function EditorDock({
           setPanel(panel === "palette" ? closedPalette : "palette")
         }
         pressed={panel === "palette"}
+        shortLabel="Add"
       >
         <Plus />
       </DockButton>
@@ -356,6 +357,7 @@ function EditorDock({
         label="Version history"
         onClick={() => setPanel(panel === "vers" ? null : "vers")}
         pressed={panel === "vers"}
+        shortLabel="History"
       >
         <History />
       </DockButton>

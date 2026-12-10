@@ -4,9 +4,12 @@ import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   Archive,
   Button,
+  CardChevron,
+  CardList,
   cn,
   Ellipsis,
   Input,
+  ListCard,
   LoaderCircle,
   PageFrame,
   PageTitle,
@@ -17,6 +20,7 @@ import {
   StateCard,
   TriangleAlert,
   toast,
+  usePhone,
   Workflow,
 } from "@repo/design-system";
 import {
@@ -50,9 +54,10 @@ import {
 } from "./flow-labels";
 import { nodeIcon } from "./node-visuals";
 
-// Wide enough that no column is crushed; narrow screens scroll the list sideways.
+// Wide enough that no column is crushed. Below 1280px the "updated" column
+// goes and the list fits; phones show cards instead.
 const GRID =
-  "grid min-w-[760px] grid-cols-[minmax(0,2.2fr)_150px_minmax(0,1.5fr)_minmax(0,1.1fr)_120px] gap-3";
+  "grid grid-cols-[minmax(0,2.2fr)_150px_minmax(0,1.5fr)_minmax(0,1.1fr)_120px] gap-3 xl:min-w-[760px] max-xl:grid-cols-[minmax(0,2fr)_auto_minmax(0,1.3fr)_auto]";
 const FLASH_MS = 1600;
 
 type Filter = "ALL" | FlowState;
@@ -285,6 +290,7 @@ function FlowRow({
   onArchive,
   onRenamed,
   onRestore,
+  phone,
 }: {
   canManage: boolean;
   flash: boolean;
@@ -292,12 +298,106 @@ function FlowRow({
   onArchive: () => void;
   onRenamed: () => void;
   onRestore: () => void;
+  /** Phones show the flow as a card that opens it. */
+  phone: boolean;
 }) {
   const [renaming, setRenaming] = useState(false);
   const state = flowState(flow);
   const pill = STATE_PILLS[state];
   const last = lastRunLine(flow);
   const tone = LAST_RUN_TONES[last.tone];
+  const rename = (
+    <RenameField
+      flow={flow}
+      onDone={(renamed) => {
+        setRenaming(false);
+        if (renamed) {
+          onRenamed();
+        }
+      }}
+    />
+  );
+  const icon = (
+    <span className="bg-wz-raised border-wz-border text-wz-accent-3 grid size-[30px] flex-none place-items-center rounded-[8px] border max-sm:size-8 [&_svg]:size-[15px]">
+      {nodeIcon(flow.triggerType ?? "trigger.manual")}
+    </span>
+  );
+  const name = (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate font-medium">{flow.name}</span>
+      <span className="text-wz-fg-4 truncate text-[12.5px]">
+        {triggerLine(flow)} · {stepsLabel(flow)}
+      </span>
+    </span>
+  );
+  const statePill = (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center gap-[5px] rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
+        pill.pill
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", pill.dot)} />
+      {flowStateLabel(flow)}
+    </span>
+  );
+  const lastRun = (
+    <span
+      className={cn("flex min-w-0 items-center gap-2 text-[13px]", tone.text)}
+    >
+      <span
+        className={cn(
+          "size-[7px] flex-none rounded-full",
+          tone.dot,
+          last.pulse && "wz-pulse"
+        )}
+      />
+      <span className="truncate">{last.text}</span>
+    </span>
+  );
+  const menu = canManage ? (
+    <FlowMenu
+      archived={state === "ARCHIVED"}
+      flow={flow}
+      onArchive={onArchive}
+      onRename={() => setRenaming(true)}
+      onRestore={onRestore}
+    />
+  ) : null;
+  if (phone) {
+    return (
+      <ListCard
+        className={cn(
+          "gap-2 py-3 pr-2 pl-3",
+          state === "ARCHIVED" && "opacity-70",
+          flash && "wz-flash"
+        )}
+        data-testid={`flow-row-${flow.id}`}
+      >
+        {renaming ? (
+          rename
+        ) : (
+          <span className="flex items-center gap-2.5">
+            <Link
+              className="text-wz-fg flex min-w-0 flex-1 items-center gap-2.5 no-underline"
+              href={`/flows/${flow.id}`}
+            >
+              {icon}
+              {name}
+            </Link>
+            {menu ?? <CardChevron />}
+          </span>
+        )}
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pl-[42px] text-[12.5px]">
+          {statePill}
+          {lastRun}
+        </span>
+        <span className="text-wz-fg-4 truncate pl-[42px] text-[12px]">
+          {updatedLine(flow)}
+        </span>
+      </ListCard>
+    );
+  }
   return (
     <div
       className={cn(
@@ -309,112 +409,153 @@ function FlowRow({
       data-testid={`flow-row-${flow.id}`}
     >
       {renaming ? (
-        <RenameField
-          flow={flow}
-          onDone={(renamed) => {
-            setRenaming(false);
-            if (renamed) {
-              onRenamed();
-            }
-          }}
-        />
+        rename
       ) : (
         <Link
           className="text-wz-fg hover:bg-wz-hover focus-visible:ring-wz-accent -ml-2 flex min-w-0 items-center gap-3 rounded-[8px] px-2 py-1.5 no-underline outline-none focus-visible:ring-2"
           href={`/flows/${flow.id}`}
         >
-          <span className="bg-wz-raised border-wz-border text-wz-accent-3 grid size-[30px] flex-none place-items-center rounded-[8px] border [&_svg]:size-[15px]">
-            {nodeIcon(flow.triggerType ?? "trigger.manual")}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate font-medium">{flow.name}</span>
-            <span className="text-wz-fg-4 truncate text-[12.5px]">
-              {triggerLine(flow)} · {stepsLabel(flow)}
-            </span>
-          </span>
+          {icon}
+          {name}
         </Link>
       )}
-      <span>
-        <span
-          className={cn(
-            "inline-flex h-5 items-center gap-[5px] rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
-            pill.pill
-          )}
-        >
-          <span className={cn("size-1.5 rounded-full", pill.dot)} />
-          {flowStateLabel(flow)}
-        </span>
-      </span>
-      <span
-        className={cn("flex min-w-0 items-center gap-2 text-[13px]", tone.text)}
-      >
-        <span
-          className={cn(
-            "size-[7px] flex-none rounded-full",
-            tone.dot,
-            last.pulse && "wz-pulse"
-          )}
-        />
-        <span className="truncate">{last.text}</span>
-      </span>
-      <span className="text-wz-fg-4 truncate text-[13px]">
+      <span>{statePill}</span>
+      {lastRun}
+      <span className="text-wz-fg-4 truncate text-[13px] max-xl:hidden">
         {updatedLine(flow)}
       </span>
       <span className="flex justify-end gap-1.5">
         <Button
           aria-label={`Runs of ${flow.name}`}
-          className="h-7 px-2.5 text-[12.5px]"
           nativeButton={false}
           render={<Link href={`/flows/${flow.id}/runs`} />}
+          size="sm"
           variant="secondary"
         >
           Runs
         </Button>
-        {canManage ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  aria-label={`More actions for ${flow.name}`}
-                  className="size-7 p-0"
-                  variant="ghost"
-                />
-              }
-            >
-              <Ellipsis aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="bg-wz-raised border-wz-border w-[180px] rounded-[12px] border p-1 shadow-[0_16px_40px_color-mix(in_srgb,var(--wz-shadow)_50%,transparent)]"
-            >
-              <DropdownMenuItem
-                className={MENU_ITEM}
-                onClick={() => setRenaming(true)}
-              >
-                <PencilLine aria-hidden="true" />
-                Rename
-              </DropdownMenuItem>
-              {state === "ARCHIVED" ? (
-                <DropdownMenuItem className={MENU_ITEM} onClick={onRestore}>
-                  <RotateCcw aria-hidden="true" />
-                  Restore
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  className={cn(MENU_ITEM, "text-wz-red-3 focus:text-wz-red-3")}
-                  onClick={onArchive}
-                >
-                  <Archive aria-hidden="true" />
-                  Archive
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        {menu}
       </span>
     </div>
   );
 }
+
+/** Rename, and archive or restore, behind a "more" button. */
+const FlowMenu = ({
+  archived,
+  flow,
+  onArchive,
+  onRename,
+  onRestore,
+}: {
+  archived: boolean;
+  flow: FlowListItem;
+  onArchive: () => void;
+  onRename: () => void;
+  onRestore: () => void;
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger
+      render={
+        <Button
+          aria-label={`More actions for ${flow.name}`}
+          className="flex-none"
+          size="icon-sm"
+          variant="ghost"
+        />
+      }
+    >
+      <Ellipsis aria-hidden="true" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent
+      align="end"
+      className="bg-wz-raised border-wz-border w-[180px] rounded-[12px] border p-1 shadow-[0_16px_40px_color-mix(in_srgb,var(--wz-shadow)_50%,transparent)]"
+    >
+      <DropdownMenuItem className={MENU_ITEM} onClick={onRename}>
+        <PencilLine aria-hidden="true" />
+        Rename
+      </DropdownMenuItem>
+      {archived ? (
+        <DropdownMenuItem className={MENU_ITEM} onClick={onRestore}>
+          <RotateCcw aria-hidden="true" />
+          Restore
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem
+          className={cn(MENU_ITEM, "text-wz-red-3 focus:text-wz-red-3")}
+          onClick={onArchive}
+        >
+          <Archive aria-hidden="true" />
+          Archive
+        </DropdownMenuItem>
+      )}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
+
+/** The flows: cards on phones, a table elsewhere. */
+const FlowsList = ({
+  canManage,
+  emptyText,
+  flash,
+  flows,
+  onArchive,
+  onRenamed,
+  onRestore,
+}: {
+  canManage: boolean;
+  emptyText: string;
+  flash: string | null;
+  flows: readonly FlowListItem[];
+  onArchive: (flow: FlowListItem) => void;
+  onRenamed: (flow: FlowListItem) => void;
+  onRestore: (flow: FlowListItem) => void;
+}) => {
+  const phone = usePhone();
+  const rows = flows.map((flow) => (
+    <FlowRow
+      canManage={canManage}
+      flash={flash === flow.id}
+      flow={flow}
+      key={flow.id}
+      onArchive={() => onArchive(flow)}
+      onRenamed={() => onRenamed(flow)}
+      onRestore={() => onRestore(flow)}
+      phone={phone}
+    />
+  ));
+  if (phone) {
+    return flows.length === 0 ? (
+      <section aria-label="Flows">
+        <p className="text-wz-fg-4 m-0 py-6 text-center text-[13px]">
+          {emptyText}
+        </p>
+      </section>
+    ) : (
+      <CardList aria-label="Flows">{rows}</CardList>
+    );
+  }
+  return (
+    <section
+      aria-label="Flows"
+      className="bg-wz-panel border-wz-line-2 relative overflow-x-auto rounded-[12px] border"
+    >
+      <div className={cn(GRID, "text-wz-fg-4 px-4 py-2.5 text-[12px]")}>
+        <span>Flow</span>
+        <span>Status</span>
+        <span>Last run</span>
+        <span className="max-xl:hidden">Updated</span>
+        <span />
+      </div>
+      {rows}
+      {flows.length === 0 ? (
+        <div className="border-wz-line-1 text-wz-fg-4 border-t px-4 py-[18px]">
+          {emptyText}
+        </div>
+      ) : null}
+    </section>
+  );
+};
 
 const Frame = ({ children }: { children: ReactNode }) => (
   <PageFrame>{children}</PageFrame>
@@ -591,7 +732,7 @@ export function FlowsPanel() {
   return (
     <Frame>
       {title}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
         <SegmentedControl
           aria-label="Flow status"
           onValueChange={setFilter}
@@ -602,45 +743,28 @@ export function FlowsPanel() {
           }))}
           value={filter}
         />
-        <span className="flex-1" />
-        <span className="text-wz-fg-4 text-[13px]">
+        <span className="flex-1 max-sm:hidden" />
+        <span className="text-wz-fg-4 text-[13px] max-sm:text-[12px]">
           Running flows keep running when you archive them.
         </span>
       </div>
-      <section
-        aria-label="Flows"
-        className="bg-wz-panel border-wz-line-2 overflow-x-auto rounded-[12px] border"
-      >
-        <div className={cn(GRID, "text-wz-fg-4 px-4 py-2.5 text-[12px]")}>
-          <span>Flow</span>
-          <span>Status</span>
-          <span>Last run</span>
-          <span>Updated</span>
-          <span />
-        </div>
-        {shown.map((flow) => (
-          <FlowRow
-            canManage={canManage}
-            flash={flash === flow.id}
-            flow={flow}
-            key={flow.id}
-            onArchive={() => {
-              archive(flow).catch(() => undefined);
-            }}
-            onRenamed={() => light(flow.id)}
-            onRestore={() => {
-              restore(flow).catch(() => undefined);
-            }}
-          />
-        ))}
-        {shown.length === 0 ? (
-          <div className="border-wz-line-1 text-wz-fg-4 border-t px-4 py-[18px]">
-            {filter === "ARCHIVED"
-              ? "No archived flows."
-              : "No flows in this view."}
-          </div>
-        ) : null}
-      </section>
+      <FlowsList
+        canManage={canManage}
+        emptyText={
+          filter === "ARCHIVED"
+            ? "No archived flows."
+            : "No flows in this view."
+        }
+        flash={flash}
+        flows={shown}
+        onArchive={(flow) => {
+          archive(flow).catch(() => undefined);
+        }}
+        onRenamed={(flow) => light(flow.id)}
+        onRestore={(flow) => {
+          restore(flow).catch(() => undefined);
+        }}
+      />
     </Frame>
   );
 }

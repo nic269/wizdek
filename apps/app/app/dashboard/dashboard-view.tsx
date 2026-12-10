@@ -4,6 +4,7 @@ import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   ActionButton,
   Braces,
+  CardChevron,
   Check,
   ChevronRight,
   CircleCheck,
@@ -15,6 +16,7 @@ import {
   SquareCode,
   Store as StoreIcon,
   useAction,
+  usePhone,
   Workflow,
 } from "@repo/design-system";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,8 +56,9 @@ const SECONDARY =
   "border-wz-border bg-wz-surface text-wz-fg hover:border-wz-border-3 hover:bg-wz-hover";
 const PRIMARY =
   "border-wz-pri bg-wz-pri text-wz-on-pri hover:border-wz-pri-hover hover:bg-wz-pri-hover";
+// Below 1280px the kind and duration columns go.
 const RUN_GRID =
-  "grid grid-cols-[minmax(0,2fr)_90px_minmax(0,1.2fr)_minmax(0,1.4fr)_90px_80px] gap-3";
+  "grid grid-cols-[minmax(0,2fr)_90px_minmax(0,1.2fr)_minmax(0,1.4fr)_90px_80px] gap-3 max-xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_90px]";
 const RECENT_RUNS = 5;
 
 const COUNT_WORDS = ["No steps", "One step", "Two steps", "Three steps"];
@@ -614,79 +617,124 @@ const functionRow = (run: FunctionRun): RunRow => {
   };
 };
 
-const RecentRuns = ({ rows }: { rows: RunRow[] }) => (
-  <section aria-labelledby="runs-title" className={cn(CARD, "overflow-hidden")}>
-    <div className="flex items-center gap-2.5 px-4 py-3.5">
-      <h2 className={cn(H2, "flex-1")} id="runs-title">
-        Recent runs
-      </h2>
-      <Link
-        className="text-wz-accent-2 hover:text-wz-accent-3 text-[13px]"
-        href="/flows"
-      >
-        All flows
-      </Link>
-    </div>
-    <div className="overflow-x-auto">
-      <div className="min-w-[720px]">
-        <div className={cn(RUN_GRID, "text-wz-fg-4 px-4 pb-2 text-[12px]")}>
-          <span>Name</span>
-          <span>Kind</span>
-          <span>Store</span>
-          <span>Status</span>
-          <span>Started</span>
-          <span className="text-right">Duration</span>
-        </div>
-        {rows.map((row) => (
-          <Link
-            className={cn(
-              ROW,
-              NAV,
-              RUN_GRID,
-              "text-wz-fg h-[46px] items-center px-4"
-            )}
-            href={row.href}
-            key={row.id}
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-[7px] flex-none rounded-full",
-                  DOTS[row.dot]
-                )}
-              />
-              <span className="truncate font-medium">{row.name}</span>
-            </span>
-            <span className="text-wz-fg-4 text-[12px]">{row.kind}</span>
-            <span className="text-wz-fg-3 truncate text-[13px]">
-              {row.store}
-            </span>
-            <span
-              className={cn(
-                "truncate text-[13px] tabular-nums",
-                STATUS_TONES[row.statusTone]
-              )}
-            >
-              {row.status}
-            </span>
-            <span className="text-wz-fg-4 text-[13px]">
-              {formatRelative(row.createdAt)}
-            </span>
-            <span className="text-wz-fg-4 text-right text-[13px] tabular-nums">
-              {row.duration}
-            </span>
-          </Link>
-        ))}
-        {rows.length === 0 ? (
-          <div className={cn(ROW, "text-wz-fg-3 p-4")}>
-            No runs yet. Runs of flows and functions show up here.
-          </div>
-        ) : null}
-      </div>
-    </div>
-  </section>
+/** A recent run on phones: name, kind and status under it, when, chevron. */
+const RecentRunLine = ({ row }: { row: RunRow }) => (
+  <Link
+    className={cn(
+      ROW,
+      NAV,
+      "text-wz-fg flex min-h-[52px] items-center gap-3 px-3 py-2"
+    )}
+    href={row.href}
+  >
+    <span
+      aria-hidden="true"
+      className={cn("size-2 flex-none rounded-full", DOTS[row.dot])}
+    />
+    <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+      <span className="truncate font-medium">{row.name}</span>
+      <span className="text-wz-fg-4 truncate text-[12.5px]">
+        {row.kind} ·{" "}
+        <span className={STATUS_TONES[row.statusTone]}>{row.status}</span>
+        {row.store === "—" ? null : ` · ${row.store}`}
+      </span>
+    </span>
+    <span className="text-wz-fg-4 flex-none text-[12.5px] tabular-nums">
+      {formatRelative(row.createdAt)}
+    </span>
+    <CardChevron />
+  </Link>
 );
+
+const RecentRuns = ({ rows }: { rows: RunRow[] }) => {
+  const phone = usePhone();
+  return (
+    <section
+      aria-labelledby="runs-title"
+      className={cn(CARD, "overflow-hidden")}
+    >
+      <div className="flex items-center gap-2.5 px-4 py-3.5">
+        <h2 className={cn(H2, "flex-1")} id="runs-title">
+          Recent runs
+        </h2>
+        <Link
+          className="text-wz-accent-2 hover:text-wz-accent-3 text-[13px]"
+          href="/flows"
+        >
+          All flows
+        </Link>
+      </div>
+      {phone ? (
+        <div>
+          {rows.map((row) => (
+            <RecentRunLine key={row.id} row={row} />
+          ))}
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <div className="xl:min-w-[720px]">
+            <div className={cn(RUN_GRID, "text-wz-fg-4 px-4 pb-2 text-[12px]")}>
+              <span>Name</span>
+              <span className="max-xl:hidden">Kind</span>
+              <span>Store</span>
+              <span>Status</span>
+              <span>Started</span>
+              <span className="text-right max-xl:hidden">Duration</span>
+            </div>
+            {rows.map((row) => (
+              <Link
+                className={cn(
+                  ROW,
+                  NAV,
+                  RUN_GRID,
+                  "text-wz-fg h-[46px] items-center px-4"
+                )}
+                href={row.href}
+                key={row.id}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-[7px] flex-none rounded-full",
+                      DOTS[row.dot]
+                    )}
+                  />
+                  <span className="truncate font-medium">{row.name}</span>
+                </span>
+                <span className="text-wz-fg-4 text-[12px] max-xl:hidden">
+                  {row.kind}
+                </span>
+                <span className="text-wz-fg-3 truncate text-[13px]">
+                  {row.store}
+                </span>
+                <span
+                  className={cn(
+                    "truncate text-[13px] tabular-nums",
+                    STATUS_TONES[row.statusTone]
+                  )}
+                >
+                  {row.status}
+                </span>
+                <span className="text-wz-fg-4 text-[13px]">
+                  {formatRelative(row.createdAt)}
+                </span>
+                <span className="text-wz-fg-4 text-right text-[13px] tabular-nums max-xl:hidden">
+                  {row.duration}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      {rows.length === 0 ? (
+        <div className={cn(ROW, "text-wz-fg-3 p-4")}>
+          No runs yet. Runs of flows and functions show up here.
+        </div>
+      ) : null}
+    </section>
+  );
+};
 
 /* ---------------------------------------------------------------- page */
 

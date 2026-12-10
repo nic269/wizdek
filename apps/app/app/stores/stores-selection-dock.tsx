@@ -217,6 +217,7 @@ export function StoresSelectionDock({
               report("Checked", await forEachStore(stores, checkStore));
             })
           }
+          shortLabel="Check"
         >
           <Activity />
         </DockButton>
@@ -225,6 +226,7 @@ export function StoresSelectionDock({
           label="Set API version"
           onClick={() => setPanel(panel === "version" ? null : "version")}
           pressed={panel === "version"}
+          shortLabel="Version"
         >
           <Layers />
         </DockButton>
@@ -236,6 +238,7 @@ export function StoresSelectionDock({
               description: file,
             });
           }}
+          shortLabel="Export"
         >
           <Download />
         </DockButton>

@@ -1,6 +1,6 @@
 import { appConfig } from "@repo/config";
 import { DesignSystemProvider } from "@repo/design-system";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { ActiveOrganizationProvider } from "./lib/active-organization";
 import { Providers } from "./providers";
@@ -14,6 +14,10 @@ export const metadata: Metadata = {
   },
   title: { default: appConfig.name, template: `%s · ${appConfig.shortName}` },
 };
+
+// The page runs under the iPhone home indicator, and the bottom bar pads
+// itself by the safe-area inset.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

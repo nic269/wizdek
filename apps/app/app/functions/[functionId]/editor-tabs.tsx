@@ -47,7 +47,7 @@ export function EditorTabs({ editor }: { editor: FunctionEditor }) {
             </button>
             <button
               aria-label={`Close ${path}`}
-              className="text-wz-fg-4 hover:bg-wz-hover hover:text-wz-fg mr-1.5 grid size-5 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[active=true]:opacity-100"
+              className="text-wz-fg-4 hover:bg-wz-hover hover:text-wz-fg mr-1.5 grid size-5 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[active=true]:opacity-100 [@media(hover:none)]:opacity-100"
               data-active={isActive}
               onClick={() => editor.close(path)}
               type="button"

@@ -45,6 +45,45 @@ const UserTile = () => (
   </span>
 );
 
+/** Dark, Light or System, with labels, for the phone's account sheet. */
+const SheetThemeRow = () => {
+  const { setTheme, theme } = useTheme();
+  const index = Math.max(
+    0,
+    THEMES.findIndex(({ id }) => id === (theme ?? "dark"))
+  );
+  return (
+    <div className="flex min-h-[52px] items-center gap-3 px-2.5">
+      <span className="flex-1">Theme</span>
+      <fieldset
+        aria-label="Theme"
+        className="border-wz-border bg-wz-inset relative m-0 inline-grid min-w-0 auto-cols-[76px] grid-flow-col rounded-[10px] border p-0.5"
+      >
+        <span
+          aria-hidden="true"
+          className="wz-thumb bg-wz-thumb absolute top-0.5 bottom-0.5 left-0.5 w-[76px] rounded-[8px] shadow-[inset_0_0_0_1px_var(--wz-thumb-ring)]"
+          style={{ transform: `translateX(${index * 100}%)` }}
+        />
+        {THEMES.map((option, position) => (
+          <button
+            aria-pressed={position === index}
+            className={cn(
+              "focus-visible:ring-wz-accent relative inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border-0 bg-transparent p-0 text-[12.5px] outline-none focus-visible:ring-2 [&_svg]:size-3.5 [&_svg]:stroke-[1.75]",
+              position === index ? "text-wz-fg" : "text-wz-fg-4"
+            )}
+            key={option.id}
+            onClick={() => setTheme(option.id)}
+            type="button"
+          >
+            {option.icon}
+            {option.label}
+          </button>
+        ))}
+      </fieldset>
+    </div>
+  );
+};
+
 /** Dark, Light or System, as a segmented control with a sliding thumb. */
 const ThemeRow = () => {
   const { setTheme, theme } = useTheme();
@@ -121,6 +160,41 @@ export const AccountMenu = ({
     // A full navigation drops every cached query of the signed-out user.
     window.location.assign("/sign-in");
   };
+
+  if (placement === "bar") {
+    return null;
+  }
+
+  if (placement === "sheet") {
+    return (
+      <div className="flex flex-col">
+        <div className="flex h-14 items-center gap-3 px-2.5">
+          <span
+            aria-hidden="true"
+            className="border-wz-border bg-wz-raised text-wz-fg-2 grid size-8 flex-none place-items-center rounded-[8px] border"
+          >
+            <User className="size-4 stroke-[1.75]" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+            <span className="truncate font-medium">{name}</span>
+            <span className="text-wz-fg-4 truncate text-[12.5px]">{email}</span>
+          </span>
+        </div>
+        <SheetThemeRow />
+        <button
+          className="text-wz-fg hover:bg-wz-active focus-visible:bg-wz-active flex h-11 w-full items-center gap-3 rounded-[10px] border-0 bg-transparent px-2.5 text-left outline-none disabled:opacity-45"
+          disabled={isPending}
+          onClick={handleSignOut}
+          type="button"
+        >
+          <span className="text-wz-fg-3 grid w-8 place-items-center [&_svg]:size-[18px] [&_svg]:stroke-[1.75]">
+            <Power />
+          </span>
+          {isPending ? "Signing out…" : "Sign out"}
+        </button>
+      </div>
+    );
+  }
 
   const menu = (
     <PopoverContent

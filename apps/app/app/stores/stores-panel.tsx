@@ -10,10 +10,11 @@ import {
   ReadOnlyBanner,
   SearchInput,
   SegmentedControl,
-  SkeletonRows,
+  SelectModeButton,
   Store as StoreIcon,
   TriangleAlert,
   toast,
+  usePhone,
 } from "@repo/design-system";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -32,7 +33,7 @@ import {
   type Store,
 } from "./store-labels";
 import { reconnectAll, StoresSelectionDock } from "./stores-selection-dock";
-import { StoresTable } from "./stores-table";
+import { StoresList } from "./stores-table";
 import { StoresTabs } from "./stores-tabs";
 
 type Filter = "all" | "attention" | "DEV" | "PROD" | "STAGING";
@@ -223,6 +224,8 @@ const useFilters = (all: readonly Store[]) => {
 
 const useSelection = (all: readonly Store[]) => {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  // Phones show checkboxes only in select mode, started by "Select".
+  const [selecting, setSelecting] = useState(false);
   // Drop ids of stores that left the list, such as deleted ones.
   const present = new Set(
     all.filter(({ id }) => ids.has(id)).map(({ id }) => id)
@@ -251,8 +254,15 @@ const useSelection = (all: readonly Store[]) => {
       return next;
     });
   return {
-    clear: () => setIds(new Set()),
+    clear: () => {
+      setIds(new Set());
+      setSelecting(false);
+    },
     ids: present,
+    selectAll: (rows: readonly Store[]) =>
+      setIds(new Set(rows.map(({ id }) => id))),
+    selecting,
+    start: () => setSelecting(true),
     stores: all.filter(({ id }) => present.has(id)),
     toggle,
     toggleAll,
@@ -261,17 +271,29 @@ const useSelection = (all: readonly Store[]) => {
 
 const StoresToolbar = ({
   filters,
+  selection,
 }: {
   filters: ReturnType<typeof useFilters>;
+  /** On phones, the way into select mode; absent for read-only members. */
+  selection: ReturnType<typeof useSelection> | null;
 }) => (
-  <div className="flex flex-wrap items-center gap-2.5">
-    <SearchInput
-      aria-label="Search stores"
-      className="min-w-[200px] flex-[0_1_280px]"
-      onChange={(event) => filters.setQuery(event.target.value)}
-      placeholder="Search name or domain"
-      value={filters.query}
-    />
+  <div className="flex flex-wrap items-center gap-2.5 max-sm:gap-2">
+    <div className="flex min-w-[200px] flex-[0_1_280px] gap-2 max-sm:min-w-0 max-sm:flex-auto">
+      <SearchInput
+        aria-label="Search stores"
+        className="flex-1"
+        onChange={(event) => filters.setQuery(event.target.value)}
+        placeholder="Search name or domain"
+        value={filters.query}
+      />
+      {selection && filters.rows.length > 0 ? (
+        <SelectModeButton
+          onSelectAll={() => selection.selectAll(filters.rows)}
+          onStart={selection.start}
+          selecting={selection.selecting}
+        />
+      ) : null}
+    </div>
     <SegmentedControl
       aria-label="Show"
       onValueChange={filters.setFilter}
@@ -363,6 +385,7 @@ export function StoresPanel() {
   const all = stores.data ?? [];
   const filters = useFilters(all);
   const selection = useSelection(all);
+  const phone = usePhone();
   const { closeConnect, connectPreset, openConnect, openId, setOpen } =
     useStoresUrl();
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(new Set());
@@ -423,7 +446,12 @@ export function StoresPanel() {
         />
         <ReconnectBanner canManage={canManage} stores={toReconnect} />
 
-        {showTable ? <StoresToolbar filters={filters} /> : null}
+        {showTable ? (
+          <StoresToolbar
+            filters={filters}
+            selection={phone && canManage ? selection : null}
+          />
+        ) : null}
 
         {isEmpty ? (
           <EmptyStores
@@ -431,17 +459,12 @@ export function StoresPanel() {
             onConnect={() => openConnect({})}
           />
         ) : null}
-        {showTable && isLoading ? (
-          <SkeletonRows
-            columns="18px minmax(220px,2.4fr) 120px 180px 100px minmax(140px,1fr) 196px"
-            label="Loading stores"
-          />
-        ) : null}
-        {showTable && !isLoading ? (
-          <StoresTable
+        {showTable ? (
+          <StoresList
             canManage={canManage}
             emptyMessage={filters.emptyMessage}
             freshIds={freshIds}
+            loading={isLoading}
             onClearFilters={filters.clear}
             onConnectAgain={(store) => openConnect(presetFor(store))}
             onOpen={setOpen}
@@ -450,6 +473,7 @@ export function StoresPanel() {
             onToggleAll={() => selection.toggleAll(filters.rows)}
             rows={filters.rows}
             selected={selection.ids}
+            selecting={selection.selecting}
           />
         ) : null}
       </PageFrame>

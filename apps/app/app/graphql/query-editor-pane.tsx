@@ -96,7 +96,7 @@ function DocumentTabs() {
             {tabs.length > 1 ? (
               <button
                 aria-label={`Close ${name}`}
-                className="text-wz-fg-4 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent mr-1 grid size-[22px] place-items-center rounded-[5px] border-0 bg-transparent opacity-0 outline-none group-hover/tab:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
+                className="text-wz-fg-4 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent mr-1 grid size-[22px] place-items-center rounded-[5px] border-0 bg-transparent opacity-0 outline-none group-hover/tab:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 [@media(hover:none)]:opacity-100"
                 onClick={() => closeTab(index)}
                 type="button"
               >

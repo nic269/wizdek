@@ -48,7 +48,7 @@ test("a merchant manages product metafield definitions across stores", async ({
 }, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile",
-    "The definitions table is a desktop tool."
+    "Walks the desktop table's row actions; phones list definitions as cards."
   );
   const suffix = createTestSuffix(testInfo);
   // Every store on the fake server shares its definitions, so keys are unique per run.
@@ -197,4 +197,60 @@ test("a merchant manages product metafield definitions across stores", async ({
   ).toBeVisible();
 
   expect(errors).toEqual([]);
+});
+
+test("on a phone a definition is edited and deleted from its card's drawer", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "mobile",
+    "Phones list definitions as cards; the table has its own row actions."
+  );
+  const suffix = createTestSuffix(testInfo);
+  const namespace = `e2e_${suffix.replace(NOT_DIGIT, "")}`;
+  await signUp({
+    email: `metafields-phone-${suffix}@example.com`,
+    name: "Metafield Phone",
+    page,
+  });
+  await createOrganization({ name: `Metafield Phone ${suffix}`, page });
+  await connectStoreWithToken({
+    accessToken: E2E_SHOPIFY_ACCESS_TOKEN,
+    page,
+    shopDomain: `mf-phone-${suffix}.myshopify.com`.toLowerCase(),
+  });
+  await page.goto("/shopify/metafields");
+  await page.getByRole("button", { name: USE_STORE }).click();
+  await expect(page).toHaveURL(PRODUCT_RESOURCE);
+
+  await page
+    .getByRole("button", { name: "Create definitions" })
+    .first()
+    .click();
+  await fillRow(page, 1, "Fabric", `${namespace}.fabric`);
+  await page
+    .getByRole("dialog", { name: "Create products definitions" })
+    .getByRole("button", { exact: true, name: "Create definition" })
+    .click();
+  const card = page.getByTestId(`definition-${namespace}.fabric`);
+  await expect(card).toBeVisible();
+  await seedValues(namespace, "fabric", 2);
+  await page.getByRole("button", { name: "Refresh definitions" }).click();
+  await expect(card).toContainText("2 values");
+
+  await card.getByRole("button", { name: "Edit Fabric" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit Fabric" });
+  await edit.getByRole("button", { exact: true, name: "Delete" }).click();
+  await expect(edit.getByRole("alert")).toContainText(
+    "2 products have a value"
+  );
+  await edit.getByRole("button", { name: "Keep" }).click();
+  await expect(edit.getByRole("alert")).toHaveCount(0);
+  await edit.getByRole("button", { exact: true, name: "Delete" }).click();
+  await edit.getByRole("button", { name: "Delete with values" }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(
+    page.getByText(`${namespace}.fabric deleted`, { exact: true })
+  ).toBeVisible();
+  await expect(card).toHaveCount(0);
 });

@@ -247,7 +247,9 @@ export function ConnectionSection({
   onChecked,
   onEdit,
   onSelectionChange,
+  onStartSelecting,
   selected,
+  selecting,
 }: {
   canBackup: boolean;
   canManage: boolean;
@@ -255,7 +257,9 @@ export function ConnectionSection({
   onChecked: (connection: DatabaseConnection) => void;
   onEdit: () => void;
   onSelectionChange: (ids: ReadonlySet<string>) => void;
+  onStartSelecting: () => void;
   selected: ReadonlySet<string>;
+  selecting: boolean;
 }) {
   const backups = useConnectionBackups(connection.id);
   const history = backups.data?.data ?? [];
@@ -373,9 +377,12 @@ export function ConnectionSection({
             onSelectionChange(next);
             backups.refetch();
           }}
+          onStartSelecting={onStartSelecting}
           onToggle={toggle}
           onToggleAll={toggleAll}
           selected={selected}
+          selecting={selecting}
+          title="Backups"
         />
       ) : null}
     </section>

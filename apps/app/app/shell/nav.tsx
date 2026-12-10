@@ -107,6 +107,8 @@ export const shellSections = (
       groups: extra.groups,
       icon: section.icon,
       id: section.id,
+      // On phones the organization's pages sit in the account sheet.
+      inAccountSheet: section.id === "organization",
       label: section.label,
       emptyNote: extra.emptyNote,
       listTitle: extra.listTitle,
