@@ -306,7 +306,8 @@ export function FunctionsList() {
         actions={
           organizationId ? (
             <Button
-              className="h-8"
+              className="h-8 max-sm:hidden"
+              data-wide-only=""
               onClick={() => setIsSettingsOpen(true)}
               variant="secondary"
             >
@@ -320,12 +321,26 @@ export function FunctionsList() {
       <PageFrame>
         <PageTitle
           actions={
-            canManage ? (
-              <Button className="h-8" onClick={() => setIsCreateOpen(true)}>
-                <Plus aria-hidden="true" />
-                New function
-              </Button>
-            ) : null
+            <>
+              {/* Phones open the variables here; the header bar stays hidden. */}
+              {organizationId ? (
+                <Button
+                  aria-label="Global variables"
+                  className="sm:hidden"
+                  onClick={() => setIsSettingsOpen(true)}
+                  size="icon"
+                  variant="secondary"
+                >
+                  <KeyRound aria-hidden="true" />
+                </Button>
+              ) : null}
+              {canManage ? (
+                <Button className="h-8" onClick={() => setIsCreateOpen(true)}>
+                  <Plus aria-hidden="true" />
+                  New function
+                </Button>
+              ) : null}
+            </>
           }
           description={DESCRIPTION}
           title="Functions"

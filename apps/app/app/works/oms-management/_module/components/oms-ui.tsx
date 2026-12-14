@@ -50,8 +50,9 @@ export function Panel({
       )}
     >
       {title || description || action ? (
-        <div className="flex items-start gap-2.5 px-[18px] pt-[18px]">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-start gap-2.5 px-[18px] pt-[18px] max-sm:flex-wrap">
+          {/* On phones a wide action drops under the title instead of squeezing it. */}
+          <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:min-w-48">
             {title ? (
               <h2 className="m-0 text-[15px] font-semibold" id={headingId}>
                 {title}

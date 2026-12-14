@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { TriangleAlert } from "../icons";
+import { ChevronLeft, TriangleAlert } from "../icons";
 import { cn } from "../lib/cn";
 
 export type ShellRisk = "production" | "staging" | undefined;
@@ -67,40 +67,100 @@ const CrumbItem = ({
   );
 };
 
-/** The breadcrumb the shell header shows: "Group / Page / Detail". */
+/**
+ * The breadcrumb the shell header shows: "Group / Page / Detail". Phones show
+ * a back link to the nearest linked crumb and the current page; without one
+ * they show nothing, since the page title names the page. Marked
+ * `data-wide-only`, a part the phone header ignores when deciding to show.
+ */
 export const Crumbs = ({
   items,
   linkComponent: Link,
+  phoneBack = true,
 }: {
   items: readonly ShellCrumb[];
-  linkComponent?:
-    | ((props: {
-        children: ReactNode;
-        className?: string;
-        href: string;
-      }) => ReactNode)
-    | undefined;
-}) => (
-  <nav
-    aria-label="Breadcrumb"
-    className="text-wz-fg-4 flex min-w-0 items-center gap-2 text-[14px]"
-  >
-    {items.map((item, index) => {
-      const last = index === items.length - 1;
-      const key = `${index}-${typeof item.label === "string" ? item.label : ""}`;
-      return (
-        <Fragment key={key}>
-          {index > 0 ? (
-            <span aria-hidden="true" className="text-wz-faint">
-              /
-            </span>
-          ) : null}
-          <CrumbItem item={item} last={last} linkComponent={Link} />
-        </Fragment>
-      );
-    })}
-  </nav>
-);
+  linkComponent?: CrumbLink | undefined;
+  /** Off where the page itself offers the way back or across. */
+  phoneBack?: boolean | undefined;
+}) => {
+  const back = phoneBack
+    ? items
+        .slice(0, -1)
+        .reverse()
+        .find((item) => item.href)
+    : undefined;
+  const current = items.at(-1);
+  return (
+    <>
+      <nav
+        aria-label="Breadcrumb"
+        className="text-wz-fg-4 flex min-w-0 items-center gap-2 text-[14px] max-sm:hidden"
+        data-wide-only={back ? undefined : ""}
+      >
+        {items.map((item, index) => {
+          const last = index === items.length - 1;
+          const key = `${index}-${typeof item.label === "string" ? item.label : ""}`;
+          return (
+            <Fragment key={key}>
+              {index > 0 ? (
+                <span aria-hidden="true" className="text-wz-faint">
+                  /
+                </span>
+              ) : null}
+              <CrumbItem item={item} last={last} linkComponent={Link} />
+            </Fragment>
+          );
+        })}
+      </nav>
+      {back?.href && current ? (
+        <PhoneBack
+          href={back.href}
+          label={back.label}
+          linkComponent={Link}
+          title={current.label}
+        />
+      ) : null}
+    </>
+  );
+};
+
+/** "‹ Detail" on phones: back to the parent page, then where you are. */
+const PhoneBack = ({
+  href,
+  label,
+  linkComponent: Link,
+  title,
+}: {
+  href: string;
+  label: ReactNode;
+  linkComponent?: CrumbLink | undefined;
+  title: ReactNode;
+}) => {
+  const name = typeof label === "string" ? label : "the list";
+  const className =
+    "text-wz-fg hover:bg-wz-hover focus-visible:ring-wz-accent -ml-2 grid size-10 flex-none place-items-center rounded-[10px] outline-none focus-visible:ring-2";
+  const icon = (
+    <ChevronLeft aria-hidden="true" className="size-5 stroke-[1.75]" />
+  );
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-0.5 sm:hidden">
+      {Link ? (
+        <Link className={className} href={href}>
+          {icon}
+          <span className="sr-only">Back to {name}</span>
+        </Link>
+      ) : (
+        <a className={className} href={href}>
+          {icon}
+          <span className="sr-only">Back to {name}</span>
+        </a>
+      )}
+      <span className="min-w-0 truncate text-[15px] font-semibold">
+        {title}
+      </span>
+    </span>
+  );
+};
 
 /**
  * Puts page content into the shell header. The shell draws the bar; a page
@@ -116,6 +176,7 @@ export const ShellHeader = ({
   risk,
   productionNote,
   linkComponent,
+  phoneBack,
 }: {
   /** Replaces the breadcrumb the shell derives from the navigation. */
   crumbs?: readonly ShellCrumb[] | undefined;
@@ -129,6 +190,8 @@ export const ShellHeader = ({
   risk?: ShellRisk;
   /** The text of the production strip; shown when `risk` is production. */
   productionNote?: ReactNode | undefined;
+  /** Phones show a back link to the nearest linked crumb unless this is off. */
+  phoneBack?: boolean | undefined;
   linkComponent?:
     | ((props: {
         children: ReactNode;
@@ -153,7 +216,11 @@ export const ShellHeader = ({
     crumbs || lead ? (
       <>
         {crumbs?.length ? (
-          <Crumbs items={crumbs} linkComponent={linkComponent} />
+          <Crumbs
+            items={crumbs}
+            linkComponent={linkComponent}
+            phoneBack={phoneBack}
+          />
         ) : null}
         {lead}
       </>

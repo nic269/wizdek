@@ -297,6 +297,11 @@ function ManagementContent({
     catalog.data?.profiles.length
   );
   const tab = TAB_OF[section];
+  const refresh = () =>
+    refreshView(
+      client.invalidateQueries({}, { throwOnError: true }),
+      "OMS data"
+    );
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">
@@ -305,12 +310,7 @@ function ManagementContent({
           <HeaderActions
             dirty={dirty}
             onEdit={setEditing}
-            onRefresh={() =>
-              refreshView(
-                client.invalidateQueries({}, { throwOnError: true }),
-                "OMS data"
-              )
-            }
+            onRefresh={refresh}
             profile={profile}
           />
         }
@@ -344,6 +344,8 @@ function ManagementContent({
             : []),
         ]}
         linkComponent={ShellLink}
+        // Phones pick the connection in the page, under the title.
+        phoneBack={false}
       />
       <PageFrame>
         <PageTitle
@@ -357,6 +359,31 @@ function ManagementContent({
           description="Inspect workflow logs and manage site configuration for one OMS connection. Every change is recorded in the management audit log."
           title="OMS management"
         />
+        {profile ? (
+          <div className="flex items-center gap-1 sm:hidden">
+            <div className="min-w-0 flex-1">
+              <ConnectionSwitcher
+                canAdd={hasConnections}
+                field
+                onAdd={() => setEditing("new")}
+                onPick={(next) => {
+                  if (dirty && !confirmDiscard("Discard unsaved changes?")) {
+                    return;
+                  }
+                  navigate(section, next.id, true);
+                }}
+                profile={profile}
+                profiles={enabledProfiles}
+              />
+            </div>
+            <ConnectionButtons
+              dirty={dirty}
+              onEdit={setEditing}
+              onRefresh={refresh}
+              profile={profile}
+            />
+          </div>
+        ) : null}
         {profile ? (
           <SegmentedControl
             aria-label="OMS sections"
@@ -419,7 +446,12 @@ function TitleActions({
   profile: PublicProfile | undefined;
 }) {
   if (profile) {
-    return <EnvironmentPill long profile={profile} />;
+    // Phones show the environment on the connection field instead.
+    return (
+      <span className="max-sm:hidden">
+        <EnvironmentPill long profile={profile} />
+      </span>
+    );
   }
   if (!canAdd) {
     return null;
@@ -432,29 +464,43 @@ function TitleActions({
   );
 }
 
-/** The header's right side: the revision, connection settings and refresh. */
-function HeaderActions({
-  dirty,
-  onEdit,
-  onRefresh,
-  profile,
-}: {
+interface ConnectionButtonProps {
   dirty: boolean;
   onEdit: (profile: PublicProfile) => void;
   onRefresh: () => void;
   profile: PublicProfile | undefined;
-}) {
+}
+
+/**
+ * The header's right side: the revision, connection settings and refresh.
+ * Phones show them beside the connection field, so the header stays empty.
+ */
+function HeaderActions(props: ConnectionButtonProps) {
   return (
-    <>
-      {profile ? (
+    <span className="contents max-sm:hidden" data-wide-only="">
+      {props.profile ? (
         <span className="bg-wz-raised text-wz-fg-3 inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap tabular-nums">
-          revision {profile.revision}
+          revision {props.profile.revision}
         </span>
       ) : null}
+      <ConnectionButtons {...props} />
+    </span>
+  );
+}
+
+/** Connection settings and refresh, as icon buttons. */
+function ConnectionButtons({
+  dirty,
+  onEdit,
+  onRefresh,
+  profile,
+}: ConnectionButtonProps) {
+  return (
+    <>
       {profile?.capabilities.includes("profiles:edit") ? (
         <Button
           aria-label="Connection settings"
-          className="wz-tipb size-8"
+          className="wz-tipb size-8 max-sm:size-10"
           onClick={() => onEdit(profile)}
           size="icon"
           variant="ghost"
@@ -468,7 +514,7 @@ function HeaderActions({
             ? "Save or discard changes before refreshing"
             : "Refresh OMS data"
         }
-        className="wz-tipb wz-tip-end size-8"
+        className="wz-tipb wz-tip-end size-8 max-sm:size-10"
         disabled={dirty}
         onClick={onRefresh}
         size="icon"

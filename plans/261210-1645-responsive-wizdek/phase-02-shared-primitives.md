@@ -1,6 +1,6 @@
 # Phase 2 — Shared primitives
 
-Status: implemented 2026-12-10, not committed.
+Status: done 2026-12-10, committed in e377fb0.
 
 Boards: Main (control sizes, dock, toasts, production writes), PhoneStores (selection dock), PhoneConnect (drawer as a bottom sheet), PhoneGraphQL (editor dock), TabletStores (420px drawer).
 

@@ -1,6 +1,6 @@
 # Phase 1 — Responsive shell
 
-Status: implemented 2026-12-10, not committed. Checked in the browser at 390, 834, 1180 and 1440px.
+Status: done 2026-12-10, committed in e377fb0. Checked in the browser at 390, 834, 1180 and 1440px.
 
 Boards: Main (shell notes), PhoneHome, PhoneAccount, PhoneStores (title picker), TabletStores (rail, flyout, header).
 

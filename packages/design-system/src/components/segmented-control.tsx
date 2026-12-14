@@ -1,6 +1,11 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { cn } from "../lib/cn";
 
 export interface SegmentedOption<Value extends string> {
@@ -23,11 +28,36 @@ export const TAB_TRACK =
 export const PHONE_TRACK = "max-sm:grid max-sm:w-full max-sm:min-w-max";
 
 /** The phone scroller around a tab group; elsewhere it adds no box. */
-export const TabScroll = ({ children }: { children: ReactNode }) => (
-  <div className="contents max-sm:block max-sm:w-full max-sm:max-w-full max-sm:[scrollbar-width:none] max-sm:self-stretch max-sm:overflow-x-auto">
-    {children}
-  </div>
-);
+export const TabScroll = ({ children }: { children: ReactNode }) => {
+  const scroller = useRef<HTMLDivElement>(null);
+  // Keeps the chosen tab in view when the row scrolls (phones).
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const tab = box?.querySelector<HTMLElement>(
+      "[aria-selected=true], [aria-current=page]"
+    );
+    if (!(box && tab) || box.scrollWidth <= box.clientWidth) {
+      return;
+    }
+    const edge = box.getBoundingClientRect().left;
+    const bounds = tab.getBoundingClientRect();
+    const left = bounds.left - edge + box.scrollLeft;
+    const right = left + bounds.width;
+    if (left < box.scrollLeft) {
+      box.scrollLeft = left - 16;
+    } else if (right > box.scrollLeft + box.clientWidth) {
+      box.scrollLeft = right - box.clientWidth + 16;
+    }
+  });
+  return (
+    <div
+      className="contents max-sm:block max-sm:w-full max-sm:max-w-full max-sm:[scrollbar-width:none] max-sm:self-stretch max-sm:overflow-x-auto"
+      ref={scroller}
+    >
+      {children}
+    </div>
+  );
+};
 
 /** The thumb under the chosen tab; the caller sets its width and offset. */
 export const TabThumb = ({

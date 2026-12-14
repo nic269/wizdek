@@ -120,7 +120,7 @@ const BackupButton = ({
     // Stays at full strength while busy, so its progress label stays readable.
     <Button
       aria-busy={starting || Boolean(active)}
-      className="h-9 min-w-[176px] tabular-nums"
+      className="h-9 min-w-[176px] tabular-nums max-sm:w-full"
       onClick={starting || active ? undefined : onStart}
     >
       {label}

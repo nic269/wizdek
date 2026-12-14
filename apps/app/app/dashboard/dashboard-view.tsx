@@ -50,6 +50,14 @@ const CARD = "bg-wz-panel border-wz-line-2 rounded-[12px] border";
 const ROW = "border-wz-line-1 border-t";
 const NAV = "hover:bg-wz-subtle transition-colors";
 const H2 = "m-0 text-[15px] font-semibold";
+// On phones a card section drops its frame: the heading sits above and the
+// rows keep a bordered box of their own.
+const PHONE_SECTION =
+  "max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent";
+const PHONE_HEAD = "max-sm:px-0 max-sm:pt-0 max-sm:pb-2.5";
+const PHONE_LIST =
+  "max-sm:border-wz-line-2 max-sm:overflow-hidden max-sm:rounded-[12px] max-sm:border";
+const PHONE_FIRST_ROW = "max-sm:first:border-t-0";
 const SMALL_BUTTON =
   "inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border px-3 text-[13px] font-medium";
 const SECONDARY =
@@ -114,7 +122,12 @@ const SetupStep = ({
   primary: boolean;
   title: string;
 }) => (
-  <div className={cn(ROW, "flex items-center gap-3.5 px-4 py-3.5")}>
+  <div
+    className={cn(
+      ROW,
+      "flex items-center gap-3.5 px-4 py-3.5 max-sm:gap-3 max-sm:px-3"
+    )}
+  >
     {done ? (
       <span
         className="text-wz-green-2 grid size-[22px] flex-none place-items-center rounded-full"
@@ -132,7 +145,9 @@ const SetupStep = ({
         {title}
         {done ? <span className="sr-only"> (done)</span> : null}
       </span>
-      <span className="text-wz-fg-4 text-[13px]">{description}</span>
+      <span className="text-wz-fg-4 text-[13px] max-sm:text-[12.5px]">
+        {description}
+      </span>
     </div>
     {!done && action ? (
       <Link
@@ -189,8 +204,8 @@ const SetupCard = ({
       aria-labelledby="setup-title"
       className={cn(CARD, "overflow-hidden")}
     >
-      <div className="flex items-center gap-3 px-4 py-3.5">
-        <h2 className={cn(H2, "flex-1")} id="setup-title">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-3">
+        <h2 className={cn(H2, "flex-1 max-sm:basis-full")} id="setup-title">
           Get Wizdek set up
         </h2>
         <span className="text-wz-fg-4 text-[12px] tabular-nums">
@@ -198,7 +213,7 @@ const SetupCard = ({
         </span>
         <span
           aria-hidden="true"
-          className="bg-wz-line-2 h-1 w-[120px] overflow-hidden rounded-full"
+          className="bg-wz-line-2 h-1 w-[120px] overflow-hidden rounded-full max-sm:w-auto max-sm:flex-1"
         >
           <span
             className="bg-wz-accent block h-full rounded-full"
@@ -235,9 +250,14 @@ const NOTE_TONES: Record<Stat["tone"], string> = {
 };
 
 const StatCard = ({ label, note, tone, value }: Stat) => (
-  <div className={cn(CARD, "flex flex-col gap-1 px-4 py-3.5")}>
+  <div
+    className={cn(
+      CARD,
+      "flex flex-col gap-1 px-4 py-3.5 max-sm:gap-0.5 max-sm:p-3"
+    )}
+  >
     <span className="text-wz-fg-4 text-[12px]">{label}</span>
-    <span className="text-[24px] font-semibold tracking-[-0.02em] tabular-nums">
+    <span className="text-[24px] font-semibold tracking-[-0.02em] tabular-nums max-sm:text-[22px]">
       {value.toLocaleString()}
     </span>
     <span className={cn("text-[12px]", NOTE_TONES[tone])}>{note}</span>
@@ -273,7 +293,10 @@ const AttentionText = ({
 }) => (
   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
     <span className="truncate font-medium">{name}</span>
-    <span className="text-wz-fg-3 truncate text-[13px]" title={description}>
+    <span
+      className="text-wz-fg-3 truncate text-[13px] max-sm:text-[12.5px]"
+      title={description}
+    >
       {description}
     </span>
   </div>
@@ -404,7 +427,13 @@ const AttentionRow = ({
     );
   }
   return (
-    <div className={cn(ROW, "flex items-center gap-3.5 px-4 py-3.5")}>
+    <div
+      className={cn(
+        ROW,
+        PHONE_FIRST_ROW,
+        "flex items-center gap-3.5 px-4 py-3.5 max-sm:min-h-16 max-sm:gap-3 max-sm:px-3 max-sm:py-2.5"
+      )}
+    >
       {content}
     </div>
   );
@@ -417,8 +446,11 @@ const AttentionCard = ({
   items: AttentionItem[];
   organizationId: string | null;
 }) => (
-  <section aria-labelledby="att-title" className={cn(CARD, "overflow-hidden")}>
-    <div className="flex items-center gap-2.5 px-4 py-3.5">
+  <section
+    aria-labelledby="att-title"
+    className={cn(CARD, PHONE_SECTION, "overflow-hidden")}
+  >
+    <div className={cn("flex items-center gap-2.5 px-4 py-3.5", PHONE_HEAD)}>
       <h2 className={H2} id="att-title">
         Needs attention
       </h2>
@@ -431,52 +463,90 @@ const AttentionCard = ({
         </span>
       ) : null}
     </div>
-    {items.map((item) => (
-      <AttentionRow item={item} key={item.id} organizationId={organizationId} />
-    ))}
-    {items.length === 0 ? (
-      <div
-        className={cn(ROW, "wz-up text-wz-fg-3 flex items-center gap-2.5 p-4")}
-      >
-        <CircleCheck aria-hidden="true" className="text-wz-green-2 size-4" />
-        All clear. Stores, runs and databases are healthy.
-      </div>
-    ) : null}
+    <div className={PHONE_LIST}>
+      {items.map((item) => (
+        <AttentionRow
+          item={item}
+          key={item.id}
+          organizationId={organizationId}
+        />
+      ))}
+      {items.length === 0 ? (
+        <div
+          className={cn(
+            ROW,
+            PHONE_FIRST_ROW,
+            "wz-up text-wz-fg-3 flex items-center gap-2.5 p-4"
+          )}
+        >
+          <CircleCheck aria-hidden="true" className="text-wz-green-2 size-4" />
+          All clear. Stores, runs and databases are healthy.
+        </div>
+      ) : null}
+    </div>
   </section>
 );
 
 /* ---------------------------------------------------------- quick starts */
 
-const QUICK_STARTS = [
+/**
+ * Phones show four short tiles: connecting a store takes the place of the
+ * header button and of creating a function.
+ */
+const QUICK_STARTS: {
+  description: string;
+  href: string;
+  icon: ReactNode;
+  on?: "phone" | "wide";
+  permission: Permission;
+  short: string;
+  title: string;
+}[] = [
   {
     description: "Query or mutate a store from the console.",
     href: "/graphql",
     icon: <Braces />,
-    permission: "graphql:query" as Permission,
+    permission: "graphql:query",
+    short: "Run a query",
     title: "New GraphQL query",
+  },
+  {
+    description: "Paste a token, use app credentials or install with OAuth.",
+    href: "/stores/new",
+    icon: <StoreIcon />,
+    on: "phone",
+    permission: "stores:manage",
+    short: "Connect store",
+    title: "Connect a store",
   },
   {
     description: "Chain a trigger, data steps and Shopify actions.",
     href: "/flows",
     icon: <Workflow />,
-    permission: "flows:manage" as Permission,
+    permission: "flows:manage",
+    short: "New flow",
     title: "Create a flow",
   },
   {
     description: "Write a script and run it with parameters.",
     href: "/functions",
     icon: <SquareCode />,
-    permission: "functions:manage" as Permission,
+    on: "wide",
+    permission: "functions:manage",
+    short: "New function",
     title: "Create a function",
   },
   {
     description: "Take a full backup before a deploy.",
     href: "/database",
     icon: <Database />,
-    permission: "databases:backup" as Permission,
+    permission: "databases:backup",
+    short: "Back up now",
     title: "Back up a database",
   },
 ];
+
+const ON_CLASS = { phone: "sm:hidden", wide: "max-sm:hidden" } as const;
 
 const QuickStarts = ({ can }: { can: (permission: Permission) => boolean }) => {
   const items = QUICK_STARTS.filter(({ permission }) => can(permission));
@@ -484,21 +554,31 @@ const QuickStarts = ({ can }: { can: (permission: Permission) => boolean }) => {
     return null;
   }
   return (
-    <section aria-labelledby="quick-title" className="flex flex-col gap-3">
+    <section
+      aria-labelledby="quick-title"
+      className="flex flex-col gap-3 max-sm:gap-2.5"
+    >
       <h2 className={H2} id="quick-title">
         Start something
       </h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-sm:gap-2 lg:grid-cols-4">
         {items.map((item) => (
           <Link
-            className={cn(CARD, NAV, "text-wz-fg flex flex-col gap-2.5 p-3.5")}
+            className={cn(
+              CARD,
+              NAV,
+              "text-wz-fg flex flex-col gap-2.5 p-3.5",
+              "max-sm:min-h-14 max-sm:flex-row max-sm:items-center max-sm:px-3 max-sm:py-0 max-sm:text-[13px] max-sm:font-medium",
+              item.on && ON_CLASS[item.on]
+            )}
             href={item.href}
             key={item.title}
           >
-            <span className="bg-wz-raised border-wz-border text-wz-fg-2 grid size-[30px] place-items-center rounded-[8px] border [&_svg]:size-4 [&_svg]:stroke-[1.75]">
+            <span className="bg-wz-raised border-wz-border text-wz-fg-2 grid size-[30px] flex-none place-items-center rounded-[8px] border max-sm:size-7 [&_svg]:size-4 [&_svg]:stroke-[1.75]">
               {item.icon}
             </span>
-            <span className="flex flex-col gap-0.5">
+            <span className="sm:hidden">{item.short}</span>
+            <span className="flex flex-col gap-0.5 max-sm:hidden">
               <span className="font-medium">{item.title}</span>
               <span className="text-wz-fg-4 text-[12.5px]">
                 {item.description}
@@ -623,6 +703,7 @@ const RecentRunLine = ({ row }: { row: RunRow }) => (
     className={cn(
       ROW,
       NAV,
+      PHONE_FIRST_ROW,
       "text-wz-fg flex min-h-[52px] items-center gap-3 px-3 py-2"
     )}
     href={row.href}
@@ -646,14 +727,20 @@ const RecentRunLine = ({ row }: { row: RunRow }) => (
   </Link>
 );
 
+const NoRuns = () => (
+  <div className={cn(ROW, PHONE_FIRST_ROW, "text-wz-fg-3 p-4")}>
+    No runs yet. Runs of flows and functions show up here.
+  </div>
+);
+
 const RecentRuns = ({ rows }: { rows: RunRow[] }) => {
   const phone = usePhone();
   return (
     <section
       aria-labelledby="runs-title"
-      className={cn(CARD, "overflow-hidden")}
+      className={cn(CARD, PHONE_SECTION, "overflow-hidden")}
     >
-      <div className="flex items-center gap-2.5 px-4 py-3.5">
+      <div className={cn("flex items-center gap-2.5 px-4 py-3.5", PHONE_HEAD)}>
         <h2 className={cn(H2, "flex-1")} id="runs-title">
           Recent runs
         </h2>
@@ -665,10 +752,11 @@ const RecentRuns = ({ rows }: { rows: RunRow[] }) => {
         </Link>
       </div>
       {phone ? (
-        <div>
+        <div className={PHONE_LIST}>
           {rows.map((row) => (
             <RecentRunLine key={row.id} row={row} />
           ))}
+          {rows.length === 0 ? <NoRuns /> : null}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -727,11 +815,7 @@ const RecentRuns = ({ rows }: { rows: RunRow[] }) => {
           </div>
         </div>
       )}
-      {rows.length === 0 ? (
-        <div className={cn(ROW, "text-wz-fg-3 p-4")}>
-          No runs yet. Runs of flows and functions show up here.
-        </div>
-      ) : null}
+      {!phone && rows.length === 0 ? <NoRuns /> : null}
     </section>
   );
 };
@@ -819,7 +903,7 @@ const ConnectStoreAction = () => (
 const Greeting = ({ subline, title }: { subline: string; title: string }) => (
   <div className="flex flex-col gap-1.5">
     <h1
-      className="m-0 text-[24px] font-semibold tracking-[-0.02em]"
+      className="m-0 text-[24px] font-semibold tracking-[-0.02em] max-sm:text-[22px]"
       suppressHydrationWarning
     >
       {title}
@@ -883,7 +967,7 @@ const RegularView = ({
   return (
     <>
       {stats.length ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 max-sm:gap-2 lg:grid-cols-4">
           {stats.map((stat) => (
             <StatCard key={stat.label} {...stat} />
           ))}
@@ -898,6 +982,8 @@ const RegularView = ({
 
 export const DashboardView = ({ firstName }: { firstName: string }) => {
   const data = useDashboardData();
+  // Phones connect a store from a quick start tile, so the header stays away.
+  const phone = usePhone();
   const { overview } = data;
   const setup = overview?.setup;
   const setupDone = setup
@@ -930,8 +1016,8 @@ export const DashboardView = ({ firstName }: { firstName: string }) => {
 
   return (
     <>
-      {data.can("stores:manage") ? <ConnectStoreAction /> : null}
-      <PageFrame className="gap-7">
+      {data.can("stores:manage") && !phone ? <ConnectStoreAction /> : null}
+      <PageFrame className="gap-7 max-sm:gap-6">
         <Greeting subline={subline} title={title} />
         {content}
       </PageFrame>

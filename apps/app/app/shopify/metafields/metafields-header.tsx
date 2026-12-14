@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronDown, cn, SHELL_POPUP } from "@repo/design-system";
+import {
+  ChevronDown,
+  cn,
+  PICKER_FIELD,
+  PickerFieldValue,
+  SHELL_POPUP,
+} from "@repo/design-system";
 import {
   Popover,
   PopoverContent,
@@ -13,10 +19,13 @@ import { RESOURCES, type Resource, type ResourceCounts } from "./resources";
 /** The last breadcrumb: the resource, with a list to switch it. */
 export function ResourcePicker({
   counts,
+  field = false,
   onPick,
   resource,
 }: {
   counts: ResourceCounts | undefined;
+  /** As a page field (phones) in place of the last breadcrumb. */
+  field?: boolean;
   onPick: (resource: Resource) => void;
   resource: Resource;
 }) {
@@ -25,9 +34,19 @@ export function ResourcePicker({
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label={`Switch resource, current ${resource.label}`}
-        className="text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent -ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-[7px] border-0 bg-transparent pr-1.5 pl-2 text-[13px] font-medium outline-none focus-visible:ring-2"
+        className={
+          field
+            ? PICKER_FIELD
+            : "text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent -ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-[7px] border-0 bg-transparent pr-1.5 pl-2 text-[13px] font-medium outline-none focus-visible:ring-2"
+        }
       >
-        {resource.label}
+        {field ? (
+          <PickerFieldValue label="Resource">
+            <span className="truncate">{resource.label}</span>
+          </PickerFieldValue>
+        ) : (
+          resource.label
+        )}
         <ChevronDown aria-hidden="true" className="text-wz-fg-4 size-3.5" />
       </PopoverTrigger>
       <PopoverContent
@@ -61,10 +80,13 @@ export function ResourcePicker({
   );
 }
 
-/** "Store [name · env]" at the right of the header, with a list to switch. */
+/**
+ * "Store [name · env]" at the right of the header, with a list to switch.
+ * Phones pick the store in the page instead.
+ */
 export function HeaderStorePicker(props: Parameters<typeof StorePicker>[0]) {
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-2 max-sm:hidden" data-wide-only="">
       <span className="text-wz-fg-4 text-[12px]">Store</span>
       <StorePicker {...props} />
     </span>

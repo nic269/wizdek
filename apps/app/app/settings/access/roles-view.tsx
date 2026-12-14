@@ -6,6 +6,8 @@ import { Pill, SettingsCard, TableHead, TableRow } from "../settings-ui";
 import { BUILT_IN_ROLES, describePermissions } from "./access-model";
 
 const COLUMNS = "minmax(0,1.2fr) 90px 90px minmax(0,2fr) 40px";
+/** Phones keep the role, its member count and the edit button. */
+const PHONE_COLUMNS = "minmax(0,1fr) 64px 40px";
 
 const descriptionOf = (role: Role) =>
   role.description ??
@@ -28,10 +30,12 @@ export function RolesView({
     <>
       <SettingsCard className="overflow-hidden">
         <div className="overflow-x-auto">
-          <div className="min-w-[680px] pt-3">
+          <div className="min-w-[680px] pt-3 max-sm:min-w-0">
             <TableHead
               columns={COLUMNS}
               labels={["Role", "Type", "Members", "Permissions", ""]}
+              phone={PHONE_COLUMNS}
+              phoneHidden={[1, 3]}
             />
             {isPending ? <SkeletonRows columns={COLUMNS} count={4} /> : null}
             {roles.map((role) => (
@@ -39,6 +43,7 @@ export function RolesView({
                 className="min-h-[52px]"
                 columns={COLUMNS}
                 key={role.id}
+                phone={PHONE_COLUMNS}
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-medium">{role.name}</span>
@@ -46,7 +51,7 @@ export function RolesView({
                     {descriptionOf(role)}
                   </span>
                 </span>
-                <span>
+                <span className="max-sm:hidden">
                   {role.isSystem ? (
                     <Pill>System</Pill>
                   ) : (
@@ -58,7 +63,7 @@ export function RolesView({
                 <span className="text-[13px] tabular-nums">
                   {role._count.memberships}
                 </span>
-                <span className="text-wz-fg-3 truncate text-[12.5px]">
+                <span className="text-wz-fg-3 truncate text-[12.5px] max-sm:hidden">
                   {describePermissions(role.permissions)}
                 </span>
                 <span className="flex justify-end">

@@ -24,6 +24,8 @@ type InvitationsPage = Awaited<
 type Invitation = InvitationsPage["data"][number];
 
 const COLUMNS = "minmax(0,1.6fr) 110px 130px 140px minmax(0,1.3fr)";
+/** Phones keep the email and status, with the actions on a line below. */
+const PHONE_COLUMNS = "minmax(0,1fr) 100px";
 const DAY = 24 * 60 * 60 * 1000;
 const COPIED_MS = 1600;
 
@@ -249,12 +251,16 @@ const InvitationRow = ({
     }
   };
   return (
-    <TableRow className="min-h-[50px]" columns={COLUMNS}>
+    <TableRow
+      className="min-h-[50px] max-sm:py-2.5"
+      columns={COLUMNS}
+      phone={PHONE_COLUMNS}
+    >
       <span className="truncate font-medium">{invitation.email}</span>
-      <span className="truncate text-[13px]">
+      <span className="truncate text-[13px] max-sm:hidden">
         {invitation.role?.name ?? "Member"}
       </span>
-      <span className="text-wz-fg-4 truncate text-[13px]">
+      <span className="text-wz-fg-4 truncate text-[13px] max-sm:hidden">
         {invitation.invitedBy?.name ?? "A former member"}
       </span>
       <span>
@@ -267,7 +273,7 @@ const InvitationRow = ({
           {statusText(invitation)}
         </Pill>
       </span>
-      <span className="flex items-center justify-end gap-1">
+      <span className="flex items-center justify-end gap-1 max-sm:col-span-2 max-sm:justify-start max-sm:empty:hidden">
         {canInvite && asking ? (
           <span className="wz-swap gap-1.5">
             <span className="text-wz-red-5 text-[12.5px]">Revoke?</span>
@@ -351,10 +357,12 @@ export function InvitationsTable({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[720px]">
+          <div className="min-w-[720px] max-sm:min-w-0">
             <TableHead
               columns={COLUMNS}
               labels={["Email", "Role", "Invited by", "Status", ""]}
+              phone={PHONE_COLUMNS}
+              phoneHidden={[1, 2, 4]}
             />
             {invitations.isPending ? (
               <SkeletonRows columns={COLUMNS} count={2} />

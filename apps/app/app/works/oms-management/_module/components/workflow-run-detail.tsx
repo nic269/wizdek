@@ -256,8 +256,8 @@ function RunHeader({
   run: WorkflowRun;
 }) {
   return (
-    <header className="border-wz-line-2 flex items-start gap-3 border-b px-5 pt-4 pb-3.5">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <header className="border-wz-line-2 flex items-start gap-3 border-b px-5 pt-4 pb-3.5 max-sm:flex-wrap max-sm:px-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="m-0 text-[15px] font-semibold break-words">
             {run.title || run.id}
@@ -268,7 +268,7 @@ function RunHeader({
           run {run.id}
         </span>
       </div>
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <div className="flex flex-wrap justify-end gap-1.5 max-sm:justify-start">
         {run.module === "IMPORT_EXPORT" && run.targetType === "ImportBatch" ? (
           <Button
             aria-busy={action === "download"}
@@ -525,47 +525,50 @@ function RunMetrics({
     run.warningCount ?? logs.filter((log) => log.level === "WARN").length;
   const errors =
     run.errorCount ?? logs.filter((log) => log.level === "ERROR").length;
+  // Columns follow the details' own width: a drawer or phone shows two.
   return (
-    <dl className="border-wz-line-2 bg-wz-line-2 m-0 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border md:grid-cols-3 xl:grid-cols-5">
-      <Metric label="Feature" tone="font-mono" value={run.featureKey} />
-      <Metric label="Workflow" tone="font-mono" value={run.workflowKey} />
-      <Metric
-        label="Target"
-        tone="font-mono"
-        value={[run.targetType, run.targetId].filter(Boolean).join(" · ")}
-      />
-      <Metric
-        label="Actor"
-        value={
-          run.actor
-            ? [run.actor.name, run.actor.email].filter(Boolean).join(" · ")
-            : "system"
-        }
-      />
-      <Metric label="Module" value={formatLogLabel(run.module)} />
-      <Metric
-        label="Started"
-        value={formatLogDate(run.startedAt ?? run.createdAt, false, timeZone)}
-      />
-      <Metric
-        label="Completed"
-        value={
-          run.status.toUpperCase() === "RUNNING"
-            ? "Still running"
-            : formatLogDate(run.completedAt, false, timeZone)
-        }
-      />
-      <Metric label="Duration" value={formatDuration(run.durationMs)} />
-      <Metric
-        label="Warnings"
-        tone={warnings > 0 ? "text-wz-amber-2" : undefined}
-        value={String(warnings)}
-      />
-      <Metric
-        label="Errors"
-        tone={errors > 0 ? "text-wz-red-3" : undefined}
-        value={String(errors)}
-      />
-    </dl>
+    <div className="@container">
+      <dl className="border-wz-line-2 bg-wz-line-2 m-0 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border @md:grid-cols-3 @xl:grid-cols-5">
+        <Metric label="Feature" tone="font-mono" value={run.featureKey} />
+        <Metric label="Workflow" tone="font-mono" value={run.workflowKey} />
+        <Metric
+          label="Target"
+          tone="font-mono"
+          value={[run.targetType, run.targetId].filter(Boolean).join(" · ")}
+        />
+        <Metric
+          label="Actor"
+          value={
+            run.actor
+              ? [run.actor.name, run.actor.email].filter(Boolean).join(" · ")
+              : "system"
+          }
+        />
+        <Metric label="Module" value={formatLogLabel(run.module)} />
+        <Metric
+          label="Started"
+          value={formatLogDate(run.startedAt ?? run.createdAt, false, timeZone)}
+        />
+        <Metric
+          label="Completed"
+          value={
+            run.status.toUpperCase() === "RUNNING"
+              ? "Still running"
+              : formatLogDate(run.completedAt, false, timeZone)
+          }
+        />
+        <Metric label="Duration" value={formatDuration(run.durationMs)} />
+        <Metric
+          label="Warnings"
+          tone={warnings > 0 ? "text-wz-amber-2" : undefined}
+          value={String(warnings)}
+        />
+        <Metric
+          label="Errors"
+          tone={errors > 0 ? "text-wz-red-3" : undefined}
+          value={String(errors)}
+        />
+      </dl>
+    </div>
   );
 }

@@ -33,6 +33,8 @@ import {
 } from "../settings-ui";
 
 const COLUMNS = "minmax(0,1.6fr) 150px 120px 120px 40px";
+/** Phones keep the member, their role and the menu. */
+const PHONE_COLUMNS = "minmax(0,1fr) 120px 40px";
 const SAVED_MS = 1500;
 
 const isOwner = (member: Member) => member.role?.name === "Owner";
@@ -193,7 +195,11 @@ const MemberRow = ({
   };
   return (
     <>
-      <TableRow className="min-h-[54px]" columns={COLUMNS}>
+      <TableRow
+        className="min-h-[54px]"
+        columns={COLUMNS}
+        phone={PHONE_COLUMNS}
+      >
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-center gap-2 font-medium">
             <span className="truncate">{member.user.name}</span>
@@ -210,10 +216,10 @@ const MemberRow = ({
           organizationId={organizationId}
           roles={roles}
         />
-        <span className="text-wz-fg-4 text-[13px]">
+        <span className="text-wz-fg-4 text-[13px] max-sm:hidden">
           {formatDay(member.createdAt)}
         </span>
-        <span className="text-wz-fg-4 text-[13px]">
+        <span className="text-wz-fg-4 text-[13px] max-sm:hidden">
           {member.lastActiveAt ? formatRelative(member.lastActiveAt) : "Never"}
         </span>
         <span className="flex justify-end">
@@ -317,10 +323,12 @@ export function MembersTable({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[640px]">
+          <div className="min-w-[640px] max-sm:min-w-0">
             <TableHead
               columns={COLUMNS}
               labels={["Member", "Role", "Joined", "Last active", ""]}
+              phone={PHONE_COLUMNS}
+              phoneHidden={[2, 3]}
             />
             {members.isPending ? (
               <SkeletonRows columns={COLUMNS} count={3} />

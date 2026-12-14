@@ -19,6 +19,7 @@ export const InlineDelete = ({
   disabled,
   label,
   onConfirm,
+  phoneText,
   tooltip,
 }: {
   className?: string | undefined;
@@ -27,6 +28,8 @@ export const InlineDelete = ({
   /** The trash button's tooltip and accessible name, e.g. "Delete backup". */
   label: string;
   onConfirm: () => void;
+  /** Visible text beside the trash icon on phones, where tooltips can't show. */
+  phoneText?: string | undefined;
   /** A shorter visible tooltip than the label, e.g. "Delete". */
   tooltip?: string | undefined;
 }) => {
@@ -78,6 +81,8 @@ export const InlineDelete = ({
       aria-label={label}
       className={cn(
         "wz-tip text-wz-fg-3 focus-visible:outline-wz-accent hover:text-wz-red-2 grid size-8 place-items-center rounded-[8px] border border-transparent bg-transparent outline-none hover:bg-[color-mix(in_srgb,var(--wz-red)_14%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45 max-xl:size-10 max-xl:rounded-[10px] [&_svg]:size-[15px] [&_svg]:stroke-[1.75]",
+        phoneText &&
+          "max-sm:flex max-sm:w-auto max-sm:gap-1.5 max-sm:px-3 max-sm:text-[13px]",
         className
       )}
       data-tip={tooltip}
@@ -89,6 +94,11 @@ export const InlineDelete = ({
       type="button"
     >
       <Trash2 aria-hidden="true" />
+      {phoneText ? (
+        <span aria-hidden="true" className="sm:hidden">
+          {phoneText}
+        </span>
+      ) : null}
     </button>
   );
 };

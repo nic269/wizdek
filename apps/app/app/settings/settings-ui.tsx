@@ -1,5 +1,5 @@
 import { cn } from "@repo/design-system";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatDate } from "../lib/format";
 
 /** A panel on the Organization pages. */
@@ -96,21 +96,43 @@ export const FieldError = ({ children }: { children: ReactNode }) => (
 );
 
 /** The grey header row above a card's rows. */
+/**
+ * The grid columns of a table, and of its phone layout when it has one: the
+ * phone keeps fewer columns and the rows hide the other cells.
+ */
+export const gridColumns = (columns: string, phone: string | undefined) =>
+  ({
+    "--cols": columns,
+    "--cols-phone": phone ?? columns,
+  }) as CSSProperties;
+
+export const GRID = "grid grid-cols-(--cols) max-sm:grid-cols-(--cols-phone)";
+
 export const TableHead = ({
   columns,
   labels,
+  phone,
+  phoneHidden = [],
 }: {
   columns: string;
   labels: readonly string[];
+  /** Columns on phones; list in `phoneHidden` the labels they drop. */
+  phone?: string;
+  phoneHidden?: readonly number[];
 }) => (
   <div
     aria-hidden="true"
-    className="text-wz-fg-4 grid gap-3 px-4 pb-2 text-[12px]"
-    style={{ gridTemplateColumns: columns }}
+    className={cn(GRID, "text-wz-fg-4 gap-3 px-4 pb-2 text-[12px]")}
+    style={gridColumns(columns, phone)}
   >
     {labels.map((label, index) => (
-      // biome-ignore lint/suspicious/noArrayIndexKey: labels repeat as empty strings
-      <span key={index}>{label}</span>
+      <span
+        className={phoneHidden.includes(index) ? "max-sm:hidden" : undefined}
+        // biome-ignore lint/suspicious/noArrayIndexKey: labels repeat as empty strings
+        key={index}
+      >
+        {label}
+      </span>
     ))}
   </div>
 );
@@ -120,17 +142,21 @@ export const TableRow = ({
   children,
   className,
   columns,
+  phone,
 }: {
   children: ReactNode;
   className?: string | undefined;
   columns: string;
+  /** Columns on phones; cells they drop carry `max-sm:hidden`. */
+  phone?: string;
 }) => (
   <div
     className={cn(
-      "border-wz-line-1 hover:bg-wz-subtle grid items-center gap-3 border-t px-4",
+      GRID,
+      "border-wz-line-1 hover:bg-wz-subtle items-center gap-3 border-t px-4",
       className
     )}
-    style={{ gridTemplateColumns: columns }}
+    style={gridColumns(columns, phone)}
   >
     {children}
   </div>

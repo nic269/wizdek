@@ -131,6 +131,27 @@ const SelectionDockFor = ({
   );
 };
 
+/** Phones switch connections under the title; the breadcrumb is hidden. */
+const PhoneConnectionField = ({
+  connections,
+  current,
+  onPick,
+}: {
+  connections: readonly DatabaseConnection[];
+  current: DatabaseConnection | undefined;
+  onPick: (connection: DatabaseConnection) => void;
+}) =>
+  current ? (
+    <div className="sm:hidden">
+      <ConnectionSwitcher
+        connection={current}
+        connections={connections}
+        field
+        onPick={onPick}
+      />
+    </div>
+  ) : null;
+
 /** "Database / [connection]", the connection picked from a list. */
 const DatabaseCrumbs = ({
   connections,
@@ -352,6 +373,11 @@ export function DatabaseView({
           }
           description="Postgres connections and their backups. Backups are kept until you delete them."
           title="Database"
+        />
+        <PhoneConnectionField
+          connections={list}
+          current={current}
+          onPick={(item) => router.push(`/database/${item.id}`)}
         />
         <DatabaseNotices
           canManage={canManage}

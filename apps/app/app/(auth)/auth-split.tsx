@@ -209,7 +209,7 @@ const Illustration = () => (
 export function AuthSplit({ children }: { children: ReactNode }) {
   return (
     <div className="bg-wz-bg text-wz-fg flex min-h-screen text-sm leading-[1.45]">
-      <div className="flex w-full flex-none flex-col px-5 py-7 sm:px-10 lg:w-[560px]">
+      <div className="flex w-full flex-none flex-col px-6 py-7 sm:px-10 lg:w-[560px]">
         <div className="flex items-center gap-2.5">
           <BrandLogo className="text-wz-pri" height={20} label="wizloft" />
           <span className="text-wz-fg-3 bg-wz-raised inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium">
@@ -239,7 +239,7 @@ export const AuthHeading = ({
   title: string;
 }) => (
   <div className="flex flex-col gap-2">
-    <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-[-0.02em]">
+    <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-[-0.02em] max-sm:text-[26px]">
       {title}
     </h1>
     {children ? (

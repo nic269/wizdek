@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronDown, cn, EnvPill, SHELL_POPUP } from "@repo/design-system";
+import {
+  ChevronDown,
+  cn,
+  EnvPill,
+  PICKER_FIELD,
+  PickerFieldValue,
+  SHELL_POPUP,
+} from "@repo/design-system";
 import {
   Popover,
   PopoverContent,
@@ -22,9 +29,12 @@ const Dot = ({ color, size = 7 }: { color: string; size?: number }) => (
 export function ConnectionSwitcher({
   connection,
   connections,
+  field = false,
   onPick,
 }: {
   connection: DatabaseConnection;
+  /** As a page field (phones) in place of the last breadcrumb. */
+  field?: boolean;
   connections: readonly DatabaseConnection[];
   onPick: (connection: DatabaseConnection) => void;
 }) {
@@ -33,10 +43,24 @@ export function ConnectionSwitcher({
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label={`Switch connection, current ${connection.name}`}
-        className="text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent -ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-[7px] border-0 bg-transparent pr-1.5 pl-2 text-[13px] font-medium outline-none focus-visible:ring-2"
+        className={
+          field
+            ? PICKER_FIELD
+            : "text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent -ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-[7px] border-0 bg-transparent pr-1.5 pl-2 text-[13px] font-medium outline-none focus-visible:ring-2"
+        }
       >
-        <Dot color={reachOf(connection).dot} />
-        <span className="max-w-[240px] truncate">{connection.name}</span>
+        {field ? (
+          <PickerFieldValue label="Connection">
+            <Dot color={reachOf(connection).dot} />
+            <span className="truncate">{connection.name}</span>
+            <EnvPill environment={connection.environment} short />
+          </PickerFieldValue>
+        ) : (
+          <>
+            <Dot color={reachOf(connection).dot} />
+            <span className="max-w-[240px] truncate">{connection.name}</span>
+          </>
+        )}
         <ChevronDown aria-hidden="true" className="text-wz-fg-4 size-3.5" />
       </PopoverTrigger>
       <PopoverContent

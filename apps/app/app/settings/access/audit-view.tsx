@@ -17,7 +17,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { notifyLoad } from "../../lib/action-toast";
 import { formatWhen } from "../../lib/format";
-import { SettingsCard, TableHead } from "../settings-ui";
+import { GRID, gridColumns, SettingsCard, TableHead } from "../settings-ui";
 import { AUDIT_FILTERS, type AuditFilter } from "./access-model";
 
 type AuditPage = Awaited<ReturnType<typeof apiClient.organizations.auditLogs>>;
@@ -28,6 +28,8 @@ const PAGE_SIZE = 25;
 const EXPORT_PAGE_SIZE = 100;
 const SEARCH_DELAY_MS = 300;
 const COLUMNS = "130px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.4fr) 24px";
+/** Phones keep when and what; the member and target are in the details. */
+const PHONE_COLUMNS = "96px minmax(0,1fr) 24px";
 
 const text = (metadata: Metadata, field: string) => {
   const value = metadata[field];
@@ -153,9 +155,12 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
     <>
       <button
         aria-expanded={open}
-        className="border-wz-line-1 hover:bg-wz-subtle focus-visible:outline-wz-accent grid min-h-[46px] w-full items-center gap-3 border-t px-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className={cn(
+          GRID,
+          "border-wz-line-1 hover:bg-wz-subtle focus-visible:outline-wz-accent min-h-[46px] w-full items-center gap-3 border-t px-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        )}
         onClick={() => setOpen((current) => !current)}
-        style={{ gridTemplateColumns: COLUMNS }}
+        style={gridColumns(COLUMNS, PHONE_COLUMNS)}
         type="button"
       >
         <time
@@ -164,13 +169,13 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
         >
           {formatWhen(event.createdAt)}
         </time>
-        <span className="truncate text-[13px] font-medium">
+        <span className="truncate text-[13px] font-medium max-sm:hidden">
           {event.actor?.name ?? "System"}
         </span>
         <span className="text-wz-fg-2 truncate font-mono text-[12px]">
           {event.action}
         </span>
-        <span className="text-wz-fg-3 truncate text-[13px]">
+        <span className="text-wz-fg-3 truncate text-[13px] max-sm:hidden">
           {targetOf(event)}
         </span>
         <ChevronDown
@@ -183,6 +188,10 @@ const AuditRow = ({ event }: { event: AuditEvent }) => {
       </button>
       {open ? (
         <pre className="wz-up bg-wz-subtle text-wz-fg-3 border-wz-line-1 m-0 border-t px-4 py-3 font-mono text-[12px] leading-[1.6] break-all whitespace-pre-wrap">
+          <span className="text-wz-fg-2 sm:hidden">
+            {event.actor?.name ?? "System"} · {targetOf(event)}
+            {"\n"}
+          </span>
           {detailOf(event)}
         </pre>
       ) : null}
@@ -275,10 +284,12 @@ export function AuditView({ organizationId }: { organizationId: string }) {
       ) : (
         <SettingsCard className="overflow-hidden">
           <div className="overflow-x-auto">
-            <div className="min-w-[680px] pt-3">
+            <div className="min-w-[680px] pt-3 max-sm:min-w-0">
               <TableHead
                 columns={COLUMNS}
                 labels={["When", "Member", "Action", "Target", ""]}
+                phone={PHONE_COLUMNS}
+                phoneHidden={[1, 3]}
               />
               {events.isPending ? (
                 <SkeletonRows columns={COLUMNS} count={5} />

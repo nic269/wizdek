@@ -1,6 +1,6 @@
 # Phase 3 — Lists and tables
 
-Status: implemented 2026-12-10, not committed.
+Status: done 2026-12-10, committed in e377fb0.
 
 Boards: PhoneStores, PhoneMetafields, PhoneDatabase, PhoneFlows, PhoneFlowRuns, PhoneFunctions, PhoneHome, TabletStores.
 

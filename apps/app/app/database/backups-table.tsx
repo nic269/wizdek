@@ -142,7 +142,15 @@ const DownloadLink = ({
     return () => window.clearTimeout(timer);
   }, [phase]);
   const size = formatBytes(backup.sizeBytes);
-  let content: ReactNode = <Download aria-hidden="true" />;
+  let content: ReactNode = (
+    <>
+      <Download aria-hidden="true" />
+      {/* Phones name the action; tooltips need a pointer. */}
+      <span aria-hidden="true" className="text-[13px] sm:hidden">
+        Download
+      </span>
+    </>
+  );
   if (phase === "preparing") {
     content = (
       <>
@@ -157,7 +165,7 @@ const DownloadLink = ({
     <a
       aria-busy={phase === "preparing"}
       aria-label={`Download backup from ${when}, ${size}`}
-      className="wz-tip text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:outline-wz-accent inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 rounded-[8px] px-[7px] text-[12px] whitespace-nowrap tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 max-xl:h-10 max-xl:min-w-10 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]"
+      className="wz-tip text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:outline-wz-accent inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1.5 rounded-[8px] px-[7px] text-[12px] whitespace-nowrap tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 max-xl:h-10 max-xl:min-w-10 max-sm:px-3 [&_svg]:size-[15px] [&_svg]:stroke-[1.75]"
       data-tip="Download"
       download
       href={backupDownloadPath(backup.id)}
@@ -199,7 +207,7 @@ const RowActions = ({
     }
   };
   return (
-    <div className="flex justify-end gap-1">
+    <div className="flex justify-end gap-1 max-sm:justify-start">
       {backup.status === "COMPLETED" && backup.fileName ? (
         <DownloadLink backup={backup} when={when} />
       ) : null}
@@ -216,6 +224,7 @@ const RowActions = ({
           disabled={isBackupActive(backup.status)}
           label={`Delete backup from ${when}`}
           onConfirm={remove}
+          phoneText="Delete"
           tooltip="Delete"
         />
       )}

@@ -85,8 +85,8 @@
 
   .wz-shell-head:not(
     :has(
-      [data-shell-lead] > :not([data-default-crumbs]),
-      [data-shell-trail] > *
+      [data-shell-lead] > :not([data-default-crumbs], [data-wide-only]),
+      [data-shell-trail] > :not([data-wide-only])
     )
   ) {
     display: none;

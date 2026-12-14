@@ -5,6 +5,8 @@ import {
   ChevronDown,
   cn,
   EnvPill,
+  PICKER_FIELD,
+  PickerFieldValue,
   SHELL_POPUP,
 } from "@repo/design-system";
 import {
@@ -41,10 +43,13 @@ const STATUS_NOTES: Record<Store["status"], string> = {
  * can be picked.
  */
 export function StorePicker({
+  field = false,
   onPick,
   store,
   stores,
 }: {
+  /** As a page field (phones) in place of a header button. */
+  field?: boolean;
   onPick: (store: Store) => void;
   store: Store;
   stores: readonly Store[];
@@ -54,14 +59,29 @@ export function StorePicker({
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label={`Store, ${store.name}`}
-        className="border-wz-border bg-wz-panel text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent inline-flex h-8 items-center gap-2 rounded-[8px] border pr-2 pl-2.5 text-[13px] outline-none focus-visible:ring-2"
+        className={
+          field
+            ? PICKER_FIELD
+            : "border-wz-border bg-wz-panel text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent inline-flex h-8 items-center gap-2 rounded-[8px] border pr-2 pl-2.5 text-[13px] outline-none focus-visible:ring-2"
+        }
       >
-        <span className="max-w-[200px] truncate font-medium">{store.name}</span>
-        <EnvPill environment={store.environment} short />
+        {field ? (
+          <PickerFieldValue label="Store">
+            <span className="truncate">{store.name}</span>
+            <EnvPill environment={store.environment} short />
+          </PickerFieldValue>
+        ) : (
+          <>
+            <span className="max-w-[200px] truncate font-medium">
+              {store.name}
+            </span>
+            <EnvPill environment={store.environment} short />
+          </>
+        )}
         <ChevronDown aria-hidden="true" className="text-wz-fg-4 size-3.5" />
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align={field ? "start" : "end"}
         className={cn(SHELL_POPUP, "w-[290px] p-1")}
         sideOffset={8}
       >

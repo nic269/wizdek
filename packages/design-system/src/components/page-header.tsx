@@ -80,22 +80,29 @@ export const PageTitle = ({
   description?: ReactNode | undefined;
   title: ReactNode;
 }) => (
+  // On phones the title and its actions share one line and the description
+  // gives way, as the title doubles as the page picker.
   <div
-    className={cn("flex flex-wrap items-end justify-between gap-4", className)}
+    className={cn(
+      "flex flex-wrap items-end justify-between gap-4 max-sm:flex-nowrap max-sm:items-start max-sm:gap-3",
+      className
+    )}
   >
-    <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5">
+    <div className="flex max-w-[640px] min-w-0 flex-col gap-1.5 max-sm:flex-1">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">
           <ShellTitle>{title}</ShellTitle>
         </h1>
         {adornment}
       </div>
-      {description ? <p className="text-wz-fg-3 m-0">{description}</p> : null}
+      {description ? (
+        <p className="text-wz-fg-3 m-0 max-sm:hidden">{description}</p>
+      ) : null}
       {children}
     </div>
     {actions ? (
       // Beside a title, buttons stay small on touch widths too (32px).
-      <div className="flex items-center gap-2 max-xl:[&_[data-slot=button]]:h-8 max-xl:[&_[data-slot=button]]:rounded-[8px] max-xl:[&_[data-slot=button]]:px-3 max-xl:[&_[data-slot=button]]:text-[13px]">
+      <div className="flex flex-none items-center gap-2 max-sm:min-h-10 max-xl:[&_[data-slot=button]]:h-8 max-xl:[&_[data-slot=button]]:rounded-[8px] max-xl:[&_[data-slot=button]]:px-3 max-xl:[&_[data-slot=button]]:text-[13px]">
         {actions}
       </div>
     ) : null}

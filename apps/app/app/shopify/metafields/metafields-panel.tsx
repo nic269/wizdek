@@ -31,6 +31,7 @@ import { useActiveOrganization } from "../../lib/active-organization";
 import { plural } from "../../lib/format";
 import { usePermissions } from "../../lib/permissions";
 import { type Store, useStores } from "../../lib/queries";
+import { StorePicker } from "../../lib/store-picker";
 import { CopyDrawer, definitionsKey } from "./copy-drawer";
 import { CreateDrawer } from "./create-drawer";
 import { DefinitionsTable, type DeleteMode } from "./definitions-table";
@@ -261,6 +262,18 @@ function Workspace({
       canMutate={canMutate}
       header={header}
       key={`${store.id}:${resource.slug}`}
+      pickers={
+        // Phones pick the store and resource here; the header hides them.
+        <div className="grid grid-cols-2 gap-2 sm:hidden">
+          <StorePicker field onPick={pickStore} store={store} stores={stores} />
+          <ResourcePicker
+            counts={counts.data}
+            field
+            onPick={pickResource}
+            resource={resource}
+          />
+        </div>
+      }
       resource={resource}
       store={store}
       stores={stores}
@@ -325,7 +338,12 @@ const TitleBlock = ({
   <PageTitle
     actions={children}
     description="Manage definitions for one store. Create several fields in one pass, without opening a separate form for each."
-    title={`${resource.label} definitions`}
+    title={
+      <>
+        <span className="sm:hidden">Metafields</span>
+        <span className="max-sm:hidden">{resource.label} definitions</span>
+      </>
+    }
   >
     {canMutate ? null : (
       <p className="text-wz-fg-4 m-0 text-[12.5px]">
@@ -461,12 +479,15 @@ function SelectionActions({
 function DefinitionsView({
   canMutate,
   header,
+  pickers,
   resource,
   store,
   stores,
 }: {
   canMutate: boolean;
   header: ReactNode;
+  /** The store and resource pickers phones show under the title. */
+  pickers: ReactNode;
   resource: Resource;
   store: Store;
   stores: readonly Store[];
@@ -640,12 +661,13 @@ function DefinitionsView({
 
   const createButton = (
     <Button
+      aria-label="Create definitions"
       disabled={!(canMutate && types.data)}
       onClick={() => setCreating(true)}
       title={canMutate ? undefined : "Needs the graphql:mutate permission"}
     >
       <Plus aria-hidden="true" />
-      Create definitions
+      Create<span className="max-sm:hidden"> definitions</span>
     </Button>
   );
 
@@ -655,6 +677,7 @@ function DefinitionsView({
       <TitleBlock canMutate={canMutate} resource={resource}>
         {createButton}
       </TitleBlock>
+      {pickers}
       <Toolbar
         countLabel={countLabel}
         fetching={definitions.isFetching}

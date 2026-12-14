@@ -228,7 +228,7 @@ export function ShopifyAppsSettings({
               >
                 <button
                   aria-label={`Edit ${app.name}`}
-                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-left"
+                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-left max-sm:basis-full"
                   onClick={() => edit(app)}
                   type="button"
                 >

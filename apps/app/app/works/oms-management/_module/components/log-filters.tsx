@@ -123,7 +123,7 @@ export function LogFilters({
           />
           <Input
             aria-label="Search runs"
-            className="h-8 pl-8"
+            className="h-8 pl-8 max-xl:pl-9"
             onChange={(event) => update("search", event.target.value)}
             placeholder="Run, batch, order, shop, error"
             value={values.search}

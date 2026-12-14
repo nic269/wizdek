@@ -1,10 +1,23 @@
 "use client";
 
-import { Button, cn } from "@repo/design-system";
+import {
+  Button,
+  ChevronLeft,
+  cn,
+  TABLET_WIDE,
+  useMinWidth,
+  usePhone,
+} from "@repo/design-system";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@repo/design-system/components/ui/sheet";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { Switch } from "@repo/design-system/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Actor, PublicProfile, TargetRef } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
 import { LogFilters, type LogFilterValues } from "./log-filters";
@@ -28,6 +41,82 @@ const FILTER_KEYS = [
   "to",
 ] as const;
 type Cursor = Record<string, string>;
+type LogsLayout = "phone" | "tablet" | "wide";
+
+const layoutOf = (phone: boolean, wide: boolean): LogsLayout => {
+  if (phone) {
+    return "phone";
+  }
+  return wide ? "wide" : "tablet";
+};
+
+/**
+ * Where a run's details go: beside the list when wide, in a drawer over the
+ * full-width list on tablets, in place of the list on phones. Only wide
+ * screens open the first run before one is chosen.
+ */
+const splitFor = (
+  layout: LogsLayout,
+  selected: string | null,
+  runId: string | null
+) => ({
+  activeId: layout === "wide" ? runId : selected,
+  drawer: layout === "tablet" && selected !== null,
+  hideList: layout === "phone" && selected !== null,
+  inline: layout === "wide" || (layout === "phone" && selected !== null),
+});
+
+/** A run's details in a drawer, over the list (tablets). */
+const RunDrawer = ({
+  children,
+  onClose,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+}) => (
+  <Sheet
+    onOpenChange={(open) => {
+      if (!open) {
+        onClose();
+      }
+    }}
+    open
+  >
+    <SheetContent side="right">
+      <SheetHeader className="border-wz-line-2 border-b px-5 pt-[18px] pb-4">
+        <SheetTitle>Run details</SheetTitle>
+      </SheetHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+    </SheetContent>
+  </Sheet>
+);
+
+/** The run's details, under an "All runs" link back to the list on phones. */
+const RunDetailColumn = ({
+  children,
+  onBack,
+  showBack,
+}: {
+  children: ReactNode;
+  onBack: () => void;
+  showBack: boolean;
+}) => (
+  <div className="flex min-w-0 flex-col">
+    {showBack ? (
+      <Button
+        className="border-wz-line-2 h-11 justify-start rounded-none border-b px-3"
+        onClick={onBack}
+        type="button"
+        variant="ghost"
+      >
+        <ChevronLeft aria-hidden="true" />
+        All runs
+      </Button>
+    ) : null}
+    {children}
+  </div>
+);
+
 export function WorkflowLogs({
   profile,
   actor,
@@ -41,6 +130,9 @@ export function WorkflowLogs({
   const [cursors, setCursors] = useState<Cursor[]>([{}]);
   const [page, setPage] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(false);
+  // Phones show the list, then one run in its place with a way back.
+  const phone = usePhone();
+  const layout = layoutOf(phone, useMinWidth(TABLET_WIDE));
   const target = { profileId: profile.id, revision: profile.revision };
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -128,6 +220,25 @@ export function WorkflowLogs({
     footerLabel = `Updated ${formatLogDate(list.dataUpdatedAt, true)}`;
   }
   const runId = selected ?? runs[0]?.id ?? null;
+  const { activeId, drawer, hideList, inline } = splitFor(
+    layout,
+    selected,
+    runId
+  );
+  const closeRun = () => {
+    setSelected(null);
+    updateUrl(filters, null);
+  };
+  const detail = (
+    <WorkflowRunDetailPanel
+      actor={actor}
+      autoRefresh={autoRefresh}
+      key={`${profile.id}:${profile.revision}:${runId}`}
+      profile={profile}
+      runId={runId}
+      timeZone={options.data?.timeZone}
+    />
+  );
   return (
     <>
       {ready ? (
@@ -162,10 +273,13 @@ export function WorkflowLogs({
       ) : (
         <Skeleton className="h-[58px] rounded-[12px]" />
       )}
-      <div className="border-wz-line-2 bg-wz-panel grid min-h-[480px] overflow-hidden rounded-[12px] border lg:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="border-wz-line-2 bg-wz-panel grid min-h-[480px] overflow-hidden rounded-[12px] border max-sm:min-h-0 lg:grid-cols-[360px_minmax(0,1fr)]">
         <section
           aria-label="Workflow runs"
-          className="border-wz-line-2 flex min-w-0 flex-col border-b lg:border-r lg:border-b-0"
+          className={cn(
+            "border-wz-line-2 flex min-w-0 flex-col border-b lg:border-r lg:border-b-0",
+            { hidden: hideList }
+          )}
         >
           <header className="border-wz-line-2 flex h-10 flex-none items-center gap-2 border-b px-4">
             <h2 className="text-wz-fg-6 m-0 flex-1 text-[11.5px] font-medium tracking-[0.06em] uppercase">
@@ -202,14 +316,14 @@ export function WorkflowLogs({
               <Skeleton className="h-16 w-full" />
             </div>
           ) : null}
-          <div className="max-h-[820px] min-h-0 flex-1 overflow-y-auto">
+          <div className="max-h-[820px] min-h-0 flex-1 overflow-y-auto max-lg:max-h-none">
             {runs.map((run) => (
               <button
                 aria-label={`Open workflow ${run.title || run.id}`}
-                aria-pressed={runId === run.id}
+                aria-pressed={activeId === run.id}
                 className={cn(
                   "border-wz-line-1 hover:bg-wz-subtle focus-visible:ring-wz-accent flex w-full flex-col items-stretch gap-1.5 border-0 border-b bg-transparent px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                  runId === run.id &&
+                  activeId === run.id &&
                     "bg-wz-surface hover:bg-wz-surface shadow-[inset_2px_0_0_var(--wz-accent)]"
                 )}
                 key={run.id}
@@ -303,14 +417,12 @@ export function WorkflowLogs({
             </Button>
           </footer>
         </section>
-        <WorkflowRunDetailPanel
-          actor={actor}
-          autoRefresh={autoRefresh}
-          key={`${profile.id}:${profile.revision}:${runId}`}
-          profile={profile}
-          runId={runId}
-          timeZone={options.data?.timeZone}
-        />
+        {inline ? (
+          <RunDetailColumn onBack={closeRun} showBack={layout === "phone"}>
+            {detail}
+          </RunDetailColumn>
+        ) : null}
+        {drawer ? <RunDrawer onClose={closeRun}>{detail}</RunDrawer> : null}
       </div>
     </>
   );

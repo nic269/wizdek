@@ -23,7 +23,9 @@ import { QuietStop } from "./auth-errors";
 import { passwordStrength } from "./password-strength";
 
 /** Auth inputs and buttons are 40px with 14px text, as on the board. */
-const CONTROL = "h-10 rounded-[9px] px-3 text-sm";
+/** Auth fields are 44px on phones, the one form that keeps the touch size. */
+const CONTROL =
+  "h-10 rounded-[9px] px-3 text-sm max-sm:h-11 max-sm:rounded-[10px] max-sm:px-3.5";
 
 /** A labelled auth field; `aside` sits at the label's right edge. */
 export const AuthField = ({
@@ -82,7 +84,7 @@ export const PasswordInput = ({
       />
       <Button
         aria-label={shown ? "Hide password" : "Show password"}
-        className="text-wz-fg-4 absolute top-1 right-1 size-8 rounded-[7px]"
+        className="text-wz-fg-4 absolute top-1 right-1 size-8 rounded-[7px] max-sm:top-0.5 max-sm:right-0.5 max-sm:size-10 max-sm:rounded-[9px]"
         onClick={() => setShown((current) => !current)}
         size="icon-sm"
         type="button"
@@ -198,7 +200,7 @@ export const AuthSubmit = ({
 }) => (
   <ActionButton
     action={action}
-    className="h-10 w-full rounded-[9px] text-sm font-medium"
+    className="h-10 w-full rounded-[9px] text-sm font-medium max-sm:h-11 max-sm:rounded-[10px]"
     disabled={disabled || action.busy}
     doneLabel={doneLabel}
     pendingLabel={pendingLabel}
@@ -238,7 +240,8 @@ export const AuthForm = ({
   </form>
 );
 
-const LINK = "text-wz-accent-2 hover:text-wz-accent-3";
+const LINK =
+  "text-wz-accent-2 hover:text-wz-accent-3 max-sm:inline-flex max-sm:min-h-8 max-sm:items-center";
 
 export const AuthLink = ({
   children,

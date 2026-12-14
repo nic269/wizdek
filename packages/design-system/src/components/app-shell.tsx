@@ -188,6 +188,26 @@ export const SHELL_GHOST =
 export const RAIL_BUTTON =
   "wz-tipr wz-railbtn relative grid size-10 flex-none place-items-center rounded-[10px] border-0 bg-transparent p-0 text-wz-fg-4 outline-none transition-colors hover:bg-wz-raised hover:text-wz-fg focus-visible:ring-2 focus-visible:ring-wz-accent [&_svg]:size-[18px] [&_svg]:stroke-[1.75]";
 
+/** A picker as a page field on phones: 44px, its name above the value. */
+export const PICKER_FIELD =
+  "border-wz-line-2 bg-wz-panel text-wz-fg hover:bg-wz-active focus-visible:ring-wz-accent flex h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border pr-2.5 pl-3 text-left outline-none focus-visible:ring-2";
+
+/** The name and value inside a picker field. */
+export const PickerFieldValue = ({
+  children,
+  label,
+}: {
+  children: ReactNode;
+  label: string;
+}) => (
+  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+    <span className="text-wz-fg-4 text-[11.5px]">{label}</span>
+    <span className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-medium">
+      {children}
+    </span>
+  </span>
+);
+
 /** The pop-up surface of menus and the flyout. */
 export const SHELL_POPUP =
   "wz-up gap-0.5 rounded-[12px] border border-wz-border bg-wz-surface p-1.5 text-wz-fg shadow-[0_24px_60px_-16px_color-mix(in_srgb,var(--wz-shadow)_70%,transparent)]";
