@@ -162,7 +162,7 @@ export function ConnectionSettings({
         title="Write access"
       >
         <label
-          className="text-wz-fg inline-flex items-center gap-2 self-start text-[13px]"
+          className="text-wz-fg inline-flex items-center gap-2 self-start text-[13px] max-xl:min-h-10"
           htmlFor="oms-allow-writes"
         >
           <Switch
@@ -487,7 +487,7 @@ function StorageCard({
             />
           </div>
           <label
-            className="text-wz-fg inline-flex items-center gap-2 self-start text-[13px]"
+            className="text-wz-fg inline-flex items-center gap-2 self-start text-[13px] max-xl:min-h-10"
             htmlFor="oms-path-style"
           >
             <Switch

@@ -442,7 +442,7 @@ const SslSwitch = ({
 }) => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
     {/* biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control */}
-    <label className="text-wz-fg inline-flex cursor-pointer items-center gap-2 text-[13px] select-none">
+    <label className="text-wz-fg inline-flex cursor-pointer items-center gap-2 text-[13px] select-none max-xl:min-h-10">
       <Switch checked={checked} onCheckedChange={onChange} size="sm" />
       Require SSL
     </label>

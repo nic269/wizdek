@@ -121,7 +121,7 @@ export function SiteConfig({
           <div className="flex items-center gap-1">
             <button
               aria-expanded={syntaxOpen}
-              className="text-wz-accent-2 hover:text-wz-accent-3 border-0 bg-transparent px-1.5 text-[13px] whitespace-nowrap"
+              className="text-wz-accent-2 hover:text-wz-accent-3 border-0 bg-transparent px-1.5 text-[13px] whitespace-nowrap max-xl:min-h-8"
               onClick={() => setSyntaxOpen((open) => !open)}
               type="button"
             >

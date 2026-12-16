@@ -126,7 +126,7 @@ export function CronControls({
         ) : null}
         <span className="flex-1" />
         <Link
-          className="text-wz-accent-2 hover:text-wz-accent-3 font-medium"
+          className="text-wz-accent-2 hover:text-wz-accent-3 font-medium max-xl:inline-flex max-xl:min-h-8 max-xl:items-center"
           href={logHref}
         >
           View Debug Logs

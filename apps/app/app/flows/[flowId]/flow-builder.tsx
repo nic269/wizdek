@@ -155,7 +155,7 @@ function BuilderHeader({
       ]}
       lead={
         <div
-          className="flex min-w-0 items-center gap-2 max-sm:hidden"
+          className="flex flex-none items-center gap-2 max-sm:hidden"
           data-wide-only
         >
           <span aria-hidden="true" className="bg-wz-border mx-1 h-4 w-px" />
@@ -165,7 +165,8 @@ function BuilderHeader({
               "inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
               editor.isDirty
                 ? "text-wz-amber-2 bg-[color-mix(in_srgb,var(--wz-amber)_12%,transparent)]"
-                : "text-wz-fg-3 bg-wz-raised"
+                : // Narrow headers keep their room for the flow's name.
+                  "text-wz-fg-3 bg-wz-raised max-lg:hidden"
             )}
           >
             {editor.isDirty ? "Unsaved changes" : `v${editor.version} · saved`}

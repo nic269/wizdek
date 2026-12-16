@@ -491,7 +491,7 @@ export function MaintenanceEditor({
       title="Maintenance mode"
     >
       <label
-        className="text-wz-fg flex w-fit items-center gap-2 text-[13px]"
+        className="text-wz-fg flex w-fit items-center gap-2 text-[13px] max-xl:min-h-10"
         htmlFor="maintenance-enabled"
       >
         <Switch

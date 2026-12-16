@@ -255,7 +255,7 @@ export function WorkflowLogs({
           }}
           trailing={
             <label
-              className="text-wz-fg flex items-center gap-2 text-[13px]"
+              className="text-wz-fg flex items-center gap-2 text-[13px] max-xl:min-h-10"
               htmlFor="workflow-auto-refresh"
             >
               <Switch

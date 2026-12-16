@@ -78,7 +78,7 @@ const SecretSwitch = ({
   onCheckedChange: (checked: boolean) => void;
 }) => (
   // biome-ignore lint/a11y/noLabelWithoutControl: the switch inside is the control
-  <label className="text-wz-fg-2 inline-flex cursor-pointer items-center gap-2 text-[12.5px] select-none">
+  <label className="text-wz-fg-2 inline-flex cursor-pointer items-center gap-2 text-[12.5px] select-none max-xl:min-h-10">
     <Switch checked={checked} onCheckedChange={onCheckedChange} size="sm" />
     Secret
   </label>

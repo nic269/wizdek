@@ -130,7 +130,7 @@ const FileMenu = ({
       render={
         <Button
           aria-label={`Actions for ${path}`}
-          className="text-muted-foreground size-6 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
+          className="text-muted-foreground size-6 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-popup-open:opacity-100 max-xl:size-8 [@media(hover:none)]:opacity-100"
           size="icon-sm"
           variant="ghost"
         />
@@ -247,7 +247,7 @@ export function FileTree({
           return (
             <div
               className={cn(
-                "group hover:bg-wz-hover text-wz-fg-2 flex h-7 items-center gap-1 rounded-[6px] pr-1 text-[13px]",
+                "group hover:bg-wz-hover text-wz-fg-2 flex h-7 items-center gap-1 rounded-[6px] pr-1 text-[13px] max-xl:h-10",
                 isActive && "bg-wz-active text-wz-fg"
               )}
               key={row.path}
@@ -255,7 +255,7 @@ export function FileTree({
             >
               <button
                 aria-current={isActive ? "true" : undefined}
-                className="flex min-w-0 flex-1 items-center gap-[7px] text-left outline-none focus-visible:underline"
+                className="flex min-w-0 flex-1 items-center gap-[7px] self-stretch text-left outline-none focus-visible:underline"
                 data-testid={`file-${row.path}`}
                 onClick={() => editor.open(row.path)}
                 type="button"

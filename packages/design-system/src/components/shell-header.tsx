@@ -36,32 +36,50 @@ type CrumbLink = (props: {
   href: string;
 }) => ReactNode;
 
+/**
+ * Leading crumbs without a link only name the section, which the rail
+ * already shows; below 1024px they give their room to the page names.
+ */
+const isGroup = (items: readonly ShellCrumb[], index: number) =>
+  index < items.length - 1 &&
+  items.slice(0, index + 1).every((item) => !item.href);
+
+/** Whether every crumb before this one is a group, so its "/" leads. */
+const groupsBefore = (items: readonly ShellCrumb[], index: number) =>
+  index > 0 && isGroup(items, index - 1);
+
 const CrumbItem = ({
+  className,
   item,
   last,
   linkComponent: Link,
 }: {
+  className?: string | undefined;
   item: ShellCrumb;
   last: boolean;
   linkComponent?: CrumbLink | undefined;
 }) => {
   if (last) {
     return (
-      <span aria-current="page" className="text-wz-fg truncate font-medium">
+      <span
+        aria-current="page"
+        className={cn("text-wz-fg truncate font-medium", className)}
+      >
         {item.label}
       </span>
     );
   }
   if (!item.href) {
-    return <span className="truncate">{item.label}</span>;
+    return <span className={cn("truncate", className)}>{item.label}</span>;
   }
-  const className = "truncate text-wz-fg-4 hover:text-wz-fg";
+  // A 40px touch row below 1280px, without changing the header height.
+  const linkClass = "truncate text-wz-fg-4 hover:text-wz-fg max-xl:py-2.5";
   return Link ? (
-    <Link className={className} href={item.href}>
+    <Link className={linkClass} href={item.href}>
       {item.label}
     </Link>
   ) : (
-    <a className={className} href={item.href}>
+    <a className={linkClass} href={item.href}>
       {item.label}
     </a>
   );
@@ -100,14 +118,23 @@ export const Crumbs = ({
         {items.map((item, index) => {
           const last = index === items.length - 1;
           const key = `${index}-${typeof item.label === "string" ? item.label : ""}`;
+          const narrowOnly = groupsBefore(items, index);
           return (
             <Fragment key={key}>
               {index > 0 ? (
-                <span aria-hidden="true" className="text-wz-faint">
+                <span
+                  aria-hidden="true"
+                  className={cn("text-wz-faint", narrowOnly && "max-lg:hidden")}
+                >
                   /
                 </span>
               ) : null}
-              <CrumbItem item={item} last={last} linkComponent={Link} />
+              <CrumbItem
+                className={isGroup(items, index) ? "max-lg:hidden" : undefined}
+                item={item}
+                last={last}
+                linkComponent={Link}
+              />
             </Fragment>
           );
         })}

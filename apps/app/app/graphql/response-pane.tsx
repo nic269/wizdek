@@ -254,7 +254,7 @@ export function ResponsePane({
             <button
               aria-selected={shown === id}
               className={cn(
-                "relative h-[26px] rounded-[7px] border-0 bg-transparent px-3 text-[13px] outline-none",
+                "relative h-[26px] rounded-[7px] border-0 bg-transparent px-3 text-[13px] outline-none max-xl:h-8",
                 shown === id
                   ? "text-wz-fg font-medium"
                   : "text-wz-fg-4 hover:text-wz-fg"
@@ -270,7 +270,7 @@ export function ResponsePane({
         </div>
         <span className="flex-1" />
         <label
-          className="text-wz-fg-3 hover:text-wz-fg inline-flex h-7 cursor-pointer items-center gap-2 self-center rounded-[7px] px-2 text-[12px]"
+          className="text-wz-fg-3 hover:text-wz-fg inline-flex h-7 cursor-pointer items-center gap-2 self-center rounded-[7px] px-2 text-[12px] max-xl:h-8"
           htmlFor="detailed-cost"
         >
           <Switch

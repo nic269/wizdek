@@ -135,7 +135,7 @@ function GeneralDiagnostics({
             Recent failed workflows
           </h2>
           <Link
-            className="text-wz-accent-2 hover:text-wz-accent-3 text-[13px] no-underline"
+            className="text-wz-accent-2 hover:text-wz-accent-3 text-[13px] no-underline max-xl:inline-flex max-xl:min-h-8 max-xl:items-center"
             href={`${logsHref}&status=FAILED`}
           >
             Open in Debug logs
