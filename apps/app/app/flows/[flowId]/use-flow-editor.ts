@@ -31,6 +31,7 @@ import {
   createNodeId,
   definitionToCanvas,
 } from "./flow-definition-mapping";
+import { edgesWithout, moveStep } from "./flow-outline";
 import {
   actionIssues,
   type FlowAction,
@@ -67,6 +68,10 @@ export const outputsOf = (
   const parsed = spec.configSchema.safeParse(config);
   return parsed.success ? resolveOutputs(spec, parsed.data) : [];
 };
+
+/** The same, for a step on the canvas. */
+export const outputsOfNode = (node: CanvasNode) =>
+  outputsOf(node.data.nodeType, node.data.config);
 
 export interface Conflict {
   by: string | null;
@@ -107,6 +112,7 @@ const downstreamOf = (
  * takes the first free one.
  */
 export const placeStep = ({
+  afterHandle,
   afterNodeId,
   edges,
   isTrigger,
@@ -114,6 +120,8 @@ export const placeStep = ({
   newOutputs,
   nodes,
 }: {
+  /** The output of `afterNodeId` to follow; else its first free one. */
+  afterHandle?: string | undefined;
   afterNodeId: string | null;
   edges: CanvasEdge[];
   isTrigger: boolean;
@@ -163,13 +171,17 @@ export const placeStep = ({
     return { edges, nodes, position: FIRST_STEP };
   }
   const outputs = outputsOf(after.data.nodeType, after.data.config);
+  const chosen =
+    afterHandle && outputs.includes(afterHandle) ? afterHandle : undefined;
   const handle =
+    chosen ??
     outputs.find(
       (output) =>
         !edges.some(
           (edge) => edge.source === after.id && edge.sourceHandle === output
         )
-    ) ?? outputs[0];
+    ) ??
+    outputs[0];
   if (!handle) {
     return {
       edges,
@@ -339,7 +351,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
    * trigger goes on top and leads into the first step.
    */
   const addStep = useCallback(
-    (entry: string, afterNodeId: string | null) => {
+    (entry: string, afterNodeId: string | null, afterHandle?: string) => {
       const action = flowActions.find(
         (candidate) => paletteActionId(candidate) === entry
       );
@@ -353,6 +365,7 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
         : createStartingConfig(nodeType);
       const id = createNodeId(nodeType, new Set(nodes.map((node) => node.id)));
       const placed = placeStep({
+        afterHandle,
         afterNodeId,
         edges,
         isTrigger: isTriggerType(nodeType),
@@ -459,6 +472,28 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
     [setEdges, setNodes]
   );
 
+  /** Removes a step, joining the step before it to the steps after it. */
+  const removeStep = useCallback(
+    (nodeId: string) => {
+      setEdges(edgesWithout(nodes, edges, nodeId, outputsOfNode));
+      setNodes((current) => current.filter((node) => node.id !== nodeId));
+      setSelectedNodeId(null);
+    },
+    [edges, nodes, setEdges, setNodes]
+  );
+
+  /** Trades a step's place with its neighbour on the path, when it can. */
+  const moveStepTo = useCallback(
+    (nodeId: string, direction: "down" | "up") => {
+      const moved = moveStep(nodes, edges, nodeId, direction, outputsOfNode);
+      if (moved) {
+        setNodes(moved.nodes);
+        setEdges(moved.edges);
+      }
+    },
+    [edges, nodes, setEdges, setNodes]
+  );
+
   const selectNode = useCallback(
     (nodeId: string | null) => {
       setSelectedNodeId(nodeId);
@@ -537,6 +572,8 @@ export const useFlowEditor = (flowId: string, canManage: boolean) => {
       ),
     restore,
     removeNode,
+    removeStep,
+    moveStep: moveStepTo,
     save,
     savedAt,
     selectedNode: nodes.find((node) => node.id === selectedNodeId) ?? null,

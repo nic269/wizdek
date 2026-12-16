@@ -19,7 +19,10 @@ import {
   ShellHeader,
   Shimmer,
   Square,
+  TABLET_WIDE,
   TriangleAlert,
+  useMinWidth,
+  usePhone,
   WandSparkles,
 } from "@repo/design-system";
 import {
@@ -42,6 +45,7 @@ import {
   useState,
 } from "react";
 import { actionSchema, paramsToSend, selectedActionKey } from "./action-form";
+import { CompactTabs, type CompactView, FilePicker } from "./compact-workbench";
 import { EditorTabs } from "./editor-tabs";
 import { FileTree } from "./file-tree";
 import { FileTreeResizer } from "./file-tree-resizer";
@@ -246,7 +250,7 @@ const RunDockButton = ({
       <>
         <Play aria-hidden="true" className="size-[13px]" />
         {isDirty ? "Save and run" : "Run"}
-        <kbd className="text-wz-dim rounded-[4px] px-[5px] font-[inherit] text-[11px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--wz-shadow)_15%,transparent)]">
+        <kbd className="text-wz-dim rounded-[4px] px-[5px] font-[inherit] text-[11px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--wz-shadow)_15%,transparent)] max-sm:hidden">
           ⌘↵
         </kbd>
       </>
@@ -273,8 +277,10 @@ const EditorDock = ({
   canFormat,
   canManage,
   canRun,
+  className,
   editor,
   layout,
+  toggles,
   onFormat,
   onRun,
   onSave,
@@ -283,17 +289,17 @@ const EditorDock = ({
   canFormat: boolean;
   canManage: boolean;
   canRun: boolean;
+  className: string;
   editor: FunctionEditor;
   layout: WorkbenchLayoutState;
+  /** Which layout toggles it offers: both, the file tree only, or none. */
+  toggles: "all" | "files" | "none";
   onFormat: () => void;
   onRun: () => void;
   onSave: () => void;
   run: FunctionRunState;
 }) => (
-  <Dock
-    aria-label="Editor tools"
-    className="absolute inset-x-0 bottom-4 z-10 mx-auto"
-  >
+  <Dock aria-label="Editor tools" className={className}>
     {canRun ? (
       <RunDockButton
         disabled={
@@ -334,22 +340,26 @@ const EditorDock = ({
         <WandSparkles />
       </DockButton>
     ) : null}
-    <DockButton
-      label={layout.showFiles ? "Hide files" : "Show files"}
-      onClick={layout.toggleFiles}
-      pressed={layout.showFiles}
-      shortLabel="Files"
-    >
-      <PanelLeft />
-    </DockButton>
-    <DockButton
-      label={layout.showPanel ? "Hide run panel" : "Show run panel"}
-      onClick={layout.togglePanel}
-      pressed={layout.showPanel}
-      shortLabel="Run panel"
-    >
-      <PanelRight />
-    </DockButton>
+    {toggles === "none" ? null : (
+      <DockButton
+        label={layout.showFiles ? "Hide files" : "Show files"}
+        onClick={layout.toggleFiles}
+        pressed={layout.showFiles}
+        shortLabel="Files"
+      >
+        <PanelLeft />
+      </DockButton>
+    )}
+    {toggles === "all" ? (
+      <DockButton
+        label={layout.showPanel ? "Hide run panel" : "Show run panel"}
+        onClick={layout.togglePanel}
+        pressed={layout.showPanel}
+        shortLabel="Run panel"
+      >
+        <PanelRight />
+      </DockButton>
+    ) : null}
   </Dock>
 );
 
@@ -387,12 +397,15 @@ const HeaderChips = ({
 }) => {
   const chip = DEPS_CHIPS[fn.depsStatus === "NONE" ? "READY" : fn.depsStatus];
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span
+      className="flex min-w-0 items-center gap-2 max-sm:hidden"
+      data-wide-only
+    >
       <span className={cn(CHIP, chip.className)}>
         <span className={cn("size-1.5 rounded-full", chip.dot)} />
         {chip.label}
       </span>
-      <span className={cn(CHIP, "bg-wz-raised text-wz-fg-3")}>
+      <span className={cn(CHIP, "bg-wz-raised text-wz-fg-3 max-xl:hidden")}>
         {RUNTIME_LABELS[fn.runtime]}
       </span>
       {canManage ? null : (
@@ -437,16 +450,46 @@ const HeaderActions = ({
         </span>
       ) : null}
       <Button
-        className="h-8 gap-2 pr-3 pl-2.5"
+        aria-label="Settings"
+        className="h-8 gap-2 pr-3 pl-2.5 max-sm:size-10 max-sm:p-0"
         onClick={onOpenSettings}
         type="button"
         variant="secondary"
       >
         <Settings aria-hidden="true" />
-        Settings
+        <span className="max-sm:hidden">Settings</span>
       </Button>
     </>
   );
+};
+
+/** What shows at this width: the views, columns and dock toggles. */
+const arrange = ({
+  codeShown,
+  compact,
+  layout,
+  phone,
+  tab,
+}: {
+  codeShown: boolean;
+  compact: boolean;
+  layout: WorkbenchLayoutState;
+  phone: boolean;
+  tab: SidePanelTab;
+}) => {
+  const view: CompactView = compact && !codeShown ? tab : "code";
+  let toggles: "all" | "files" | "none" = "all";
+  if (phone) {
+    toggles = "none";
+  } else if (compact) {
+    toggles = "files";
+  }
+  return {
+    showFiles: layout.showFiles && !phone && view === "code",
+    showPanel: compact ? view !== "code" : layout.showPanel,
+    toggles,
+    view,
+  };
 };
 
 export function FunctionWorkbench({
@@ -461,11 +504,15 @@ export function FunctionWorkbench({
   const [formatRequest, setFormatRequest] = useState(0);
   const layout = useWorkbenchLayout();
   const { openPanel } = layout;
+  const phone = usePhone();
+  const compact = !useMinWidth(TABLET_WIDE);
+  const [codeShown, setCodeShown] = useState(true);
   /** Shows a panel tab, opening the panel if it was hidden. */
   const showTab = useCallback(
     (next: SidePanelTab) => {
       setTab(next);
       openPanel();
+      setCodeShown(false);
     },
     [openPanel]
   );
@@ -620,6 +667,33 @@ export function FunctionWorkbench({
     return <WorkbenchSkeleton />;
   }
 
+  // Below 1024px one view fills the width at a time; phones pick files from
+  // a sheet, so the tree column is for wider screens.
+  const { showFiles, showPanel, toggles, view } = arrange({
+    codeShown,
+    compact,
+    layout,
+    phone,
+    tab,
+  });
+  const renderDock = () => (
+    <EditorDock
+      canFormat={Boolean(
+        editor.activePath && FORMATTABLE.test(editor.activePath)
+      )}
+      canManage={canManage}
+      canRun={canRun}
+      className="absolute inset-x-0 bottom-4 z-10 mx-auto max-sm:inset-x-2.5 max-sm:bottom-2.5"
+      editor={editor}
+      layout={layout}
+      onFormat={() => setFormatRequest((count) => count + 1)}
+      onRun={startRun}
+      onSave={saveFiles}
+      run={run}
+      toggles={toggles}
+    />
+  );
+
   return (
     // Positioned and clipped, so nothing inside (Monaco's input area, hidden
     // form inputs) can make the page scroll around the workbench.
@@ -654,8 +728,21 @@ export function FunctionWorkbench({
         />
       ) : null}
 
+      {compact ? (
+        <CompactTabs
+          isRunning={run.isActive}
+          onChange={(next) => {
+            if (next === "code") {
+              setCodeShown(true);
+            } else {
+              showTab(next);
+            }
+          }}
+          view={view}
+        />
+      ) : null}
       <div className="flex min-h-0 flex-1">
-        {layout.showFiles ? (
+        {showFiles ? (
           <div
             className="border-wz-line-1 relative flex flex-none flex-col border-r"
             style={{ width: layout.filesWidth }}
@@ -669,9 +756,16 @@ export function FunctionWorkbench({
         ) : null}
         <section
           aria-label="Code editor"
-          className="relative flex min-w-0 flex-1 flex-col"
+          className={cn(
+            "relative flex min-w-0 flex-1 flex-col",
+            view !== "code" && "hidden"
+          )}
         >
-          <EditorTabs editor={editor} />
+          {phone ? (
+            <FilePicker canManage={canManage} editor={editor} />
+          ) : (
+            <EditorTabs editor={editor} />
+          )}
           <div className="min-h-0 flex-1">
             {editor.activePath ? (
               <CodeEditor
@@ -689,22 +783,15 @@ export function FunctionWorkbench({
               </p>
             )}
           </div>
-          <EditorDock
-            canFormat={Boolean(
-              editor.activePath && FORMATTABLE.test(editor.activePath)
-            )}
-            canManage={canManage}
-            canRun={canRun}
-            editor={editor}
-            layout={layout}
-            onFormat={() => setFormatRequest((count) => count + 1)}
-            onRun={startRun}
-            onSave={saveFiles}
-            run={run}
-          />
+          {compact ? null : renderDock()}
         </section>
-        {layout.showPanel ? (
-          <SidePanel isRunning={run.isActive} onTabChange={setTab} tab={tab}>
+        {showPanel ? (
+          <SidePanel
+            compact={compact}
+            isRunning={run.isActive}
+            onTabChange={setTab}
+            tab={tab}
+          >
             {tab === "run" ? (
               <RunTab
                 actionKey={actionKey}
@@ -745,6 +832,7 @@ export function FunctionWorkbench({
           </SidePanel>
         ) : null}
       </div>
+      {compact ? renderDock() : null}
 
       <SettingsDrawer
         canManage={canManage}

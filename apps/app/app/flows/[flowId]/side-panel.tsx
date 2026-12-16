@@ -31,7 +31,9 @@ export function SidePanel({
       aria-label={label}
       className={cn(
         "border-wz-line-1 bg-wz-panel flex min-h-0 flex-none flex-col",
-        side === "left" ? "w-[280px] border-r" : "w-[340px] border-l"
+        side === "left" ? "w-[280px] border-r" : "w-[340px] border-l",
+        // Phones show it as a sheet from the bottom, over the outline.
+        "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:max-h-[85dvh] max-sm:w-full max-sm:rounded-t-[18px] max-sm:border-x-0 max-sm:border-t max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-[0_-16px_40px_color-mix(in_srgb,var(--wz-shadow)_45%,transparent)]"
       )}
       data-testid={testId}
     >
@@ -42,7 +44,7 @@ export function SidePanel({
         </div>
         <Button
           aria-label="Close panel"
-          className="size-7 rounded-[7px]"
+          className="size-7 rounded-[7px] max-xl:size-10 max-xl:rounded-[10px]"
           onClick={onClose}
           size="icon-sm"
           type="button"

@@ -19,10 +19,14 @@ export const runQueryKey = (runId: string) => ["flow-run", runId] as const;
  * sidebar's runs, the flows and the runs list refresh at once instead of
  * waiting for their own, slower polling.
  */
+/** Loads one run with its per-step summary. */
+export const fetchRun = async (runId: string) =>
+  (await apiClient.flows.runs.get({ runId })).data;
+
 export const useRunPolling = (runId: string) => {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryFn: async () => (await apiClient.flows.runs.get({ runId })).data,
+    queryFn: () => fetchRun(runId),
     queryKey: runQueryKey(runId),
     refetchInterval: (current) =>
       current.state.data && !isRunActive(current.state.data.run.status)

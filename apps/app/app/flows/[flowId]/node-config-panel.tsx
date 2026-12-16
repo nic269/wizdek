@@ -3,7 +3,7 @@
 import { apiClient } from "@repo/api/client";
 import { Button, Check, Input, Trash2 } from "@repo/design-system";
 import type { FlowIssue } from "@repo/flows/definition";
-import { type ComponentType, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { type ConfigFormProps, Field } from "../../lib/form-parts";
 import { asCategory, CATEGORY_GROUPS } from "../node-visuals";
 import { AddTagsForm } from "./config-forms/add-tags-form";
@@ -128,11 +128,14 @@ export function NodeConfigPanel({
   node,
   nodeType,
   onChange,
+  moves,
   onClose,
   onRemove,
 }: {
   canManage: boolean;
   flowId: string;
+  /** Move up and down, where the step is edited from the outline. */
+  moves?: ReactNode;
   action: FlowAction | undefined;
   issues: FlowIssue[];
   node: CanvasNode;
@@ -164,15 +167,18 @@ export function NodeConfigPanel({
     <SidePanel
       footer={
         canManage ? (
-          <Button
-            className="text-wz-red-3 hover:text-wz-red-2 px-2"
-            onClick={onRemove}
-            type="button"
-            variant="ghost"
-          >
-            <Trash2 aria-hidden="true" />
-            Delete
-          </Button>
+          <div className="flex items-center gap-1">
+            {moves}
+            <Button
+              className="text-wz-red-3 hover:text-wz-red-2 px-2"
+              onClick={onRemove}
+              type="button"
+              variant="ghost"
+            >
+              <Trash2 aria-hidden="true" />
+              Delete
+            </Button>
+          </div>
         ) : null
       }
       label="Step settings"

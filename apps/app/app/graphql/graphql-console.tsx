@@ -14,10 +14,14 @@ import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
   Braces,
   Button,
+  isAtLeast,
+  SegmentedControl,
   ShellHeader,
   StateCard,
+  TABLET,
   TriangleAlert,
   toast,
+  usePhone,
 } from "@repo/design-system";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -79,6 +83,8 @@ const RESULT_MS = 2200;
 const FLASH_MS = 700;
 const FRESH_MS = 2200;
 const PANELS: readonly PanelId[] = ["docs", "explorer", "history"];
+
+type PhonePane = "query" | "response" | "variables";
 
 interface PendingConfirmation {
   operationName: string | null;
@@ -158,7 +164,9 @@ function Workspace({
   history,
   onAnswerConfirm,
   onCostDebugChange,
+  onPanel,
   outcomes,
+  panel,
   phase,
   savedQueries,
   onSave,
@@ -175,6 +183,7 @@ function Workspace({
   history: ReturnType<typeof useConsoleHistory>;
   onAnswerConfirm: (confirmed: boolean) => void;
   onCostDebugChange: (next: boolean) => void;
+  onPanel: (panel: PanelId | null) => void;
   onSave: (input: {
     name: string;
     query: string;
@@ -182,15 +191,18 @@ function Workspace({
   }) => Promise<boolean>;
   organizationName: string;
   outcomes: Readonly<Record<string, TabOutcome>>;
+  panel: PanelId | null;
   phase: RunPhase;
   savedQueries: readonly SavedQuery[] | undefined;
   storage: Storage;
   store: Store;
 }) {
-  const [panel, setPanel] = useState<PanelId | null>(() => readPanel(storage));
   const [variablesOpen, setVariablesOpen] = useState(
     () => storage.getItem(VARIABLES_KEY) !== "0"
   );
+  const phone = usePhone();
+  const [pane, setPane] = useState<PhonePane>("query");
+  const [seen, setSeen] = useState<TabOutcome | undefined>();
   const tab = useGraphiQL((state) => state.tabs[state.activeTabIndex]);
   const fetching = useGraphiQL((state) => state.isFetching);
   const operationName = useGraphiQL((state) => state.operationName);
@@ -241,62 +253,107 @@ function Workspace({
     []
   );
 
-  const choosePanel = (next: PanelId | null) => {
-    setPanel(next);
-    storage.setItem(PANEL_KEY, next ?? "none");
+  const choosePane = (next: PhonePane) => {
+    setPane(next);
+    if (next === "response" && tab) {
+      setSeen(outcomes[tab.id]);
+    }
   };
   const toggleVariables = (open: boolean) => {
     setVariablesOpen(open);
     storage.setItem(VARIABLES_KEY, open ? "1" : "0");
   };
-  const openHistory = (entry: HistoryEntry) =>
+  const openHistory = (entry: HistoryEntry) => {
     openInTab({ query: entry.query, variables: entry.variables });
+    if (phone) {
+      onPanel(null);
+      choosePane("query");
+    }
+  };
+  const outcome = tab ? outcomes[tab.id] : undefined;
+  // Phones show one pane; a result the person hasn't looked at marks Response.
+  const unseen =
+    phone && pane !== "response" && outcome !== undefined && outcome !== seen;
 
   return (
-    <div className="flex min-h-0 flex-1">
-      {panel ? (
-        <ConsolePanel onClose={() => choosePanel(null)} panel={panel}>
-          {panel === "docs" ? <DocsPanel /> : null}
-          {panel === "explorer" ? <ExplorerPanel /> : null}
-          {panel === "history" ? (
-            <HistoryPanel
-              entries={history.entries}
-              onOpen={openHistory}
-              onToggleFavorite={history.toggleFavorite}
-            />
-          ) : null}
-        </ConsolePanel>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {phone ? (
+        <div className="flex-none px-4 pt-2.5 pb-2">
+          <SegmentedControl
+            aria-label="Query panes"
+            className="w-full"
+            onValueChange={choosePane}
+            options={[
+              { label: "Query", value: "query" },
+              { label: "Variables", value: "variables" },
+              {
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    Response
+                    {unseen ? (
+                      <span
+                        aria-label="New result"
+                        className="bg-wz-green size-1.5 rounded-full"
+                        role="img"
+                      />
+                    ) : null}
+                  </span>
+                ),
+                value: "response",
+              },
+            ]}
+            value={pane}
+          />
+        </div>
       ) : null}
-      <QueryEditorPane
-        confirming={confirming}
-        danger={danger}
-        onAnswerConfirm={onAnswerConfirm}
-        onPanel={choosePanel}
-        onRun={run}
-        onSave={(name) =>
-          onSave({
-            name,
-            query: queryEditor?.getValue() ?? query,
-            variables: variableEditor?.getValue() ?? "",
-          })
-        }
-        onVariablesOpenChange={toggleVariables}
-        organizationName={organizationName}
-        panel={panel}
-        phase={fetching && !confirming ? { kind: "running" } : phase}
-        storeName={store.name}
-        variablesOpen={variablesOpen}
-      />
-      <ResponsePane
-        apiVersion={apiVersion}
-        costDebug={costDebug}
-        flash={flash}
-        onCostDebugChange={onCostDebugChange}
-        onRun={run}
-        operationKind={operation.kind}
-        outcome={tab ? outcomes[tab.id] : undefined}
-        shopDomain={store.shopDomain}
-      />
+      {/* Portrait tablets put the response under the query. */}
+      <div className="flex min-h-0 flex-1 sm:max-lg:flex-col">
+        {panel ? (
+          <ConsolePanel onClose={() => onPanel(null)} panel={panel}>
+            {panel === "docs" ? <DocsPanel /> : null}
+            {panel === "explorer" ? <ExplorerPanel /> : null}
+            {panel === "history" ? (
+              <HistoryPanel
+                entries={history.entries}
+                onOpen={openHistory}
+                onToggleFavorite={history.toggleFavorite}
+              />
+            ) : null}
+          </ConsolePanel>
+        ) : null}
+        <QueryEditorPane
+          confirming={confirming}
+          danger={danger}
+          onAnswerConfirm={onAnswerConfirm}
+          onPanel={onPanel}
+          onRun={run}
+          onSave={(name) =>
+            onSave({
+              name,
+              query: queryEditor?.getValue() ?? query,
+              variables: variableEditor?.getValue() ?? "",
+            })
+          }
+          onVariablesOpenChange={toggleVariables}
+          organizationName={organizationName}
+          panel={panel}
+          phase={fetching && !confirming ? { kind: "running" } : phase}
+          phonePane={phone ? pane : null}
+          storeName={store.name}
+          variablesOpen={variablesOpen}
+        />
+        <ResponsePane
+          apiVersion={apiVersion}
+          costDebug={costDebug}
+          flash={flash}
+          onCostDebugChange={onCostDebugChange}
+          onRun={run}
+          operationKind={operation.kind}
+          outcome={outcome}
+          phoneHidden={phone && pane !== "response"}
+          shopDomain={store.shopDomain}
+        />
+      </div>
     </div>
   );
 }
@@ -339,6 +396,16 @@ function Console({
   const [phase, setPhase] = useState<RunPhase>({ kind: "idle" });
   const [flash, setFlash] = useState(false);
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
+  const [panel, setPanel] = useState<PanelId | null>(() =>
+    // Phones open the side panels from a menu, over the editor.
+    isAtLeast(TABLET) ? readPanel(storage) : null
+  );
+  const choosePanel = (next: PanelId | null) => {
+    setPanel(next);
+    if (isAtLeast(TABLET)) {
+      storage.setItem(PANEL_KEY, next ?? "none");
+    }
+  };
   const activeTabRef = useRef<string | null>(null);
   const sentRef = useRef<{ costDebug: boolean; tabId: string | null }>({
     costDebug: false,
@@ -507,6 +574,7 @@ function Console({
       <ConsoleHeader
         apiVersion={apiVersion ?? store.apiVersion}
         onApiVersionChange={setApiVersion}
+        onPanel={choosePanel}
         onStoreChange={changeStore}
         store={store}
         stores={stores}
@@ -529,9 +597,11 @@ function Console({
             history={history}
             onAnswerConfirm={answer}
             onCostDebugChange={changeCostDebug}
+            onPanel={choosePanel}
             onSave={save}
             organizationName={organizationName}
             outcomes={outcomes}
+            panel={panel}
             phase={phase}
             savedQueries={savedQueries}
             storage={storage}

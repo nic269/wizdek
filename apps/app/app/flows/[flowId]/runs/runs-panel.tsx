@@ -5,12 +5,12 @@ import {
   Button,
   cn,
   History,
-  NavTabs,
   PageFrame,
   PageTitle,
   ShellHeader,
   StateCard,
   TriangleAlert,
+  usePhone,
   Workflow,
 } from "@repo/design-system";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDuration, formatWhen } from "../../../lib/format";
 import { isRunActive } from "../../../lib/queries";
+import { FlowSections } from "../flow-sections";
 import {
   runItemsLine,
   runProgress,
@@ -38,42 +39,40 @@ const COLUMNS =
 const WIDE_ONLY = "max-xl:hidden";
 const CARD_META = "max-sm:text-[12px] max-sm:text-wz-fg-4";
 
-/** The shell header of a flow's runs and run trace: breadcrumb and tabs. */
+/**
+ * The shell header of a flow's runs and run trace: breadcrumb and tabs. On a
+ * trace the flow's name leads back to its runs, which is where a phone's back
+ * button goes.
+ */
 export const RunsHeader = ({
   flowId,
   flowName,
+  run,
 }: {
   flowId: string;
   flowName: string;
+  /** The run being traced, as its title. */
+  run?: string | undefined;
 }) => (
   <ShellHeader
-    crumbs={[
-      { label: "Automation" },
-      { href: "/flows", label: "Flows" },
-      { label: flowName },
-    ]}
+    crumbs={
+      run
+        ? [
+            { label: "Automation" },
+            { href: "/flows", label: "Flows" },
+            { href: `/flows/${flowId}/runs`, label: flowName },
+            { label: run },
+          ]
+        : [
+            { label: "Automation" },
+            { href: "/flows", label: "Flows" },
+            { label: flowName },
+          ]
+    }
     lead={
-      <div className="flex items-center">
+      <div className="flex items-center max-sm:hidden" data-wide-only>
         <span aria-hidden="true" className="bg-wz-border mx-1 h-4 w-px" />
-        <NavTabs
-          aria-label="Flow sections"
-          linkComponent={Link}
-          tabs={[
-            {
-              current: false,
-              href: `/flows/${flowId}`,
-              key: "editor",
-              label: "Editor",
-            },
-            {
-              current: true,
-              href: `/flows/${flowId}/runs`,
-              key: "runs",
-              label: "Runs",
-            },
-          ]}
-          variant="header"
-        />
+        <FlowSections current="runs" flowId={flowId} />
       </div>
     }
     linkComponent={Link}
@@ -167,6 +166,8 @@ const Frame = ({
   flowId: string;
 }) => (
   <PageFrame>
+    {/* Phones switch sections here; wider screens have them in the header. */}
+    {usePhone() ? <FlowSections current="runs" flowId={flowId} phone /> : null}
     <PageTitle
       actions={
         <Button

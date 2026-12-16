@@ -176,7 +176,7 @@ export function RunItemsPanel({
   return (
     <aside
       aria-label="Items"
-      className="border-wz-line-1 flex min-h-0 w-[400px] flex-none flex-col border-l"
+      className="border-wz-line-1 flex min-h-0 w-[400px] flex-none flex-col border-l max-lg:h-[85dvh] max-lg:w-full max-lg:border-t max-lg:border-l-0"
       data-testid="run-items-panel"
     >
       <div className="flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2.5">

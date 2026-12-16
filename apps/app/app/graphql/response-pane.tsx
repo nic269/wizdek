@@ -197,6 +197,7 @@ export function ResponsePane({
   onRun,
   operationKind,
   outcome,
+  phoneHidden = false,
   shopDomain,
 }: {
   apiVersion: string;
@@ -207,6 +208,8 @@ export function ResponsePane({
   onRun: () => void;
   operationKind: string;
   outcome: TabOutcome | undefined;
+  /** On phones the response is one of three panes and hides behind the others. */
+  phoneHidden?: boolean;
   shopDomain: string;
 }) {
   const [tab, setTab] = useState<"response" | "cost">(
@@ -228,7 +231,10 @@ export function ResponsePane({
   return (
     <section
       aria-label="Response"
-      className="border-wz-line-1 bg-wz-inset flex min-w-0 flex-[0_0_340px] flex-col border-l"
+      className={cn(
+        "border-wz-line-1 bg-wz-inset flex min-w-0 flex-[0_0_340px] flex-col border-l max-sm:flex-1 max-sm:border-l-0 sm:max-lg:flex-[1_1_0] sm:max-lg:border-t sm:max-lg:border-l-0 lg:max-xl:flex-[1_1_0]",
+        phoneHidden && "hidden"
+      )}
     >
       <div className="border-wz-line-1 flex h-10 flex-none items-stretch gap-0.5 border-b px-2">
         <div

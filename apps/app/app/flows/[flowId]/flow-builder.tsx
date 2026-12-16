@@ -4,6 +4,8 @@ import "@xyflow/react/dist/style.css";
 import "./flow-builder.css";
 import { apiClient } from "@repo/api/client";
 import {
+  ArrowDown,
+  ArrowUp,
   Button,
   Check,
   ChevronDown,
@@ -14,14 +16,19 @@ import {
   History,
   LoaderCircle,
   Lock,
-  NavTabs,
+  Maximize,
   Play,
   Plus,
   Save,
   ShellHeader,
   Shimmer,
   StateCard,
+  TABLET_WIDE,
   TriangleAlert,
+  useMinWidth,
+  usePhone,
+  ZoomIn,
+  ZoomOut,
 } from "@repo/design-system";
 import type { FlowDefinition } from "@repo/flows/definition";
 import { useQuery } from "@tanstack/react-query";
@@ -32,6 +39,7 @@ import {
   ReactFlowProvider,
   useNodesInitialized,
   useReactFlow,
+  useViewport,
 } from "@xyflow/react";
 import Link from "next/link";
 import {
@@ -54,6 +62,9 @@ import {
   FlowNodeCard,
   NodeIssuesContext,
 } from "./flow-node";
+import { canMove, type Slot } from "./flow-outline";
+import { FlowOutline } from "./flow-outline-view";
+import { FlowSections } from "./flow-sections";
 import { findFlowAction } from "./function-actions";
 import { NodeConfigPanel, NothingSelected } from "./node-config-panel";
 import { NodePalette, PALETTE_DRAG_TYPE } from "./node-palette";
@@ -62,6 +73,7 @@ import {
   type Conflict,
   type FlowEditor,
   outputsOf,
+  outputsOfNode,
   useFlowEditor,
 } from "./use-flow-editor";
 import { issueText, ValidationPanel } from "./validation-panel";
@@ -116,6 +128,7 @@ function BuilderHeader({
         <Button
           aria-expanded={activateOpen}
           aria-haspopup="dialog"
+          aria-label={`Activation: ${activationLabel(activations)}`}
           className="gap-2 px-2.5"
           onClick={onToggleActivate}
           type="button"
@@ -128,7 +141,8 @@ function BuilderHeader({
               live ? "bg-wz-green" : "bg-wz-faint"
             )}
           />
-          {activationLabel(activations)}
+          {/* Phones and portrait tablets keep the dot; the flow name needs the room. */}
+          <span className="max-lg:hidden">{activationLabel(activations)}</span>
           <ChevronDown className="text-wz-fg-4 size-3.5" />
         </Button>
       }
@@ -140,27 +154,12 @@ function BuilderHeader({
         },
       ]}
       lead={
-        <div className="flex min-w-0 items-center gap-2">
+        <div
+          className="flex min-w-0 items-center gap-2 max-sm:hidden"
+          data-wide-only
+        >
           <span aria-hidden="true" className="bg-wz-border mx-1 h-4 w-px" />
-          <NavTabs
-            aria-label="Flow sections"
-            linkComponent={Link}
-            tabs={[
-              {
-                current: true,
-                href: `/flows/${flowId}`,
-                key: "editor",
-                label: "Editor",
-              },
-              {
-                current: false,
-                href: `/flows/${flowId}/runs`,
-                key: "runs",
-                label: "Runs",
-              },
-            ]}
-            variant="header"
-          />
+          <FlowSections current="editor" flowId={flowId} />
           <span
             className={cn(
               "inline-flex h-5 items-center rounded-full px-[7px] text-[11px] font-medium whitespace-nowrap",
@@ -244,16 +243,80 @@ const BuilderSkeleton = () => (
   </div>
 );
 
-/** The panel beside the canvas: an empty flow opens on the palette. */
+/**
+ * The panel beside the canvas: an empty flow opens on the palette. Phones
+ * and portrait tablets need the room for the flow, so their panels open
+ * only when asked, and step settings only with a step to show.
+ */
 const resolvePanel = (
   chosen: Panel | undefined,
-  startEmpty: boolean
+  startEmpty: boolean,
+  narrow: boolean,
+  stepSelected: boolean
 ): Panel => {
+  if (narrow && chosen === "step" && !stepSelected) {
+    return null;
+  }
   if (chosen !== undefined) {
     return chosen;
   }
-  return startEmpty ? "palette" : "step";
+  if (startEmpty) {
+    return "palette";
+  }
+  return narrow ? null : "step";
 };
+
+/** Zoom buttons for touch screens, where there is no wheel or trackpad. */
+const ZoomControls = () => {
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const { zoom } = useViewport();
+  return (
+    <div
+      aria-label="Zoom"
+      aria-orientation="vertical"
+      className="border-wz-border bg-wz-panel absolute top-3 right-3 z-10 flex flex-col items-center rounded-[12px] border p-1 shadow-[0_8px_24px_color-mix(in_srgb,var(--wz-shadow)_35%,transparent)] xl:hidden"
+      role="toolbar"
+    >
+      <Button
+        aria-label="Zoom in"
+        className="size-10 rounded-[9px]"
+        onClick={() => zoomIn()}
+        size="icon"
+        type="button"
+        variant="ghost"
+      >
+        <ZoomIn />
+      </Button>
+      <span className="text-wz-fg-3 grid h-6 place-items-center text-[11.5px] tabular-nums">
+        {Math.round(zoom * 100)}%
+      </span>
+      <Button
+        aria-label="Zoom out"
+        className="size-10 rounded-[9px]"
+        onClick={() => zoomOut()}
+        size="icon"
+        type="button"
+        variant="ghost"
+      >
+        <ZoomOut />
+      </Button>
+      <Button
+        aria-label="Fit the flow"
+        className="size-10 rounded-[9px]"
+        onClick={() => fitView(FIT_VIEW_OPTIONS)}
+        size="icon"
+        type="button"
+        variant="ghost"
+      >
+        <Maximize />
+      </Button>
+    </div>
+  );
+};
+
+/** The step an outline slot follows, if it is still there. */
+const slotStep = (slot: Slot | null, nodes: FlowEditor["nodes"]) =>
+  slot ? (nodes.find((node) => node.id === slot.afterId) ?? null) : null;
 
 /** Why Run… is off, shown as its tooltip. */
 const runBlockedReason = (canRun: boolean, startsManually: boolean) => {
@@ -310,11 +373,13 @@ function EditorDock({
   onToggleRun,
   panel,
   runBlocked,
+  phone,
   runOpen,
   saveState,
   setPanel,
   stepSelected,
 }: {
+  phone: boolean;
   canManage: boolean;
   canSave: boolean;
   editor: FlowEditor;
@@ -332,19 +397,22 @@ function EditorDock({
   return (
     <Dock
       aria-label="Editor"
-      className="wz-up absolute inset-x-0 bottom-5 z-15 mx-auto"
+      className="wz-up absolute inset-x-0 bottom-5 z-15 mx-auto max-sm:inset-x-2.5 max-sm:bottom-2.5"
     >
-      <DockButton
-        disabled={!canManage}
-        label="Add a step"
-        onClick={() =>
-          setPanel(panel === "palette" ? closedPalette : "palette")
-        }
-        pressed={panel === "palette"}
-        shortLabel="Add"
-      >
-        <Plus />
-      </DockButton>
+      {/* Phones add steps from the outline's own buttons. */}
+      {phone ? null : (
+        <DockButton
+          disabled={!canManage}
+          label="Add a step"
+          onClick={() =>
+            setPanel(panel === "palette" ? closedPalette : "palette")
+          }
+          pressed={panel === "palette"}
+          shortLabel="Add"
+        >
+          <Plus />
+        </DockButton>
+      )}
       <DockButton
         badge={issueCount > 0 ? issueCount : undefined}
         label="Validation"
@@ -365,7 +433,7 @@ function EditorDock({
       <Button
         aria-busy={editor.isSaving}
         aria-keyshortcuts="Meta+S"
-        className="h-[34px] min-w-[124px] rounded-[10px]"
+        className="h-[34px] min-w-[124px] rounded-[10px] max-sm:h-10 max-sm:min-w-0 max-sm:flex-1"
         disabled={!canSave && saveState === "idle"}
         onClick={onSave}
         title={
@@ -385,7 +453,7 @@ function EditorDock({
       </Button>
       <Button
         aria-expanded={runOpen}
-        className="h-[34px] rounded-[10px] px-3.5"
+        className="h-[34px] rounded-[10px] px-3.5 max-sm:h-10"
         disabled={Boolean(runBlocked)}
         onClick={onToggleRun}
         title={runBlocked}
@@ -398,6 +466,40 @@ function EditorDock({
   );
 }
 
+/** Move up and Move down for a step edited from the outline. */
+const StepMoves = ({
+  editor,
+  nodeId,
+}: {
+  editor: FlowEditor;
+  nodeId: string;
+}) => {
+  const can = canMove(editor.nodes, editor.edges, nodeId, outputsOfNode);
+  return (
+    <>
+      <Button
+        disabled={!can.up}
+        onClick={() => editor.moveStep(nodeId, "up")}
+        type="button"
+        variant="ghost"
+      >
+        <ArrowUp aria-hidden="true" />
+        Move up
+      </Button>
+      <Button
+        disabled={!can.down}
+        onClick={() => editor.moveStep(nodeId, "down")}
+        type="button"
+        variant="ghost"
+      >
+        <ArrowDown aria-hidden="true" />
+        Move down
+      </Button>
+      <span className="flex-1" />
+    </>
+  );
+};
+
 /** Step settings, validation or version history, right of the canvas. */
 function RightPanel({
   activeStores,
@@ -407,6 +509,7 @@ function RightPanel({
   nodeNames,
   onRestore,
   panel,
+  phone,
   restoredNote,
   setPanel,
 }: {
@@ -417,6 +520,8 @@ function RightPanel({
   nodeNames: ReadonlyMap<string, string>;
   onRestore: (definition: FlowDefinition, version: number) => void;
   panel: Panel;
+  /** Phones edit from the outline: moves, and deletes that keep paths joined. */
+  phone: boolean;
   restoredNote: string | null;
   setPanel: (panel: Panel) => void;
 }) {
@@ -462,13 +567,16 @@ function RightPanel({
       flowId={flowId}
       issues={editor.issues.filter((issue) => issue.nodeId === selected.id)}
       key={selected.id}
+      moves={phone ? <StepMoves editor={editor} nodeId={selected.id} /> : null}
       node={selected}
       nodeType={editor.nodeTypes.find(
         (nodeType) => nodeType.type === selected.data.nodeType
       )}
       onChange={(patch) => editor.updateNode(selected.id, patch)}
       onClose={close}
-      onRemove={() => editor.removeNode(selected.id)}
+      onRemove={() =>
+        phone ? editor.removeStep(selected.id) : editor.removeNode(selected.id)
+      }
     />
   );
 }
@@ -484,6 +592,11 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
   const [activateOpen, setActivateOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [restoredNote, setRestoredNote] = useState<string | null>(null);
+  // Where the outline's add button asked for a step (phones).
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const phone = usePhone();
+  // Below this the canvas needs the room; panels open only when asked.
+  const narrow = !useMinWidth(TABLET_WIDE);
   const issueCount = editor.issues.length;
 
   const activations = useQuery({
@@ -518,7 +631,9 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
   // An empty flow opens on the palette; any other on the step settings.
   const panel = resolvePanel(
     chosenPanel,
-    canManage && editor.nodes.length === 0
+    canManage && editor.nodes.length === 0,
+    narrow,
+    editor.selectedNode !== null
   );
 
   // Closing or leaving the page with unsaved changes asks first.
@@ -618,10 +733,11 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
       [...editor.nodes].sort((a, b) => b.position.y - a.position.y)[0] ?? null,
     [editor.nodes]
   );
-  const after = selected ?? lastStep;
+  const after = slotStep(slot, editor.nodes) ?? selected ?? lastStep;
 
   const addFromPalette = (entry: string) => {
-    addStep(entry, after?.id ?? null);
+    addStep(entry, after?.id ?? null, slot?.handle);
+    setSlot(null);
     setPanel("step");
     setNeedsFit(true);
   };
@@ -676,6 +792,39 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
     trigger?.type === "trigger.webhook" || trigger?.type === "trigger.schedule";
   const runBlocked = runBlockedReason(canRun, startsManually);
 
+  const renderPalette = () =>
+    panel === "palette" && canManage ? (
+      <NodePalette
+        actions={editor.flowActions}
+        actionsError={editor.actionsError}
+        afterName={after ? (nodeNames.get(after.id) ?? null) : null}
+        hasTrigger={Boolean(trigger)}
+        nodeTypes={editor.nodeTypes}
+        onAdd={addFromPalette}
+        onClose={() => setPanel(null)}
+      />
+    ) : null;
+  const renderRightPanel = () => (
+    <RightPanel
+      activeStores={activeStores}
+      canManage={canManage}
+      editor={editor}
+      flowId={flowId}
+      nodeNames={nodeNames}
+      onRestore={(definition, restored) => {
+        editor.restore(definition);
+        setRestoredNote(
+          `Restored v${restored} into the editor. Save to make it the newest version.`
+        );
+        setNeedsFit(true);
+      }}
+      panel={panel}
+      phone={phone}
+      restoredNote={restoredNote}
+      setPanel={setPanel}
+    />
+  );
+
   const closePopovers = () => {
     setRun(null);
     setActivateOpen(false);
@@ -706,75 +855,92 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
             }}
           />
 
-          <div className="relative flex min-h-0 flex-1">
-            {panel === "palette" && canManage ? (
-              <NodePalette
-                actions={editor.flowActions}
-                actionsError={editor.actionsError}
-                afterName={after ? (nodeNames.get(after.id) ?? null) : null}
-                hasTrigger={Boolean(trigger)}
-                nodeTypes={editor.nodeTypes}
-                onAdd={addFromPalette}
-                onClose={() => setPanel(null)}
-              />
-            ) : null}
-            <div className="flow-canvas relative min-w-0 flex-1">
-              <ReactFlow
-                deleteKeyCode={canManage ? DELETE_KEYS : null}
-                edges={edges}
-                edgesFocusable
-                elementsSelectable
-                isValidConnection={editor.isValidConnection}
-                minZoom={MIN_ZOOM}
-                nodes={editor.nodes}
-                nodesConnectable={canManage}
-                nodesDraggable={canManage}
-                nodesFocusable
-                nodeTypes={CANVAS_NODE_TYPES}
-                onConnect={editor.onConnect}
-                onDragOver={(event) => {
-                  if (canManage) {
-                    event.preventDefault();
-                  }
+          {phone ? (
+            <div className="relative min-h-0 flex-1 overflow-y-auto">
+              <div className="px-4 pt-3 pb-3">
+                <FlowSections current="editor" flowId={flowId} phone />
+              </div>
+              <FlowOutline
+                canManage={canManage}
+                editor={editor}
+                nodeName={(id) => nodeNames.get(id) ?? id}
+                onAdd={(next) => {
+                  setSlot(next);
+                  setPanel("palette");
                 }}
-                onDrop={onDrop}
-                onEdgesChange={editor.onEdgesChange}
-                onNodeClick={() =>
-                  setPanel((current) =>
-                    current === "valid" || current === "vers" ? current : "step"
-                  )
-                }
-                onNodesChange={editor.onNodesChange}
-                onSelectionChange={({ nodes }) =>
-                  editor.setSelectedNodeId(nodes[0]?.id ?? null)
-                }
-              >
-                <Background
-                  color="var(--wz-active)"
-                  gap={20}
-                  size={2}
-                  variant={BackgroundVariant.Dots}
-                />
-              </ReactFlow>
+                onOpenStep={(id) => {
+                  editor.selectNode(id);
+                  setPanel("step");
+                }}
+                onShowIssues={() => setPanel("valid")}
+              />
             </div>
-            <RightPanel
-              activeStores={activeStores}
-              canManage={canManage}
-              editor={editor}
-              flowId={flowId}
-              nodeNames={nodeNames}
-              onRestore={(definition, restored) => {
-                editor.restore(definition);
-                setRestoredNote(
-                  `Restored v${restored} into the editor. Save to make it the newest version.`
-                );
-                setNeedsFit(true);
-              }}
-              panel={panel}
-              restoredNote={restoredNote}
-              setPanel={setPanel}
-            />
-          </div>
+          ) : (
+            <div className="relative flex min-h-0 flex-1">
+              {renderPalette()}
+              <div className="flow-canvas relative min-w-0 flex-1">
+                <ReactFlow
+                  deleteKeyCode={canManage ? DELETE_KEYS : null}
+                  edges={edges}
+                  edgesFocusable
+                  elementsSelectable
+                  isValidConnection={editor.isValidConnection}
+                  minZoom={MIN_ZOOM}
+                  nodes={editor.nodes}
+                  nodesConnectable={canManage}
+                  nodesDraggable={canManage}
+                  nodesFocusable
+                  nodeTypes={CANVAS_NODE_TYPES}
+                  onConnect={editor.onConnect}
+                  onDragOver={(event) => {
+                    if (canManage) {
+                      event.preventDefault();
+                    }
+                  }}
+                  onDrop={onDrop}
+                  onEdgesChange={editor.onEdgesChange}
+                  onNodeClick={() =>
+                    setPanel((current) =>
+                      current === "valid" || current === "vers"
+                        ? current
+                        : "step"
+                    )
+                  }
+                  onNodesChange={editor.onNodesChange}
+                  onSelectionChange={({ nodes }) =>
+                    editor.setSelectedNodeId(nodes[0]?.id ?? null)
+                  }
+                >
+                  <Background
+                    color="var(--wz-active)"
+                    gap={20}
+                    size={2}
+                    variant={BackgroundVariant.Dots}
+                  />
+                  <ZoomControls />
+                </ReactFlow>
+              </div>
+              {renderRightPanel()}
+            </div>
+          )}
+          {phone && panel ? (
+            <>
+              {/* The scrim: tapping beside the sheet closes it. The sheet's own
+                  close button is the one assistive tech reaches. */}
+              <button
+                aria-hidden="true"
+                className="fixed inset-0 z-39 cursor-default bg-[color-mix(in_srgb,var(--wz-scrim)_45%,transparent)]"
+                onClick={() => {
+                  setPanel(null);
+                  setSlot(null);
+                }}
+                tabIndex={-1}
+                type="button"
+              />
+              {renderPalette()}
+              {renderRightPanel()}
+            </>
+          ) : null}
 
           {run || activateOpen ? (
             <button
@@ -797,6 +963,7 @@ function Builder({ canManage, canRun, flowId }: FlowBuilderProps) {
               setRun((open) => (open ? null : { storeIds: null }));
             }}
             panel={panel}
+            phone={phone}
             runBlocked={runBlocked}
             runOpen={Boolean(run)}
             saveState={saveState}

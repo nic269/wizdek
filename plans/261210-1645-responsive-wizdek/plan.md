@@ -31,7 +31,7 @@ Every signed-in page works by touch on a phone and a tablet, laid out as on the 
 | 2 | Shared primitives: compact control scale below 1280px, drawers as bottom sheets on phone, dock above or in place of the tab bar, full-width toasts, confirm as a bottom sheet | done (e377fb0) — [phase-02](phase-02-shared-primitives.md) |
 | 3 | Lists and tables: one card per row on phone, fewer columns on tablet, hover-only controls always visible on touch | done (e377fb0) — [phase-03](phase-03-lists.md) |
 | 4 | Pages: Home, Stores, Metafields, Flows and runs, Functions, Database, Works, Organization, Auth | done — [phase-04](phase-04-pages.md) |
-| 5 | Editors: GraphQL and Functions as tabs on phone, stacked or side by side on tablet; flow builder outline on phone and touch canvas on tablet | pending |
+| 5 | Editors: GraphQL and Functions as tabs on phone, stacked or side by side on tablet; flow builder outline on phone and touch canvas on tablet | done — [phase-05](phase-05-editors.md) |
 
 ## Acceptance criteria
 

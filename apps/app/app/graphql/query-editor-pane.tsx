@@ -162,7 +162,7 @@ function RunButton({
         {danger ? "Run on PROD" : "Run"}
         <kbd
           className={cn(
-            "rounded-[4px] px-[5px] font-[inherit] text-[11px]",
+            "rounded-[4px] px-[5px] font-[inherit] text-[11px] max-sm:hidden",
             danger
               ? "text-white/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,.3)]"
               : "text-wz-dim shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--wz-shadow)_15%,transparent)]"
@@ -193,17 +193,22 @@ function RunButton({
 
 /** A dock icon that shows a green check for a moment after it worked. */
 function ToolButton({
+  className,
   done,
   icon: Icon,
   label,
   onClick,
   pressed,
+  shortLabel,
 }: {
+  className?: string;
   done?: boolean;
   icon: typeof Check;
   label: string;
   onClick: () => void;
   pressed?: boolean | undefined;
+  /** The word under the icon with touch, where there are no tooltips. */
+  shortLabel: string;
 }) {
   const Shown = done ? Check : Icon;
   return (
@@ -212,13 +217,17 @@ function ToolButton({
       aria-pressed={pressed}
       className={cn(
         "wz-dk wz-tip [&_svg]:size-[18px] [&_svg]:stroke-[1.75]",
-        done && "text-wz-green-2"
+        done && "text-wz-green-2",
+        className
       )}
       onClick={onClick}
       type="button"
     >
       <span className="wz-swap" key={String(done)}>
         <Shown aria-hidden="true" />
+      </span>
+      <span aria-hidden="true" className="wz-dk-label">
+        {shortLabel}
       </span>
       {pressed ? (
         <span
@@ -415,6 +424,7 @@ export function QueryEditorPane({
   organizationName,
   panel,
   phase,
+  phonePane,
   storeName,
   variablesOpen,
 }: {
@@ -428,6 +438,8 @@ export function QueryEditorPane({
   organizationName: string;
   panel: PanelId | null;
   phase: RunPhase;
+  /** On phones, which pane shows; elsewhere null. */
+  phonePane: "query" | "response" | "variables" | null;
   storeName: string;
   variablesOpen: boolean;
 }) {
@@ -436,19 +448,31 @@ export function QueryEditorPane({
   const { done, flash } = useDone();
   const panelTool = (id: PanelId, label: string, icon: typeof Check) => (
     <ToolButton
+      className="max-sm:hidden!"
       icon={icon}
       label={label}
       onClick={() => onPanel(panel === id ? null : id)}
       pressed={panel === id}
+      shortLabel={label}
     />
   );
+  // Phones show the query or the variables full height, one at a time.
+  const showVariables = phonePane ? phonePane === "variables" : variablesOpen;
   return (
     <section
       aria-label="Query editor"
-      className="relative flex min-w-0 flex-[1_1_0] flex-col"
+      className={cn(
+        "relative flex min-w-0 flex-[1_1_0] flex-col",
+        phonePane === "response" && "hidden"
+      )}
     >
       <DocumentTabs />
-      <div className="graphql-editor min-h-0 flex-1">
+      <div
+        className={cn(
+          "graphql-editor min-h-0 flex-1",
+          phonePane === "variables" && "hidden!"
+        )}
+      >
         <QueryEditor />
       </div>
       {/*
@@ -457,15 +481,16 @@ export function QueryEditorPane({
         disposed editor that crashes the next time the pane opens.
       */}
       <div
-        aria-hidden={!variablesOpen}
+        aria-hidden={!showVariables}
         className={cn(
           "border-wz-line-1 bg-wz-inset flex flex-none flex-col overflow-hidden",
-          variablesOpen ? "h-44 border-t" : "h-0"
+          showVariables ? "h-44 border-t" : "h-0",
+          phonePane === "variables" && "h-auto min-h-0 flex-1"
         )}
         data-testid="variables-pane"
-        inert={!variablesOpen}
+        inert={!showVariables}
       >
-        <div className="flex h-[34px] flex-none items-center px-4 text-[12px] font-medium">
+        <div className="flex h-[34px] flex-none items-center px-4 text-[12px] font-medium max-sm:hidden">
           Variables
         </div>
         <div className="graphql-editor graphql-variables min-h-0 flex-1">
@@ -474,7 +499,7 @@ export function QueryEditorPane({
       </div>
       <div
         className="absolute inset-x-0 z-10 mx-auto flex w-max max-w-[calc(100%-24px)] flex-col items-center gap-2"
-        style={{ bottom: variablesOpen ? 192 : 16 }}
+        style={{ bottom: variablesOpen && !phonePane ? 192 : 16 }}
       >
         {saveOpen ? (
           <SavePopover
@@ -515,8 +540,10 @@ export function QueryEditorPane({
               prettifyEditors();
               flash("prettify");
             }}
+            shortLabel="Prettify"
           />
           <ToolButton
+            className="max-xl:hidden!"
             done={done === "merge"}
             icon={Merge}
             label="Merge fragments"
@@ -524,6 +551,7 @@ export function QueryEditorPane({
               mergeQuery();
               flash("merge");
             }}
+            shortLabel="Merge"
           />
           <ToolButton
             done={done === "copy"}
@@ -533,6 +561,7 @@ export function QueryEditorPane({
               copyQuery();
               flash("copy");
             }}
+            shortLabel="Copy"
           />
           <ToolButton
             done={done === "save"}
@@ -540,13 +569,16 @@ export function QueryEditorPane({
             label="Save query"
             onClick={() => setSaveOpen((open) => !open)}
             pressed={saveOpen}
+            shortLabel="Save"
           />
           <DockSeparator />
           <ToolButton
+            className="max-sm:hidden!"
             icon={Variable}
             label="Variables"
             onClick={() => onVariablesOpenChange(!variablesOpen)}
             pressed={variablesOpen}
+            shortLabel="Variables"
           />
           <DockSeparator />
           {panelTool("docs", "Docs", BookOpen)}

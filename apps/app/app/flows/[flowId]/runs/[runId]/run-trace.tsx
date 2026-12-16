@@ -21,7 +21,7 @@ import {
   toast,
 } from "@repo/design-system";
 import { flowDefinitionSchema } from "@repo/flows/definition";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Background,
   BackgroundVariant,
@@ -49,7 +49,12 @@ import { type ItemFilter, RunItemsPanel } from "./run-items-panel";
 import { RunTimeline } from "./run-timeline";
 import type { RunTraceProps } from "./run-trace-loader";
 import { errorText, orderSteps, sumOf, totalCounts } from "./trace-model";
-import { type RunDetail, runQueryKey, useRunPolling } from "./use-run-polling";
+import {
+  fetchRun,
+  type RunDetail,
+  runQueryKey,
+  useRunPolling,
+} from "./use-run-polling";
 
 const CANVAS_NODE_TYPES = { [CANVAS_NODE_TYPE]: FlowNodeCard };
 const FIT_VIEW_OPTIONS = { maxZoom: 1, padding: 0.12 };
@@ -243,7 +248,7 @@ const TraceMeta = ({
       : formatDuration(run.startedAt, run.completedAt);
   }
   return (
-    <dl className="m-0 grid grid-cols-4 gap-3">
+    <dl className="m-0 grid grid-cols-4 gap-3 max-sm:grid-cols-2">
       <MetaItem label="Store">
         <span className="truncate">{detail.store.name}</span>
         <EnvPill environment={detail.store.environment} short />
@@ -346,6 +351,7 @@ const RunOutputs = ({
         <div className="flex flex-wrap gap-2">
           {detail.files.map((file) => (
             <Button
+              className="max-w-full"
               key={file.id}
               nativeButton={false}
               render={
@@ -357,7 +363,10 @@ const RunOutputs = ({
               variant="secondary"
             >
               <Download />
-              Download {file.fileName} ({Math.ceil(file.sizeBytes / 1024)} KB)
+              <span className="truncate">Download {file.fileName}</span>
+              <span className="flex-none">
+                ({Math.ceil(file.sizeBytes / 1024)} KB)
+              </span>
             </Button>
           ))}
         </div>
@@ -493,10 +502,13 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
 
   return (
     <RunOverlayContext.Provider value={overlays}>
-      <div className="flex min-h-0 flex-1">
+      {/* Below 1024 the items stack under the run and the page scrolls as
+          one; the run column then sizes to its content. */}
+      <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto max-lg:[&>*:first-child]:flex-none max-lg:[&>*:first-child]:overflow-visible">
         <PageFrame>
+          {/* Phones go back to the runs from the header. */}
           <Button
-            className="h-auto self-start p-0 text-[13px]"
+            className="h-auto self-start p-0 text-[13px] max-sm:hidden"
             nativeButton={false}
             render={<Link href={`/flows/${flowId}/runs`} />}
             variant="link"
@@ -526,7 +538,9 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
                 {tone.short}
               </span>
             }
-            className="items-center"
+            // The phone header already reads "Run #n", so the heading stays
+            // for screen readers only and the status chip leads the row.
+            className="items-center max-sm:items-center max-sm:[&_h1]:sr-only"
             title={`Run #${run.number}`}
           />
           <TraceMeta definition={canvas.definition} detail={detail} />
@@ -543,7 +557,7 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
             aria-label="Steps"
             className="bg-wz-panel border-wz-line-2 overflow-hidden rounded-[12px] border"
           >
-            <div className="flex items-center gap-2.5 py-2.5 pr-3 pl-4">
+            <div className="flex flex-wrap items-center gap-2.5 py-2.5 pr-3 pl-4">
               <h2 className="m-0 flex-1 text-[15px] font-semibold">Steps</h2>
               <SegmentedControl
                 aria-label="View"
@@ -588,10 +602,29 @@ function Trace({ canRun, flowId, runId }: RunTraceProps) {
   );
 }
 
+/**
+ * The header, titled with the run's number once the trace has loaded it. It
+ * only reads the trace's query; the trace does the polling.
+ */
+const TraceHeader = ({ flowId, flowName, runId }: RunTraceProps) => {
+  const number = useQuery({
+    enabled: false,
+    queryFn: () => fetchRun(runId),
+    queryKey: runQueryKey(runId),
+  }).data?.run.number;
+  return (
+    <RunsHeader
+      flowId={flowId}
+      flowName={flowName}
+      run={number === undefined ? "Run" : `Run #${number}`}
+    />
+  );
+};
+
 export function RunTrace(props: RunTraceProps) {
   return (
     <ReactFlowProvider>
-      <RunsHeader flowId={props.flowId} flowName={props.flowName} />
+      <TraceHeader {...props} />
       <Trace {...props} />
     </ReactFlowProvider>
   );

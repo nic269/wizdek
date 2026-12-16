@@ -59,13 +59,15 @@ export function ConsolePanel({
   return (
     <section
       aria-label={title}
-      className="border-wz-line-1 bg-wz-inset flex w-72 flex-none flex-col border-r"
+      // Below 1280 the panel lies over the editor instead of pushing it; on
+      // phones it covers the editor.
+      className="border-wz-line-1 bg-wz-inset flex w-72 flex-none flex-col border-r max-xl:absolute max-xl:inset-y-0 max-xl:left-0 max-xl:z-20 max-xl:shadow-[16px_0_40px_color-mix(in_srgb,var(--wz-shadow)_40%,transparent)] max-sm:w-full max-sm:border-r-0"
     >
       <div className="border-wz-line-1 flex h-10 flex-none items-center gap-2 border-b pr-1.5 pl-3.5">
         <span className="flex-1 text-[13px] font-semibold">{title}</span>
         <button
           aria-label={`Close ${title}`}
-          className="text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent grid size-7 place-items-center rounded-[7px] border-0 bg-transparent outline-none focus-visible:ring-2"
+          className="text-wz-fg-3 hover:bg-wz-active hover:text-wz-fg focus-visible:ring-wz-accent grid size-7 place-items-center rounded-[7px] border-0 bg-transparent outline-none focus-visible:ring-2 max-xl:size-10"
           onClick={onClose}
           type="button"
         >
