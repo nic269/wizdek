@@ -5,7 +5,6 @@ import {
   Button,
   Check,
   CircleAlert,
-  CopyAction,
   choiceCard,
   cn,
   type Environment,
@@ -15,6 +14,12 @@ import {
   Plus,
   SegmentedControl,
 } from "@repo/design-system";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@repo/design-system/components/ui/accordion";
 import {
   Sheet,
   SheetBody,
@@ -40,6 +45,7 @@ import {
   suggestedEnvironment,
   suggestedMethod,
 } from "./connect-model";
+import { ShopifyAppUrls } from "./shopify-app-urls";
 import {
   type ConnectMethod,
   type ConnectPreset,
@@ -113,34 +119,6 @@ const EnvironmentPicker = ({
     </Hint>
   </fieldset>
 );
-
-const RedirectUrl = () => {
-  const url = new URL(
-    "/api/shopify/oauth/callback",
-    process.env.NEXT_PUBLIC_APP_URL
-  ).toString();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[13px] font-medium">Redirect URL</span>
-      <div className="flex gap-1.5">
-        <code className="border-wz-active bg-wz-subtle text-wz-fg-3 flex min-h-9 min-w-0 flex-1 items-center rounded-[8px] border px-2.5 py-1 font-mono text-[12px] break-all">
-          {url}
-        </code>
-        <CopyAction
-          className="size-9"
-          iconOnly
-          label="Copy redirect URL"
-          onCopy={() => navigator.clipboard.writeText(url)}
-          variant="secondary"
-        />
-      </div>
-      <Hint>
-        Add this URL to the app’s allowed redirects. Approve in the same browser
-        while signed into Wizdek.
-      </Hint>
-    </div>
-  );
-};
 
 interface Failure {
   description: string;
@@ -752,13 +730,16 @@ function OrganizationChoice({
           {!adding && app?.scopes.length ? (
             <Hint>Requested permissions · {app.scopes.join(", ")}</Hint>
           ) : null}
-          <RedirectUrl />
+          <ShopifyAppUrls expanded />
         </>
       ) : (
-        <Hint>
-          Install the app on this store first. Wizdek renews access
-          automatically.
-        </Hint>
+        <>
+          <Hint>
+            Install the app on this store first. Wizdek renews access
+            automatically.
+          </Hint>
+          {adding ? <ShopifyAppUrls /> : null}
+        </>
       )}
     </div>
   );
@@ -787,47 +768,49 @@ function AdvancedFields({
   | "pick"
 >) {
   return (
-    <details className="border-wz-line-2 border-t pt-3 text-[13px]">
-      <summary className="text-wz-fg-3 cursor-pointer font-medium">
-        Advanced
-      </summary>
-      <div className="mt-3 flex flex-col gap-3">
-        {list.length <= 1 ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}name`}>Display name</Label>
-            <Input
-              id={`${id}name`}
-              maxLength={120}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Use the Shopify store name"
-              value={name}
-            />
-          </div>
-        ) : null}
-        {adding && !useToken ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}app-name`}>App name in Wizdek</Label>
-            <Input
-              id={`${id}app-name`}
-              maxLength={80}
-              minLength={2}
-              onChange={(event) => setAppName(event.target.value)}
-              placeholder="Use the shop name"
-              value={appName}
-            />
-          </div>
-        ) : null}
-        {useToken ? null : (
-          <button
-            className="text-wz-accent-2 self-start hover:underline"
-            onClick={() => pick("token")}
-            type="button"
-          >
-            Use an existing Admin API token
-          </button>
-        )}
-      </div>
-    </details>
+    <Accordion className="border-wz-line-2 border-t">
+      <AccordionItem value="advanced">
+        <AccordionTrigger className="text-wz-fg-3 hover:text-wz-fg-1 items-center text-[13px]">
+          Advanced
+        </AccordionTrigger>
+        <AccordionContent className="flex flex-col gap-3 text-[13px]">
+          {list.length <= 1 ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}name`}>Display name</Label>
+              <Input
+                id={`${id}name`}
+                maxLength={120}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Use the Shopify store name"
+                value={name}
+              />
+            </div>
+          ) : null}
+          {adding && !useToken ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}app-name`}>App name in Wizdek</Label>
+              <Input
+                id={`${id}app-name`}
+                maxLength={80}
+                minLength={2}
+                onChange={(event) => setAppName(event.target.value)}
+                placeholder="Use the shop name"
+                value={appName}
+              />
+            </div>
+          ) : null}
+          {useToken ? null : (
+            <button
+              className="text-wz-accent-2 self-start hover:underline"
+              onClick={() => pick("token")}
+              type="button"
+            >
+              Use an existing Admin API token
+            </button>
+          )}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }
 

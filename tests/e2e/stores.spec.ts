@@ -43,6 +43,28 @@ async function expectSidebarStoreCount(
   );
 }
 
+test("an unverified embedded visit cannot supply its own connection status", async ({
+  request,
+}) => {
+  const response = await request.get(
+    "/shopify/app?shop=unknown.myshopify.com",
+    {
+      headers: {
+        "x-wizdek-shopify-launch": JSON.stringify({
+          shop: "unknown.myshopify.com",
+          status: "CONNECTED",
+          resume: false,
+        }),
+      },
+    }
+  );
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain("Check connection in Wizdek");
+  expect(response.headers()["content-security-policy"]).toBe(
+    "frame-ancestors https://admin.shopify.com"
+  );
+});
+
 test("signed-out visitors are sent to sign-in from the stores page", async ({
   page,
 }) => {
@@ -519,6 +541,20 @@ test("connects with an inline app, reuses it for multiple stores and finishes Sh
     scale: "css",
     animations: "disabled",
   });
+  const urls = drawer.getByRole("button", { name: "Shopify app URLs" });
+  await urls.click();
+  await expect(
+    drawer.getByText(new URL("/shopify/app", page.url()).href, { exact: true })
+  ).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: "Copy Allowed redirection URLs" })
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("shopify-urls.png"),
+    scale: "css",
+    animations: "disabled",
+  });
+  await urls.click();
   await drawer.getByLabel("Client ID", { exact: true }).fill("fake-client-id");
   await drawer.getByLabel("Client secret").fill("fake-client-secret");
   await drawer.getByRole("button", { name: "Staging" }).click();
@@ -557,7 +593,7 @@ test("connects with an inline app, reuses it for multiple stores and finishes Sh
     ).toContainText("Connected");
   }
 
-  const shop = `partner-${suffix.slice(-6)}.myshopify.com`;
+  const shop = `partner-${testInfo.parallelIndex}-${suffix.slice(-6)}.myshopify.com`;
   await page.route("https://*.myshopify.com/**", async (route) => {
     const url = new URL(route.request().url());
     const callback = new URL(url.searchParams.get("redirect_uri") ?? "");
@@ -597,5 +633,78 @@ test("connects with an inline app, reuses it for multiple stores and finishes Sh
   await drawer.getByRole("button", { name: "Continue to Shopify" }).click();
   await expect(page.getByTestId(`store-${shop}`)).toContainText("Connected", {
     timeout: 25_000,
+  });
+
+  // Serve the Next.js page in a simulated cross-origin Admin iframe.
+  const now = Math.floor(Date.now() / 1000);
+  const payload = [
+    { alg: "HS256" },
+    {
+      aud: "fake-client-id",
+      dest: `https://${shop}`,
+      iss: `https://${shop}/admin`,
+      exp: now + 60,
+      nbf: now - 1,
+      iat: now,
+    },
+  ]
+    .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+    .join(".");
+  const signature = createHmac("sha256", "fake-client-secret")
+    .update(payload)
+    .digest("base64url");
+  const response = await page.request.get(
+    `/shopify/app?embedded=1&shop=${shop}&id_token=${payload}.${signature}`,
+    { maxRedirects: 0 }
+  );
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  const status = await page.request.post("/api/shopify/app/status", {
+    form: { shop, id_token: `${payload}.${signature}` },
+  });
+  expect(await status.json()).toEqual({
+    shop,
+    status: "CONNECTED",
+    resume: false,
+  });
+  const invalid = await page.request.post("/api/shopify/app/status", {
+    form: { shop, id_token: `${payload}.${signature}bad` },
+  });
+  expect(await invalid.json()).toBeNull();
+  expect(response.headers()["content-security-policy"]).toContain(
+    `frame-ancestors https://admin.shopify.com https://${shop}`
+  );
+  await page.route("https://wizdek.test/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/home") {
+      await route.fulfill({ response });
+    } else {
+      await route.fulfill({
+        response: await page.request.get(url.pathname + url.search),
+      });
+    }
+  });
+  await page.route("https://admin.shopify.com/fixture", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<meta name="viewport" content="width=device-width"><iframe style="border:0;width:100%;height:95vh" src="https://wizdek.test/home"></iframe>',
+    })
+  );
+  await page.goto("https://admin.shopify.com/fixture");
+  const home = page.frameLocator("iframe");
+  await expect(home.getByRole("heading", { name: "Connected" })).toBeVisible();
+  await expect(home.getByText(shop)).toBeVisible();
+  await expect(home.getByRole("link", { name: "Open Wizdek" })).toHaveAttribute(
+    "href",
+    "/stores"
+  );
+  await expect(home.getByRole("link", { name: "Open Wizdek" })).toHaveAttribute(
+    "target",
+    "_blank"
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("embedded.png"),
+    scale: "css",
   });
 });

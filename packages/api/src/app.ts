@@ -23,6 +23,7 @@ import { handleIdentity } from "./identity-route";
 import { getOpenApiDocument } from "./openapi";
 import { requireAppOrigin } from "./origin-check";
 import { router } from "./routers";
+import { handleShopifyAppStatus } from "./shopify-app-status";
 import {
   handleShopifyOAuthCallback,
   SHOPIFY_OAUTH_CALLBACK_PATH,
@@ -192,6 +193,7 @@ export const createApiApp = (options: ApiAppOptions = {}) => {
   ]) {
     app.use(path, requireAppOrigin);
   }
+  app.post("/api/shopify/app/status", handleShopifyAppStatus);
   app.get(SHOPIFY_OAUTH_CALLBACK_PATH, handleShopifyOAuthCallback);
   // Streamed rather than returned as JSON, so it lives outside the contract.
   app.get(DATABASE_BACKUP_DOWNLOAD_PATH, handleDatabaseBackupDownload);

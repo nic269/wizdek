@@ -38,6 +38,7 @@ import { useActiveOrganization } from "../../lib/active-organization";
 import { plural } from "../../lib/format";
 import { usePermissions } from "../../lib/permissions";
 import { useShopifyApps } from "../../lib/queries";
+import { ShopifyAppUrls } from "../shopify-app-urls";
 import type { ShopifyApp } from "../store-labels";
 import { StoresTabs } from "../stores-tabs";
 
@@ -329,6 +330,7 @@ function AppFormFields({
             </a>
           </span>
         </div>
+        <ShopifyAppUrls />
         <Field error={shown.name} htmlFor={ids.name} label="App name">
           <Input
             aria-invalid={Boolean(shown.name)}

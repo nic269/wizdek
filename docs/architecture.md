@@ -91,6 +91,8 @@ Routes live in `packages/api` (`contracts/shopify-apps.ts`, `contracts/shopify-s
 
 The connect services in `@repo/shopify/stores` verify credentials against Shopify first, then write the store, its token and an audit entry in one transaction. No API response carries a token or secret; apps report `hasClientSecret: true`.
 
+Shopify Admin embeds the Next.js page at `/shopify/app`. Its proxy sends the launch parameters to `POST /api/shopify/app/status` without Wizdek cookies. The API verifies the session token against saved app credentials and returns only the matching shop, status and managed-install eligibility. The proxy uses this result for both the page and its frame policy. Only Shopify Admin and the verified shop can embed it. Unverified or ambiguous launches show a generic message.
+
 The OAuth callback requires the signed-in user who started the install. The state row binds the app, store and user to pending name and environment choices. Successful verification applies these choices atomically with the token. An installation lock prevents a second workspace from exchanging a code for the same app and shop during approval.
 
 1. `GET /api/shopify/oauth/callback` is a plain Hono route. It validates the `shop` parameter and redirects to `/stores/oauth/callback` on the configured app URL with the query unchanged. It changes no state.

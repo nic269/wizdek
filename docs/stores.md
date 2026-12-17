@@ -18,10 +18,25 @@ Your Wizdek workspace and Shopify collaborator permissions do not determine Shop
 
 For several shops that share the app’s organization, select **Add multiple** or paste several domains. Wizdek removes duplicates and submits batches of up to ten. Each shop is verified independently. Failed or unconfirmed domains stay in the form. Check results after network errors before retrying.
 
+## Shopify app URLs
+
+In **Stores → Shopify apps → Register a Shopify app** or **Connect store → Add another app**, expand **Shopify app URLs**. Copy the values from your Wizdek environment. In the [Shopify Dev Dashboard](https://dev.shopify.com/dashboard), select your app, create a version, enable embedding in Shopify Admin and release the version with these settings.
+
+| Setting | Wizdek production | Purpose |
+|---|---|---|
+| App URL | `https://tools.wizloft.dev/shopify/app` | Shopify loads this page when someone opens the app in Admin. |
+| Allowed redirection URLs | `https://tools.wizloft.dev/api/shopify/oauth/callback` | Shopify checks the OAuth return address against this list before sending the approval result to Wizdek. |
+
+Use the exact address shown, including the protocol and path. Client credentials work without an OAuth redirect. If an existing test app uses the callback as its App URL, change its App URL to the page above after deployment.
+
+The embedded page shows the saved connection status for the signed Shopify session. It never calls the Admin API to test credentials. **Open Wizdek** opens Stores in a separate tab.
+
+An expired session, an unknown app or multiple matching workspaces show a neutral message. Reopen the app from Shopify Admin or check Stores in Wizdek. A pending managed installation can offer **Continue in Wizdek** to complete approval in a signed-in tab.
+
 ## Shopify approval for a customer store
 
 1. Confirm the app can be installed on this shop. Configure its [IP allowlist](https://shopify.dev/docs/apps/build/security/credentials-and-data/restrict-api-access-to-your-ip-addresses) as required, including the outbound IP of the Wizdek API. Install the app using its Shopify custom install link if necessary.
-2. Choose **Different organizations**. Copy the displayed **Redirect URL** into the app's allowed redirection URLs. This is `<NEXT_PUBLIC_APP_URL>/api/shopify/oauth/callback`. Keep the public app URL consistent across the UI build and API runtime.
+2. Choose **Different organizations**. Copy the displayed **Allowed redirection URLs** value into the corresponding Shopify field. This is `<NEXT_PUBLIC_APP_URL>/api/shopify/oauth/callback`. Keep the public app URL consistent across the UI build and API runtime.
 3. For a new registration, enter the requested scopes if you use the legacy scope configuration. With [Shopify-managed installation](https://shopify.dev/docs/apps/build/authentication-authorization/app-installation), configure scopes in Shopify. For an existing registration, check scopes under **Shopify apps**.
 4. Choose **Continue to Shopify**. Use one browser signed into Wizdek with permission to manage the store and a Shopify account authorized to approve the app. The redirect leads to `/stores/oauth/callback`. Wizdek verifies the signed callback, exchanges the code server-side and returns to the original workspace. Each attempt has a single-use state valid for 10 minutes. Starting again invalidates the previous attempt.
 

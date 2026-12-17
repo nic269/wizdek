@@ -893,6 +893,17 @@ describe("api app", () => {
     });
   });
 
+  it("returns no status for an unverified Shopify launch", async () => {
+    const response = await createApiApp().request("/api/shopify/app/status", {
+      method: "POST",
+      body: "shop=example-store.myshopify.com&id_token=invalid",
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(await response.json()).toBeNull();
+    expect(getCurrentSession).not.toHaveBeenCalled();
+  });
+
   it("hands a Shopify OAuth callback to the app without changing state", async () => {
     const query =
       "code=abc&shop=example-store.myshopify.com&state=xyz&return_to=https%3A%2F%2Fevil.com";

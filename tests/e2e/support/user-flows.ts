@@ -223,7 +223,13 @@ export const connectStoreWithToken = async ({
   await page.goto("/stores/new");
   const drawer = page.getByRole("dialog", { name: "Connect store" });
   await drawer.getByLabel("Shop domain", { exact: true }).fill(shopDomain);
-  await drawer.getByText("Advanced", { exact: true }).click();
+  const advanced = drawer.getByRole("button", {
+    name: "Advanced",
+    exact: true,
+  });
+  await expect(advanced).toHaveAttribute("aria-expanded", "false");
+  await advanced.click();
+  await expect(advanced).toHaveAttribute("aria-expanded", "true");
   await drawer
     .getByRole("button", { name: "Use an existing Admin API token" })
     .click();
