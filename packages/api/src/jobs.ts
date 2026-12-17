@@ -25,6 +25,7 @@ import {
 } from "@repo/jobs";
 import { keys } from "@repo/jobs/keys";
 import { createPgBossJobProvider } from "@repo/jobs/pg-boss";
+import { maintainShopifyTokens } from "@repo/shopify/stores";
 import { getStorageProvider, organizationObjectPrefix } from "@repo/storage";
 
 let provider: JobQueueProvider | undefined;
@@ -63,11 +64,39 @@ export const registerJobs = (target: JobQueueProvider): void => {
   target.register(createDatabaseBackupJob());
   target.register(createFunctionScheduleJob());
   target.register({
+    name: SHOPIFY_MAINTENANCE_JOB,
+    retry: { attempts: 3, delayMs: 60_000 },
+    timeoutSeconds: 3600,
+    handler: async (_, { signal }) => {
+      const counts = await maintainShopifyTokens({ signal });
+      if (counts.failed) {
+        throw new Error(
+          `Shopify token maintenance failed for ${counts.failed} stores. Retry pending renewals.`
+        );
+      }
+    },
+  });
+  target.register({
     handler: async () => {
       await runOrganizationMaintenance();
     },
     name: ORGANIZATION_MAINTENANCE_JOB,
   });
+};
+
+export const SHOPIFY_MAINTENANCE_JOB = "shopify.token-maintenance";
+
+export const scheduleShopifyMaintenance = async (target: JobQueueProvider) => {
+  if (getJobProviderStatus().mode === "ephemeral") {
+    return false;
+  }
+  await target.schedule({
+    cron: "15 3 * * *",
+    key: "global",
+    name: SHOPIFY_MAINTENANCE_JOB,
+    payload: {},
+  });
+  return true;
 };
 
 export const ORGANIZATION_MAINTENANCE_JOB = "organizations.maintenance";

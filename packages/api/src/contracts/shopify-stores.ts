@@ -131,6 +131,7 @@ export const shopifyStoresContract = {
       organizationIdInput.extend({
         appId,
         ...environmentInput,
+        ...nameInput,
         shopDomains: z
           .array(shopDomainSchema)
           .min(1)

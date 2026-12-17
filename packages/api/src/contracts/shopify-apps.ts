@@ -45,7 +45,7 @@ export const shopifyAppsContract = {
         installLink: installLinkSchema.optional(),
         name: nameSchema,
         scopes: scopesSchema.default([]),
-        tokenMode: shopifyTokenModeSchema.default("NON_EXPIRING"),
+        tokenMode: shopifyTokenModeSchema.default("EXPIRING"),
       })
     )
     .output(dataEnvelope(shopifyAppSchema)),

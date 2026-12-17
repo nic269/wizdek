@@ -177,8 +177,7 @@ const SetupCard = ({
     },
     {
       action: can("stores:manage") ? "Connect a store" : null,
-      description:
-        "Paste an Admin API token, use app credentials or install through OAuth.",
+      description: "Enter a shop domain and select or add your Shopify app.",
       done: setup.hasStore,
       href: "/stores/new",
       title: "Connect your first store",
@@ -511,7 +510,7 @@ const QUICK_STARTS: {
     title: "New GraphQL query",
   },
   {
-    description: "Paste a token, use app credentials or install with OAuth.",
+    description: "Link a Shopify store using your app.",
     href: "/stores/new",
     icon: <StoreIcon />,
     on: "phone",

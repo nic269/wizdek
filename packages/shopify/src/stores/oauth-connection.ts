@@ -11,6 +11,7 @@ import type { ShopifyTokenResult } from "../oauth/types";
 import { InvalidShopDomainError, normalizeShopDomain } from "../shop-domain";
 import { recordShopifyAudit } from "./audit";
 import {
+  type ConnectionChoices,
   type ConnectOptions,
   persistConnectedStore,
   toConnectionError,
@@ -20,6 +21,7 @@ import { probeShop, type ShopDetails } from "./health-check";
 import {
   createStore,
   findApp,
+  lockStore,
   type ShopifyStoreRecord,
   type ShopifyStoreWithApp,
 } from "./store-repository";
@@ -46,13 +48,15 @@ const invalidCallback = (message: string) =>
  * Prepares an OAuth install: a pending store, a single-use state bound to the
  * user, and the authorize URL to send the browser to.
  */
-export const beginOAuthConnection = async (input: {
-  actorId: string;
-  appId: string;
-  organizationId: string;
-  redirectUri: string;
-  shopDomain: string;
-}): Promise<OAuthBeginResult> => {
+export const beginOAuthConnection = async (
+  input: ConnectionChoices & {
+    actorId: string;
+    appId: string;
+    organizationId: string;
+    redirectUri: string;
+    shopDomain: string;
+  }
+): Promise<OAuthBeginResult> => {
   const shopDomain = normalizeShopDomain(input.shopDomain);
   const app = await findApp(input);
   if (!app) {
@@ -90,7 +94,7 @@ export const beginOAuthConnection = async (input: {
         },
         transaction
       );
-    } else if (sameConnection) {
+    } else if (sameConnection && existing.status !== "DISCONNECTED") {
       pending = existing;
     } else {
       pending = await transaction.shopifyStore.update({
@@ -98,8 +102,14 @@ export const beginOAuthConnection = async (input: {
         where: { id: existing.id },
       });
     }
+    await transaction.shopifyOAuthState.deleteMany({
+      where: { storeId: pending.id },
+    });
     await transaction.shopifyOAuthState.create({
       data: {
+        appId: app.id,
+        displayName: input.name ?? null,
+        environment: input.environment ?? null,
         createdByUserId: input.actorId,
         expiresAt: new Date(Date.now() + OAUTH_STATE_TTL_MS),
         stateHash: hashOAuthState(state),
@@ -121,7 +131,7 @@ export const beginOAuthConnection = async (input: {
   authorizeUrl.search = new URLSearchParams({
     client_id: app.clientId,
     redirect_uri: input.redirectUri,
-    scope: app.scopes.join(","),
+    ...(app.scopes.length ? { scope: app.scopes.join(",") } : {}),
     state,
   }).toString();
 
@@ -149,7 +159,12 @@ const resolveCallbackStore = async (input: {
   shopDomain: string;
   state: string | null;
   storeId: string | undefined;
-}): Promise<{ stateId: string | undefined; store: ShopifyStoreWithApp }> => {
+}): Promise<
+  ConnectionChoices & {
+    stateId: string | undefined;
+    store: ShopifyStoreWithApp;
+  }
+> => {
   if (input.state) {
     const state = await prisma.shopifyOAuthState.findUnique({
       where: { stateHash: hashOAuthState(input.state) },
@@ -161,18 +176,32 @@ const resolveCallbackStore = async (input: {
       state.createdByUserId === input.actorId
         ? await withApp(state.storeId)
         : null;
-    if (!(state && store) || store.shopDomain !== input.shopDomain) {
+    if (
+      !(state && store) ||
+      state.appId !== store.appId ||
+      store.shopDomain !== input.shopDomain ||
+      (input.storeId && input.storeId !== store.id)
+    ) {
       throw new StoreConnectionError(
         "OAUTH_STATE_INVALID",
         "This install link has expired or was already used. Start the connection again."
       );
     }
-    return { stateId: state.id, store };
+    return {
+      stateId: state.id,
+      store,
+      environment: state.environment ?? undefined,
+      name: state.displayName ?? undefined,
+    };
   }
 
   if (input.storeId) {
     const store = await withApp(input.storeId);
-    if (!store || store.shopDomain !== input.shopDomain) {
+    if (
+      store?.status !== "PENDING" ||
+      store.strategy !== "OAUTH" ||
+      store.shopDomain !== input.shopDomain
+    ) {
       throw new StoreConnectionError(
         "OAUTH_STORE_NOT_FOUND",
         "No pending connection matches this store."
@@ -218,6 +247,19 @@ const resolveCallbackStore = async (input: {
   return { stateId: undefined, store: only };
 };
 
+const callbackShop = (query: URLSearchParams) => {
+  try {
+    return normalizeShopDomain(query.get("shop") ?? "");
+  } catch (error) {
+    if (error instanceof InvalidShopDomainError) {
+      throw invalidCallback(
+        "The callback does not name a valid Shopify store."
+      );
+    }
+    throw error;
+  }
+};
+
 /**
  * Finishes an OAuth install from the callback query Shopify sent. Callers
  * must already hold a session; the store is never chosen from the callback
@@ -233,16 +275,11 @@ export const completeOAuthConnection = async (
   options: ConnectOptions = {}
 ): Promise<ShopifyStoreRecord> => {
   const query = new URLSearchParams(input.rawQuery);
-  let shopDomain: string;
-  try {
-    shopDomain = normalizeShopDomain(query.get("shop") ?? "");
-  } catch (error) {
-    if (error instanceof InvalidShopDomainError) {
-      throw invalidCallback(
-        "The callback does not name a valid Shopify store."
-      );
-    }
-    throw error;
+  const shopDomain = callbackShop(query);
+  if (query.get("error") === "access_denied") {
+    throw invalidCallback(
+      "Shopify approval was cancelled. Start again when you’re ready."
+    );
   }
   const code = query.get("code") ?? undefined;
   const idToken = query.get("id_token") ?? undefined;
@@ -250,7 +287,7 @@ export const completeOAuthConnection = async (
     throw invalidCallback("The callback carries no authorization to exchange.");
   }
 
-  const { stateId, store } = await resolveCallbackStore({
+  const { stateId, store, environment, name } = await resolveCallbackStore({
     actorId: input.actorId,
     canManage: input.canManage,
     shopDomain,
@@ -261,6 +298,19 @@ export const completeOAuthConnection = async (
     throw new StoreConnectionError(
       "OAUTH_STORE_NOT_FOUND",
       "No pending connection matches this store."
+    );
+  }
+  // Only a verified Shopify ID token may start a separate managed install.
+  // A code returned to the Wizdek flow must always match its original state.
+  if (
+    !stateId &&
+    (code ||
+      !idToken ||
+      (await prisma.shopifyOAuthState.count({ where: { storeId: store.id } })))
+  ) {
+    throw new StoreConnectionError(
+      "OAUTH_STATE_INVALID",
+      "Missing Shopify install state. Start the connection again."
     );
   }
   if (!store.app) {
@@ -297,7 +347,7 @@ export const completeOAuthConnection = async (
     // Consumed before the exchange so a replayed callback stops here.
     const { count } = await prisma.shopifyOAuthState.updateMany({
       data: { consumedAt: new Date() },
-      where: { consumedAt: null, id: stateId },
+      where: { consumedAt: null, id: stateId, expiresAt: { gt: new Date() } },
     });
     if (count !== 1) {
       throw new StoreConnectionError(
@@ -307,32 +357,89 @@ export const completeOAuthConnection = async (
     }
   }
 
-  let token: ShopifyTokenResult;
-  let details: ShopDetails;
-  try {
-    token = await createShopifyTokenService(credentials, {
-      expiring: store.app.tokenMode === "EXPIRING",
-      fetchImpl: options.fetchImpl,
-    }).exchange({ code, idToken, rawQuery: query, shop: shopDomain });
-    details = await probeShop({
-      accessToken: token.accessToken,
-      apiVersion: store.apiVersion,
-      fetchImpl: options.fetchImpl,
-      shopDomain,
-    });
-  } catch (error) {
-    throw toConnectionError(error);
-  }
-
-  return prisma.$transaction((transaction) =>
-    persistConnectedStore(transaction, {
-      actorId: input.actorId,
-      appId: store.appId,
-      details,
-      organizationId: store.organizationId,
-      shopDomain,
-      strategy: "OAUTH",
-      token,
-    })
+  const { app } = store;
+  return prisma.$transaction(
+    async (transaction) => {
+      await lockStore(transaction, store.id);
+      // Shopify rotates credentials per installation, even across workspaces.
+      const installation = JSON.stringify([app.clientId, shopDomain]);
+      await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${installation}, 1))::text AS locked`;
+      const active = await transaction.shopifyStore.findFirst({
+        where: {
+          id: store.id,
+          appId: app.id,
+          shopDomain,
+          strategy: "OAUTH",
+          status: { not: "DISCONNECTED" },
+          ...(stateId
+            ? { oauthStates: { some: { id: stateId } } }
+            : { status: "PENDING" }),
+        },
+      });
+      if (!active) {
+        throw new StoreConnectionError(
+          "OAUTH_STATE_INVALID",
+          "This connection changed. Start the install again."
+        );
+      }
+      const other = await transaction.shopifyStore.findFirst({
+        where: {
+          app: { clientId: app.clientId },
+          shopDomain,
+          organizationId: { not: store.organizationId },
+          strategy: "OAUTH",
+          status: { in: ["CONNECTED", "RECONNECT_REQUIRED"] },
+        },
+        select: { id: true },
+      });
+      if (other) {
+        throw new StoreConnectionError(
+          "STRATEGY_CONFLICT",
+          "This Shopify installation is already linked to another workspace."
+        );
+      }
+      let token: ShopifyTokenResult;
+      let details: ShopDetails;
+      try {
+        token = await createShopifyTokenService(credentials, {
+          expiring: app.tokenMode === "EXPIRING",
+          fetchImpl: options.fetchImpl,
+        }).exchange({ code, idToken, rawQuery: query, shop: shopDomain });
+        details = await probeShop({
+          accessToken: token.accessToken,
+          apiVersion: store.apiVersion,
+          fetchImpl: options.fetchImpl,
+          shopDomain,
+        });
+      } catch (error) {
+        throw toConnectionError(error);
+      }
+      const missing = app.scopes.filter(
+        (scope) =>
+          !(
+            details.scopes.includes(scope) ||
+            (scope.startsWith("read_") &&
+              details.scopes.includes(scope.replace("read_", "write_")))
+          )
+      );
+      if (missing.length) {
+        throw new StoreConnectionError(
+          "CREDENTIALS_REJECTED",
+          `Shopify did not grant the required scopes: ${missing.join(", ")}`
+        );
+      }
+      return persistConnectedStore(transaction, {
+        actorId: input.actorId,
+        appId: app.id,
+        details,
+        environment,
+        name,
+        organizationId: store.organizationId,
+        shopDomain,
+        strategy: "OAUTH",
+        token,
+      });
+    },
+    { timeout: 60_000 }
   );
 };

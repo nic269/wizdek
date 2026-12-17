@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { observeDrawerSlides } from "./support/drawer-motion";
 import { E2E_SHOPIFY_ACCESS_TOKEN } from "./support/fake-shopify";
@@ -490,4 +491,111 @@ test("the sidebar's add button reopens the connect drawer after it was closed", 
     await expect(drawer).toHaveCount(0);
     await expect(page).toHaveURL(STORES_URL_PATTERN);
   }
+});
+
+test("connects with an inline app, reuses it for multiple stores and finishes Shopify approval", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const suffix = createTestSuffix(testInfo);
+  await signUp({
+    email: `connect-${suffix}@example.com`,
+    name: "Morgan Lee",
+    page,
+  });
+  await createOrganization({
+    name: `Northwind ${testInfo.project.name === "mobile" ? "Labs" : "Studio"} ${suffix.slice(-4)}`,
+    page,
+  });
+  await page.goto("/stores/new");
+  const drawer = page.getByRole("dialog", { name: "Connect store" });
+  const domain = drawer.getByLabel("Shop domain", { exact: true });
+  await domain.fill("northwind");
+  await expect(drawer.getByLabel("Client ID", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.screenshot({
+    path: testInfo.outputPath("add-app.png"),
+    scale: "css",
+    animations: "disabled",
+  });
+  await drawer.getByLabel("Client ID", { exact: true }).fill("fake-client-id");
+  await drawer.getByLabel("Client secret").fill("fake-client-secret");
+  await drawer.getByRole("button", { name: "Staging" }).click();
+  await drawer
+    .getByRole("button", { name: "Connect store", exact: true })
+    .click();
+  await expect(drawer).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId("store-northwind.myshopify.com")).toContainText(
+    "Connected"
+  );
+  await page.goto("/stores/new");
+  await domain.fill("northwind-eu");
+  await expect(drawer.getByRole("combobox")).toContainText("northwind app");
+  await page.screenshot({
+    path: testInfo.outputPath("saved-app.png"),
+    scale: "css",
+    animations: "disabled",
+  });
+  await drawer.getByRole("combobox").click();
+  await page.getByRole("option", { name: "+ Add another app" }).click();
+  await drawer.getByLabel("Client ID", { exact: true }).fill("fake-client-id");
+  await expect(drawer.getByLabel("Client secret")).toHaveCount(0);
+  await drawer
+    .getByRole("button", { name: "Already saved. Use northwind app" })
+    .click();
+  await expect(domain).toHaveValue("northwind-eu");
+  await drawer.getByRole("button", { name: "Add multiple" }).click();
+  await drawer
+    .getByLabel("Shop domains")
+    .fill("northwind-eu\nnorthwind-uk\nnorthwind-uk.myshopify.com");
+  await drawer.getByRole("button", { name: "Connect 2 stores" }).click();
+  await expect(drawer).toHaveCount(0);
+  for (const country of ["eu", "uk"]) {
+    await expect(
+      page.getByTestId(`store-northwind-${country}.myshopify.com`)
+    ).toContainText("Connected");
+  }
+
+  const shop = `partner-${suffix.slice(-6)}.myshopify.com`;
+  await page.route("https://*.myshopify.com/**", async (route) => {
+    const url = new URL(route.request().url());
+    const callback = new URL(url.searchParams.get("redirect_uri") ?? "");
+    expect(callback.origin).toBe(new URL(page.url()).origin);
+    expect(callback.pathname).toBe("/api/shopify/oauth/callback");
+    expect(url.hostname).toBe(shop);
+    const state = url.searchParams.get("state") ?? "";
+    const query = new URLSearchParams({
+      code: "qa-code",
+      shop,
+      state,
+      timestamp: String(Math.floor(Date.now() / 1000)),
+    });
+    query.set(
+      "hmac",
+      createHmac("sha256", "fake-client-secret")
+        .update(query.toString())
+        .digest("hex")
+    );
+    callback.search = query.toString();
+    await route.fulfill({
+      status: 302,
+      headers: { location: callback.toString() },
+    });
+  });
+  await page.goto("/stores/new");
+  await domain.fill(shop);
+  await drawer.getByRole("tab", { name: "Different organizations" }).click();
+  await expect(
+    drawer.getByText("/api/shopify/oauth/callback", { exact: false })
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("shopify-approval.png"),
+    scale: "css",
+    animations: "disabled",
+  });
+  await drawer.getByRole("button", { name: "Continue to Shopify" }).click();
+  await expect(page.getByTestId(`store-${shop}`)).toContainText("Connected", {
+    timeout: 25_000,
+  });
 });

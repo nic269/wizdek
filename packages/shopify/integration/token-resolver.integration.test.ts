@@ -6,6 +6,7 @@ import {
   createStore,
   createStoreClient,
   findActiveToken,
+  maintainShopifyTokens,
   resolveAccessToken,
   runStoreHealthCheck,
   StoreNotFoundError,
@@ -212,6 +213,113 @@ describe("access token resolution", () => {
     expect(store.status).toBe("RECONNECT_REQUIRED");
     // The failed renewal must not have discarded the stored credentials.
     expect((await findActiveToken(scope.storeId))?.rotatedAt).toBeNull();
+  });
+});
+
+describe("idle store token maintenance", () => {
+  const idleStore = async (remainingMinutes: number) => {
+    const scope = await createConnectedStore("OAUTH");
+    const issued = await fetch(`${server.url}/admin/oauth/access_token`, {
+      body: JSON.stringify({
+        client_id: "fake-client-id",
+        client_secret: "fake-client-secret",
+        code: "idle-code",
+        expiring: "1",
+      }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    }).then(
+      (response) =>
+        response.json() as Promise<{
+          access_token: string;
+          refresh_token: string;
+        }>
+    );
+    const token = await saveToken(
+      scope.storeId,
+      {
+        accessToken: issued.access_token,
+        accessTokenExpiresAt: minutesFromNow(-5),
+        refreshToken: issued.refresh_token,
+        refreshTokenExpiresAt: minutesFromNow(remainingMinutes),
+        scopes: ["read_orders"],
+      },
+      "revoke"
+    );
+    await prisma.shopifyStore.update({
+      where: { id: scope.storeId },
+      data: { status: "CONNECTED" },
+    });
+    server.tokenRequests.length = 0;
+    return { scope, token };
+  };
+
+  it("rotates one pair when a request and two sweeps race, then skips it", async () => {
+    const { scope, token } = await idleStore(60);
+    server.setTokenDelay(120);
+    const [access] = await Promise.all([
+      resolveAccessToken(scope),
+      maintainShopifyTokens(scope),
+      maintainShopifyTokens(scope),
+    ]);
+    expect(access).toBeTruthy();
+    const current = await findActiveToken(scope.storeId);
+    expect(current?.refreshTokenEncrypted).not.toBe(
+      token.refreshTokenEncrypted
+    );
+    expect(current?.refreshTokenExpiresAt?.getTime()).toBeGreaterThan(
+      minutesFromNow(89 * 24 * 60).getTime()
+    );
+    expect(await maintainShopifyTokens(scope)).toEqual({
+      renewed: 0,
+      failed: 0,
+      reconnect: 0,
+    });
+    expect(server.tokenRequests.map(({ grant }) => grant)).toEqual([
+      "refresh-token",
+    ]);
+  });
+
+  it("renews a due token even without an API call and leaves distant pairs alone", async () => {
+    const { scope, token } = await idleStore(8 * 24 * 60);
+    expect((await maintainShopifyTokens(scope)).renewed).toBe(0);
+    await prisma.shopifyToken.update({
+      where: { id: token.id },
+      data: {
+        accessTokenExpiresAt: minutesFromNow(45),
+        refreshTokenExpiresAt: minutesFromNow(6 * 24 * 60),
+      },
+    });
+    expect((await maintainShopifyTokens(scope)).renewed).toBe(1);
+    expect(server.tokenRequests).toHaveLength(1);
+  });
+
+  it("marks expired grants for reconnection once without sending the expired token", async () => {
+    const { scope } = await idleStore(-2);
+    expect((await maintainShopifyTokens(scope)).reconnect).toBe(1);
+    expect((await maintainShopifyTokens(scope)).reconnect).toBe(0);
+    expect(server.tokenRequests).toHaveLength(0);
+    expect(
+      (
+        await prisma.shopifyStore.findUniqueOrThrow({
+          where: { id: scope.storeId },
+        })
+      ).status
+    ).toBe("RECONNECT_REQUIRED");
+  });
+
+  it("preserves the current pair on rate limit or outage so the next job can retry", async () => {
+    const { scope, token } = await idleStore(60);
+    for (const status of [429, 503]) {
+      const result = await maintainShopifyTokens({
+        ...scope,
+        fetchImpl: async () =>
+          Response.json({ error: "temporary" }, { status }),
+      });
+      expect(result).toEqual({ failed: 1, renewed: 0, reconnect: 0 });
+      expect((await findActiveToken(scope.storeId))?.id).toBe(token.id);
+    }
+    expect((await maintainShopifyTokens(scope)).renewed).toBe(1);
   });
 });
 

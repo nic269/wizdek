@@ -390,7 +390,7 @@ model ShopifyApp {
   clientSecretEncrypted String           @db.Text
   scopes                String[]
   installLink           String?          @db.Text
-  tokenMode             ShopifyTokenMode @default(NON_EXPIRING)
+  tokenMode             ShopifyTokenMode @default(EXPIRING)
   createdById           String?
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
@@ -453,10 +453,14 @@ model ShopifyToken {
   store ShopifyStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@index([storeId, revokedAt])
+  @@index([refreshTokenExpiresAt])
   @@map("shopify_token")
 }
 
 model ShopifyOAuthState {
+  appId           String?
+  displayName     String?
+  environment     TargetEnvironment?
   id              String    @id @default(cuid())
   storeId         String
   stateHash       String    @unique

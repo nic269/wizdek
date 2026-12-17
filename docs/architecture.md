@@ -71,11 +71,13 @@ Controls use the shadcn components in `packages/design-system/src/components/ui`
 
 | Strategy | Behaviour |
 |----------|-----------|
-| `STATIC_TOKEN` | Decrypts the pasted token. It never expires and is never renewed. |
+| `STATIC_TOKEN` | Decrypts the pasted token. Its expiry is unknown and Wizdek cannot renew it. |
 | `CLIENT_CREDENTIALS` | Reuses the stored token while it has more than 5 minutes left, otherwise requests a new one. These tokens last about 24 hours and cannot be refreshed. |
 | `OAUTH` | Reuses a non-expiring token, or an expiring one with more than 5 minutes left; otherwise calls the refresh grant and stores the new access and refresh tokens. |
 
 Renewal runs inside a transaction holding a Postgres advisory lock keyed on the store id, and re-reads the token after taking the lock. Shopify rotates the refresh token on every refresh, so this keeps concurrent callers from invalidating each other: the second caller finds the token the first one stored. The replaced row is marked `rotatedAt`.
+
+The daily pg-boss job `shopify.token-maintenance` selects current OAuth pairs on connected stores with a refresh deadline within seven days. It rechecks the active token ID under the same lock, skips pairs already replaced, and retries transient failures independently of normal API traffic. See [Automatic renewal](./stores.md#automatic-renewal).
 
 A store moves to `RECONNECT_REQUIRED` when Shopify answers a request with HTTP 401, or refuses a renewal. A successful health check moves it back to `CONNECTED` and refreshes its name, currency and granted scopes.
 
@@ -89,7 +91,7 @@ Routes live in `packages/api` (`contracts/shopify-apps.ts`, `contracts/shopify-s
 
 The connect services in `@repo/shopify/stores` verify credentials against Shopify first, then write the store, its token and an audit entry in one transaction. No API response carries a token or secret; apps report `hasClientSecret: true`.
 
-OAuth completes in two steps so a callback URL alone can never attach a token to an organization:
+The OAuth callback requires the signed-in user who started the install. The state row binds the app, store and user to pending name and environment choices. Successful verification applies these choices atomically with the token. An installation lock prevents a second workspace from exchanging a code for the same app and shop during approval.
 
 1. `GET /api/shopify/oauth/callback` is a plain Hono route. It validates the `shop` parameter and redirects to `/stores/oauth/callback` on the configured app URL with the query unchanged. It changes no state.
 2. The app page posts the query to `shopifyStores.completeOAuth`, which needs a session and `stores:manage`. It resolves the store from the single-use state (hashed at rest, valid 10 minutes, bound to the user who started the install), verifies the callback HMAC, exchanges the code and marks the store connected.

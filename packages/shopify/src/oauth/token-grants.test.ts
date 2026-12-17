@@ -86,11 +86,32 @@ describe("token grants", () => {
     });
   });
 
+  it("rejects a partial pair before it can replace a renewable connection", async () => {
+    const fetchImpl = respondWith({
+      access_token: "partial",
+      expires_in: 3600,
+    });
+    await expect(
+      refreshAccessToken(
+        {
+          ...credentials,
+          refreshToken: "stored",
+          shop: "example.myshopify.com",
+        },
+        { fetchImpl }
+      )
+    ).rejects.toMatchObject({
+      code: "incomplete_token_response",
+      isRejection: false,
+    });
+  });
+
   it("sends the refresh grant", async () => {
     const fetchImpl = respondWith({
       access_token: "shpat_3",
       expires_in: 3600,
       refresh_token: "shprt_3",
+      refresh_token_expires_in: 7_776_000,
     });
 
     const token = await refreshAccessToken(

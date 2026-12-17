@@ -9,7 +9,7 @@ export default async function ConnectStorePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const method = typeof query.method === "string" ? query.method : "token";
+  const method = typeof query.method === "string" ? query.method : "auto";
   const params = new URLSearchParams({ connect: method });
   for (const key of KEPT) {
     const value = query[key];

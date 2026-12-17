@@ -222,6 +222,51 @@ describe("connecting stores", () => {
     expect(tooMany.status).toBe(422);
   });
 
+  it("keeps successful batch members and retries only a failed domain", async () => {
+    const owner = await createActor("Owner");
+    const appId = await registerApp(owner);
+    const url = `/api/organizations/${owner.organizationId}/shopify/stores/client-credentials`;
+    const domains = [shop(), shop(), shop()];
+    server.rejectNextTokenRequests();
+    const batch = await call(owner, "POST", url, {
+      appId,
+      shopDomains: domains,
+      environment: "STAGING",
+    });
+    expect(batch.status).toBe(200);
+    const results = batch.json.data as {
+      ok: boolean;
+      shopDomain: string;
+      store: { environment: string } | null;
+    }[];
+    expect(
+      results.filter((row) => row.ok && row.store?.environment === "STAGING")
+    ).toHaveLength(2);
+    const failed = results.filter((row) => !row.ok);
+    expect(failed).toHaveLength(1);
+    const retry = await call(owner, "POST", url, {
+      appId,
+      shopDomains: failed.map((row) => row.shopDomain),
+      environment: "STAGING",
+      name: "Recovered shop",
+    });
+    expect(retry.json.data).toMatchObject([
+      {
+        ok: true,
+        store: {
+          name: "Recovered shop",
+          nameCustomized: true,
+          environment: "STAGING",
+        },
+      },
+    ]);
+    expect(
+      await prisma.shopifyStore.count({
+        where: { organizationId: owner.organizationId },
+      })
+    ).toBe(3);
+  });
+
   it("connects by OAuth with an expiring token and consumes the state", async () => {
     const owner = await createActor("Owner");
     const appId = await registerApp(owner, "EXPIRING");
@@ -264,6 +309,106 @@ describe("connecting stores", () => {
     const replayed = await completeOAuth(owner, query);
     expect(replayed.status).toBe(422);
     expect(replayed.json.error.details.reason).toBe("OAUTH_STATE_INVALID");
+  });
+
+  it("uses expiry by default and only applies pending changes after a valid approval", async () => {
+    const owner = await createActor("Owner");
+    const base = `/api/organizations/${owner.organizationId}/shopify`;
+    const created = await call(owner, "POST", `${base}/apps`, {
+      clientId: CLIENT_ID,
+      clientSecret: CLIENT_SECRET,
+      name: "Inline app",
+    });
+    expect(created.json.data.tokenMode).toBe("EXPIRING");
+    const appId = created.json.data.id as string;
+    const { shopDomain, state } = await beginOAuth(owner, appId);
+    const first = await completeOAuth(
+      owner,
+      signedCallback({ shop: shopDomain, state, code: "initial" })
+    );
+    expect(first.status).toBe(200);
+    const pending = await call(owner, "POST", `${base}/stores/oauth`, {
+      appId,
+      shopDomain,
+      environment: "PROD",
+      name: "Custom name",
+    });
+    expect(pending.json.data.store).toMatchObject({
+      id: first.json.data.id,
+      environment: "DEV",
+      name: "Fake Store",
+      status: "CONNECTED",
+    });
+    const next = new URL(pending.json.data.authorizeUrl).searchParams.get(
+      "state"
+    ) as string;
+    const wrongShop = await completeOAuth(
+      owner,
+      signedCallback({ shop: shop(), state: next, code: "mismatch" })
+    );
+    expect(wrongShop.status).toBe(422);
+    const final = await completeOAuth(
+      owner,
+      signedCallback({ shop: shopDomain, state: next, code: "approval" })
+    );
+    expect(final.json.data).toMatchObject({
+      id: first.json.data.id,
+      environment: "PROD",
+      name: "Custom name",
+      nameCustomized: true,
+      status: "CONNECTED",
+    });
+    expect(server.tokenRequests.at(-1)?.params.expiring).toBe("1");
+  });
+
+  it("does not exchange a second workspace's code for the same installation", async () => {
+    const owner = await createActor("Owner");
+    const other = await createActor("Owner");
+    const { shopDomain, state } = await beginOAuth(
+      owner,
+      await registerApp(owner, "EXPIRING")
+    );
+    expect(
+      (
+        await completeOAuth(
+          owner,
+          signedCallback({ shop: shopDomain, state, code: "first" })
+        )
+      ).status
+    ).toBe(200);
+    const second = await beginOAuth(
+      other,
+      await registerApp(other, "EXPIRING"),
+      shopDomain
+    );
+    const before = outboundRequests();
+    const blocked = await completeOAuth(
+      other,
+      signedCallback({ shop: shopDomain, state: second.state, code: "second" })
+    );
+    expect(blocked.status).toBe(409);
+    expect(outboundRequests()).toBe(before);
+  });
+
+  it("can authorize the original app again after a disconnect", async () => {
+    const owner = await createActor("Owner");
+    const appId = await registerApp(owner, "EXPIRING");
+    const first = await beginOAuth(owner, appId);
+    const { shopDomain, state } = first;
+    const initial = await completeOAuth(
+      owner,
+      signedCallback({ shop: shopDomain, state, code: "initial" })
+    );
+    const { id } = initial.json.data;
+    expect(
+      (await call(owner, "DELETE", `/api/shopify/stores/${id}`)).status
+    ).toBe(200);
+    const next = await beginOAuth(owner, appId, shopDomain);
+    const result = await completeOAuth(
+      owner,
+      signedCallback({ shop: shopDomain, state: next.state, code: "reconnect" })
+    );
+    expect(result.json.data).toMatchObject({ id, status: "CONNECTED" });
   });
 
   it("rejects an expired state, a tampered signature and another user's state", async () => {
@@ -325,7 +470,7 @@ describe("connecting stores", () => {
     ).resolves.toMatchObject({ status: "PENDING" });
   });
 
-  it("completes a stateless callback for the single pending store", async () => {
+  it("rejects a missing state even with one pending store", async () => {
     const owner = await createActor("Owner");
     const appId = await registerApp(owner);
     const { data, shopDomain } = await beginOAuth(owner, appId);
@@ -335,11 +480,11 @@ describe("connecting stores", () => {
       signedCallback({ code: "managed-install", shop: shopDomain })
     );
 
-    expect(completed.status).toBe(200);
-    expect(completed.json.data).toMatchObject({
-      id: data.store.id,
-      status: "CONNECTED",
-    });
+    expect(completed.status).toBe(422);
+    expect(completed.json.error.details.reason).toBe("OAUTH_STATE_INVALID");
+    await expect(
+      prisma.shopifyStore.findUniqueOrThrow({ where: { id: data.store.id } })
+    ).resolves.toMatchObject({ status: "PENDING" });
   });
 
   it("rejects an invalid domain with 422 before any outbound request", async () => {

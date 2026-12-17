@@ -219,6 +219,11 @@ export const createApp = (
       name: input.name,
       organizationId: input.organizationId,
       scopes: input.scopes,
-      tokenMode: input.tokenMode ?? "NON_EXPIRING",
+      tokenMode: input.tokenMode ?? "EXPIRING",
     },
   });
+
+/** Serializes refresh, OAuth completion and replacement credentials for a store. */
+export const lockStore = async (db: DbClient, storeId: string) => {
+  await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${storeId}, 0))::text AS locked`;
+};

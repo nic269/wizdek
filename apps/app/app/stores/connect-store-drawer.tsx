@@ -2,7 +2,6 @@
 
 import { apiClient, getApiErrorMessage } from "@repo/api/client";
 import {
-  Box,
   Button,
   Check,
   CircleAlert,
@@ -12,15 +11,10 @@ import {
   type Environment,
   ExternalLink,
   Input,
-  KeyRound,
   LoaderCircle,
+  Plus,
+  SegmentedControl,
 } from "@repo/design-system";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "@repo/design-system/components/ui/input-group";
 import {
   Sheet,
   SheetBody,
@@ -31,11 +25,21 @@ import {
   SheetTitle,
 } from "@repo/design-system/components/ui/sheet";
 import { Textarea } from "@repo/design-system/components/ui/textarea";
-import Link from "next/link";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useActiveOrganization } from "../lib/active-organization";
 import { OptionSelect } from "../lib/option-select";
-import { useShopifyApps } from "../lib/queries";
+import { useShopifyApps, useStores } from "../lib/queries";
+import {
+  domainProblem,
+  NEW_APP,
+  newAppProblem,
+  parseScopes,
+  shopDomains,
+  suggestedApp,
+  suggestedEnvironment,
+  suggestedMethod,
+} from "./connect-model";
 import {
   type ConnectMethod,
   type ConnectPreset,
@@ -46,55 +50,8 @@ import {
 
 /** The API accepts ten domains per request; longer lists go in chunks. */
 const DOMAINS_PER_REQUEST = 10;
-const DOMAIN_SEPARATOR = /[\s,]+/;
-const SHOPIFY_SUFFIX = ".myshopify.com";
 const SHOPIFY_SUFFIX_PATTERN = /\.myshopify\.com$/i;
-/** How long "Connected" stays on the button before the drawer closes. */
 const DONE_HOLD_MS = 650;
-
-/** "your-store" or "your-store.myshopify.com" both mean the same store. */
-const toShopDomain = (value: string) => {
-  const domain = value.trim().toLowerCase();
-  return !domain || domain.includes(".")
-    ? domain
-    : `${domain}${SHOPIFY_SUFFIX}`;
-};
-
-const METHODS: {
-  description: string;
-  icon: ReactNode;
-  tip?: string;
-  title: string;
-  value: ConnectMethod;
-}[] = [
-  {
-    description:
-      "Paste an shpat_ token from a custom app. Fastest for one store.",
-    icon: <KeyRound />,
-    tip: "Recommended",
-    title: "Admin API token",
-    value: "token",
-  },
-  {
-    description:
-      "Use one app's client ID and secret to connect several stores at once.",
-    icon: <Box />,
-    title: "App credentials",
-    value: "creds",
-  },
-  {
-    description: "Send the store owner through Shopify's install screen.",
-    icon: <ExternalLink />,
-    title: "OAuth install",
-    value: "oauth",
-  },
-];
-
-const SUBMIT_LABELS: Record<ConnectMethod, string> = {
-  creds: "Connect stores",
-  oauth: "Continue to Shopify",
-  token: "Connect store",
-};
 
 const Label = ({
   children,
@@ -118,162 +75,6 @@ const FieldError = ({ children }: { children: ReactNode }) =>
       {children}
     </p>
   ) : null;
-
-const MethodPicker = ({
-  method,
-  onChange,
-}: {
-  method: ConnectMethod;
-  onChange: (method: ConnectMethod) => void;
-}) => (
-  <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-    <legend className="mb-2 p-0 text-[13px] font-medium">
-      How do you want to connect?
-    </legend>
-    {METHODS.map((option) => {
-      const on = option.value === method;
-      return (
-        <button
-          aria-pressed={on}
-          className={cn(
-            choiceCard(on),
-            "text-wz-fg flex w-full items-start gap-3 rounded-[10px] px-3.5 py-3 text-left"
-          )}
-          key={option.value}
-          onClick={() => onChange(option.value)}
-          type="button"
-        >
-          <span
-            className={cn(
-              "grid size-8 flex-none place-items-center rounded-[8px] [&_svg]:size-4 [&_svg]:stroke-[1.75]",
-              on ? "text-wz-accent-3" : "bg-wz-line-2 text-wz-fg-3"
-            )}
-            style={
-              on
-                ? {
-                    background:
-                      "color-mix(in srgb, var(--wz-accent) 16%, transparent)",
-                  }
-                : undefined
-            }
-          >
-            {option.icon}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-center gap-2 font-medium">
-              {option.title}
-              {option.tip ? (
-                <span
-                  className="text-wz-green-3 rounded-full px-1.5 py-px text-[11px] font-medium"
-                  style={{
-                    background:
-                      "color-mix(in srgb, var(--wz-green) 12%, transparent)",
-                  }}
-                >
-                  {option.tip}
-                </span>
-              ) : null}
-            </span>
-            <span className="text-wz-fg-3 text-[13px]">
-              {option.description}
-            </span>
-          </span>
-          <span
-            aria-hidden="true"
-            className="mt-0.5 grid size-4 flex-none place-items-center rounded-full"
-            style={{
-              boxShadow: `inset 0 0 0 1.5px ${on ? "var(--wz-accent)" : "var(--wz-faint)"}`,
-            }}
-          >
-            <span
-              className="size-2 rounded-full"
-              style={{ background: on ? "var(--wz-accent)" : "transparent" }}
-            />
-          </span>
-        </button>
-      );
-    })}
-  </fieldset>
-);
-
-const AppSelect = ({
-  appId,
-  apps,
-  onChange,
-}: {
-  appId: string;
-  apps: ShopifyApp[];
-  onChange: (appId: string) => void;
-}) => {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Shopify app</Label>
-      {apps.length === 0 ? (
-        <p className="text-wz-fg-3 m-0 text-[13px]">
-          No Shopify app is registered yet.{" "}
-          <Link
-            className="text-wz-accent-2 hover:text-wz-accent-3"
-            href="/stores/apps"
-          >
-            Register an app
-          </Link>{" "}
-          first.
-        </p>
-      ) : (
-        <OptionSelect
-          className="h-9"
-          id={id}
-          onValueChange={onChange}
-          options={apps.map((app) => ({
-            label: `${app.name} · ${
-              app.tokenMode === "EXPIRING"
-                ? "expiring tokens"
-                : "non-expiring tokens"
-            }`,
-            value: app.id,
-          }))}
-          value={appId || null}
-        />
-      )}
-    </div>
-  );
-};
-
-const DomainField = ({
-  error,
-  onChange,
-  value,
-}: {
-  error: string;
-  onChange: (value: string) => void;
-  value: string;
-}) => {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Shop domain</Label>
-      <InputGroup className="h-9">
-        <InputGroupInput
-          aria-invalid={Boolean(error)}
-          autoComplete="off"
-          className="font-mono text-[13px]"
-          id={id}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder="your-store"
-          spellCheck={false}
-          value={value}
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupText className="font-mono text-[13px]">
-            {SHOPIFY_SUFFIX}
-          </InputGroupText>
-        </InputGroupAddon>
-      </InputGroup>
-      <FieldError>{error}</FieldError>
-    </div>
-  );
-};
 
 const EnvironmentPicker = ({
   onChange,
@@ -314,15 +115,15 @@ const EnvironmentPicker = ({
 );
 
 const RedirectUrl = () => {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    setUrl(`${window.location.origin}/api/shopify/oauth/callback`);
-  }, []);
+  const url = new URL(
+    "/api/shopify/oauth/callback",
+    process.env.NEXT_PUBLIC_APP_URL
+  ).toString();
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-medium">Redirect URL</span>
       <div className="flex gap-1.5">
-        <code className="border-wz-active bg-wz-subtle text-wz-fg-3 flex h-9 min-w-0 flex-1 items-center overflow-hidden rounded-[8px] border px-2.5 font-mono text-[12px] whitespace-nowrap">
+        <code className="border-wz-active bg-wz-subtle text-wz-fg-3 flex min-h-9 min-w-0 flex-1 items-center rounded-[8px] border px-2.5 py-1 font-mono text-[12px] break-all">
           {url}
         </code>
         <CopyAction
@@ -334,42 +135,12 @@ const RedirectUrl = () => {
         />
       </div>
       <Hint>
-        Add it to the app's allowed redirection URLs in the Shopify Dev
-        Dashboard first.
+        Add this URL to the app’s allowed redirects. Approve in the same browser
+        while signed into Wizdek.
       </Hint>
     </div>
   );
 };
-
-const domainError = (method: ConnectMethod, list: string[], domain: string) => {
-  if (method === "creds") {
-    return list.length === 0 ? "Add at least one shop domain." : "";
-  }
-  return domain.trim() ? "" : "Enter the shop domain.";
-};
-
-const fieldErrors = ({
-  domain,
-  list,
-  method,
-  token,
-}: {
-  domain: string;
-  list: string[];
-  method: ConnectMethod;
-  token: string;
-}) => ({
-  domain: domainError(method, list, domain),
-  token:
-    method === "token" && !token.trim()
-      ? "Paste the Admin API access token."
-      : "",
-});
-
-const failureTitle = (method: ConnectMethod, shop: string) =>
-  method === "oauth"
-    ? "Couldn't start the install"
-    : `Couldn't connect ${toShopDomain(shop)}`;
 
 interface Failure {
   description: string;
@@ -408,291 +179,781 @@ export function ConnectStoreDrawer({
   );
 }
 
-function ConnectForm({
-  onClose,
-  onConnected,
-  preset,
-}: {
+interface FormProps {
   onClose: () => void;
   onConnected: (storeIds: string[]) => Promise<void> | void;
   preset: ConnectPreset;
-}) {
+}
+
+function useConnect({ onClose, onConnected, preset }: FormProps) {
   const { organization, refresh } = useActiveOrganization();
   const organizationId = organization?.id ?? null;
-  const apps = useShopifyApps(organizationId).data ?? [];
-  const [method, setMethod] = useState<ConnectMethod>(preset.method ?? "token");
-  const [appId, setAppId] = useState(preset.appId ?? "");
-  const [environment, setEnvironment] = useState<Environment>(
-    preset.environment ?? "PROD"
+  const queryClient = useQueryClient();
+  const appQuery = useShopifyApps(organizationId);
+  const apps = appQuery.data ?? [];
+  const stores = useStores(organizationId).data ?? [];
+  const [choice, setChoice] = useState<ConnectMethod | undefined>(
+    preset.method
   );
+  const [appId, setAppId] = useState(preset.appId);
+  const [chosenEnvironment, setEnvironment] = useState(preset.environment);
   const [domain, setDomain] = useState(
     (preset.shop ?? "").replace(SHOPIFY_SUFFIX_PATTERN, "")
   );
-  const [domains, setDomains] = useState(preset.shop ?? "");
-  const [token, setToken] = useState("");
+  const [multiple, setMultiple] = useState(false);
   const [name, setName] = useState("");
-  const [errors, setErrors] = useState({ domain: "", token: "" });
+  const [token, setToken] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [appName, setAppName] = useState("");
+  const [scopes, setScopes] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const tokenId = useId();
-  const domainsId = useId();
-  const nameId = useId();
-  const firstAppId = apps[0]?.id;
-  const chosenApp = appId || firstAppId || "";
+  const [tried, setTried] = useState(false);
+  const locked = useRef(false);
+  const id = useId();
+  const list = shopDomains(domain);
+  const [first] = list;
+  const environment = chosenEnvironment ?? suggestedEnvironment(stores, list);
+  const selected = appId ?? suggestedApp(apps, stores, first);
+  const adding = selected === NEW_APP;
+  const app = apps.find((entry) => entry.id === selected);
+  const method = choice ?? suggestedMethod(stores, selected, first);
+  const oauth = method === "oauth";
+  const useToken = method === "token";
+  const bulk = (multiple && method === "creds") || list.length > 1;
+  const duplicate =
+    adding && apps.find((entry) => entry.clientId === clientId.trim());
+  const requested = oauth ? parseScopes(scopes) : [];
+  const domainError = domainProblem(list, method !== "creds");
+  const appError = adding ? newAppProblem(clientId, secret, requested) : "";
+  const busy = phase !== "idle";
 
-  const pick = (next: ConnectMethod) => {
-    setMethod(next);
-    setErrors({ domain: "", token: "" });
+  const selectApp = (value: string) => {
+    setAppId(value);
+    setChoice(undefined);
     setFailure(null);
+    setTried(false);
+    setSecret("");
   };
 
-  const finish = async (storeIds: string[]) => {
+  const pick = (value: ConnectMethod | undefined) => {
+    setChoice(value);
+    setFailure(null);
+    setTried(false);
+    setToken("");
+    if (value === "token") {
+      setSecret("");
+    }
+  };
+
+  const refreshStores = async (ids: string[]) => {
+    await Promise.all([
+      refresh(),
+      onConnected(ids),
+      queryClient.invalidateQueries({
+        queryKey: ["shopify-apps", organizationId],
+      }),
+    ]);
+  };
+
+  const finish = async (ids: string[]) => {
     setPhase("done");
-    await refresh();
-    await onConnected(storeIds);
+    await refreshStores(ids);
     setTimeout(onClose, DONE_HOLD_MS);
   };
 
-  const connectToken = async (id: string) => {
-    const { data } = await apiClient.shopifyStores.connectStaticToken({
-      accessToken: token.trim(),
-      environment,
-      organizationId: id,
-      shopDomain: toShopDomain(domain),
-      ...(name.trim() ? { name: name.trim() } : {}),
+  const register = async (workspace: string) => {
+    const { data } = await apiClient.shopifyApps.create({
+      clientId: clientId.trim(),
+      clientSecret: secret.trim(),
+      name:
+        appName.trim() ||
+        (first ?? "Shopify").replace(SHOPIFY_SUFFIX_PATTERN, "").slice(0, 75) +
+          " app",
+      organizationId: workspace,
+      scopes: requested,
+      tokenMode: "EXPIRING",
     });
-    await finish([data.id]);
+    setSecret("");
+    setClientId("");
+    setAppName("");
+    setScopes("");
+    setAppId(data.id);
+    setChoice(method);
+    queryClient.setQueryData<ShopifyApp[]>(
+      ["shopify-apps", workspace],
+      (current = []) => [
+        ...current.filter((entry) => entry.id !== data.id),
+        data,
+      ]
+    );
+    return data.id;
   };
 
-  const connectCredentials = async (id: string, list: string[]) => {
-    const results: Awaited<
-      ReturnType<typeof apiClient.shopifyStores.connectClientCredentials>
-    >["data"] = [];
+  const connectCredentials = async (workspace: string, chosen: string) => {
+    const connected: string[] = [];
+    const failed: string[] = [];
+    const errors: string[] = [];
     for (let start = 0; start < list.length; start += DOMAINS_PER_REQUEST) {
-      const { data } = await apiClient.shopifyStores.connectClientCredentials({
-        appId: chosenApp,
-        environment,
-        organizationId: id,
-        shopDomains: list.slice(start, start + DOMAINS_PER_REQUEST),
-      });
-      results.push(...data);
+      try {
+        const { data } = await apiClient.shopifyStores.connectClientCredentials(
+          {
+            appId: chosen,
+            environment,
+            organizationId: workspace,
+            shopDomains: list.slice(start, start + DOMAINS_PER_REQUEST),
+            ...(list.length === 1 && name.trim() ? { name: name.trim() } : {}),
+          }
+        );
+        for (const result of data) {
+          if (result.ok && result.store) {
+            connected.push(result.store.id);
+          } else {
+            failed.push(result.shopDomain);
+            errors.push(`${result.shopDomain} — ${result.error}`);
+          }
+        }
+      } catch (cause) {
+        failed.push(...list.slice(start));
+        errors.push(
+          getApiErrorMessage(cause, "Check the connection before retrying.")
+        );
+        break;
+      }
     }
-    const connected = results.flatMap((result) =>
-      result.ok && result.store ? [result.store.id] : []
-    );
-    const failed = results.filter((result) => !result.ok);
-    if (failed.length === 0) {
+    if (!failed.length) {
       await finish(connected);
       return;
     }
-    if (connected.length > 0) {
-      await refresh();
-      await onConnected(connected);
+    if (connected.length) {
+      await refreshStores(connected);
     }
-    setPhase("idle");
-    setDomains(failed.map((result) => result.shopDomain).join("\n"));
+    setDomain(failed.join("\n"));
+    setEnvironment(environment);
+    setChoice("creds");
     setFailure({
-      description: failed
-        .map((result) => `${result.shopDomain}: ${result.error}`)
-        .join(" · "),
-      title:
-        connected.length > 0
-          ? `Connected ${connected.length} of ${results.length}. These failed and are left in the list:`
-          : `Couldn't connect ${failed.length === 1 ? failed[0]?.shopDomain : `${failed.length} stores`}`,
+      description: errors.join("\n"),
+      title: connected.length
+        ? `Connected ${connected.length} of ${list.length}. Retry the remaining stores.`
+        : "Couldn’t connect to Shopify",
     });
+    setPhase("idle");
   };
 
-  const beginOAuth = async (id: string) => {
-    const { data } = await apiClient.shopifyStores.beginOAuth({
-      appId: chosenApp,
-      environment,
-      organizationId: id,
-      shopDomain: toShopDomain(domain),
-      ...(name.trim() ? { name: name.trim() } : {}),
-    });
-    window.location.assign(data.authorizeUrl);
-  };
-
+  const invalidCredentials = useToken
+    ? !token.trim()
+    : Boolean(duplicate || appError || !(adding || app));
   const submit = async () => {
-    if (phase !== "idle" || !organizationId) {
+    if (!organizationId || busy || locked.current) {
       return;
     }
-    const list = [
-      ...new Set(
-        domains.split(DOMAIN_SEPARATOR).map(toShopDomain).filter(Boolean)
-      ),
-    ];
-    const next = fieldErrors({ domain, list, method, token });
-    setErrors(next);
-    if (next.domain || next.token || (method !== "token" && !chosenApp)) {
-      return;
-    }
+    setTried(true);
     setFailure(null);
+    if (domainError || !first || invalidCredentials) {
+      return;
+    }
     setPhase("busy");
+    locked.current = true;
+    const target = {
+      organizationId,
+      environment,
+      shopDomain: first,
+      ...(name.trim() ? { name: name.trim() } : {}),
+    };
     try {
-      if (method === "token") {
-        await connectToken(organizationId);
-      } else if (method === "creds") {
-        await connectCredentials(organizationId, list);
+      if (useToken) {
+        const { data } = await apiClient.shopifyStores.connectStaticToken({
+          ...target,
+          accessToken: token.trim(),
+        });
+        await finish([data.id]);
+        return;
+      }
+      const chosen = adding ? await register(organizationId) : selected;
+      if (oauth) {
+        const { data } = await apiClient.shopifyStores.beginOAuth({
+          ...target,
+          appId: chosen,
+        });
+        window.location.assign(data.authorizeUrl);
       } else {
-        await beginOAuth(organizationId);
+        await connectCredentials(organizationId, chosen);
       }
     } catch (cause) {
       setPhase("idle");
       setFailure({
+        title: "Couldn’t connect store",
         description: getApiErrorMessage(cause, "Try again."),
-        title: failureTitle(method, list[0] ?? domain),
       });
+    } finally {
+      locked.current = false;
     }
   };
 
-  let buttonContent: ReactNode = (
-    <span className="wz-swap">
-      {failure ? "Try again" : SUBMIT_LABELS[method]}
-    </span>
+  const changeDomain = (value: string) => {
+    setDomain(value);
+    setFailure(null);
+  };
+  const updateMethod = (value: "creds" | "oauth") => pick(value);
+  return {
+    id,
+    organization,
+    phase,
+    busy,
+    submit,
+    failure,
+    list,
+    first,
+    domain,
+    domainError,
+    tried,
+    bulk,
+    multiple,
+    setMultiple,
+    changeDomain,
+    method,
+    useToken,
+    token,
+    setToken,
+    pick,
+    appQuery,
+    apps,
+    adding,
+    app,
+    selected,
+    selectApp,
+    clientId,
+    setClientId,
+    duplicate,
+    secret,
+    setSecret,
+    appError,
+    oauth,
+    updateMethod,
+    scopes,
+    setScopes,
+    environment,
+    setEnvironment,
+    name,
+    setName,
+    appName,
+    setAppName,
+  };
+}
+
+type ConnectFields = ReturnType<typeof useConnect>;
+
+function DomainInput({
+  id,
+  bulk,
+  multiple,
+  method,
+  list,
+  setMultiple,
+  domain,
+  domainError,
+  first,
+  tried,
+  changeDomain,
+}: Pick<
+  ConnectFields,
+  | "id"
+  | "bulk"
+  | "multiple"
+  | "method"
+  | "list"
+  | "setMultiple"
+  | "domain"
+  | "domainError"
+  | "first"
+  | "tried"
+  | "changeDomain"
+>) {
+  const singleHint =
+    first && !domainError && first !== domain.trim()
+      ? first
+      : "A shop name, myshopify.com domain or Shopify admin URL.";
+  const hint = bulk
+    ? "One shop per line. Each store is checked separately."
+    : singleHint;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={`${id}domain`}>
+          {bulk ? "Shop domains" : "Shop domain"}
+        </Label>
+        {method === "creds" && list.length <= 1 ? (
+          <button
+            className="text-wz-accent-2 flex items-center gap-1 text-[12px] hover:underline"
+            onClick={() => setMultiple(!multiple)}
+            type="button"
+          >
+            {multiple ? (
+              "One store"
+            ) : (
+              <>
+                <Plus className="size-3.5" />
+                Add multiple
+              </>
+            )}
+          </button>
+        ) : null}
+      </div>
+      {bulk ? (
+        <Textarea
+          aria-invalid={tried && Boolean(domainError)}
+          id={`${id}domain`}
+          onChange={(event) => changeDomain(event.target.value)}
+          placeholder={"shop-one.myshopify.com\nshop-two.myshopify.com"}
+          rows={3}
+          spellCheck={false}
+          value={domain}
+        />
+      ) : (
+        <Input
+          aria-invalid={tried && Boolean(domainError)}
+          autoComplete="off"
+          id={`${id}domain`}
+          onChange={(event) => changeDomain(event.target.value)}
+          onPaste={(event) => {
+            const text = event.clipboardData.getData("text");
+            if (shopDomains(text).length > 1) {
+              event.preventDefault();
+              changeDomain(text);
+              setMultiple(true);
+            }
+          }}
+          placeholder="your-store.myshopify.com"
+          spellCheck={false}
+          value={domain}
+        />
+      )}
+      <FieldError>{tried ? domainError : null}</FieldError>
+      <Hint>{hint}</Hint>
+    </div>
   );
-  if (phase === "busy") {
-    buttonContent = (
-      <span className="wz-swap gap-1.5">
-        <LoaderCircle aria-hidden="true" className="size-[15px] animate-spin" />
-        {method === "oauth" ? "Opening Shopify…" : "Verifying with Shopify…"}
-      </span>
-    );
-  } else if (phase === "done") {
-    buttonContent = (
-      <span className="wz-swap gap-1.5">
-        <Check aria-hidden="true" className="size-[15px] stroke-[2.25]" />
-        Connected
-      </span>
+}
+
+function TokenInput({
+  id,
+  token,
+  tried,
+  setToken,
+  pick,
+}: Pick<ConnectFields, "id" | "token" | "tried" | "setToken" | "pick">) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${id}token`}>Admin API access token</Label>
+      <Input
+        aria-invalid={tried && !token.trim()}
+        autoComplete="off"
+        id={`${id}token`}
+        onChange={(event) => setToken(event.target.value)}
+        placeholder="shpat_…"
+        type="password"
+        value={token}
+      />
+      <FieldError>
+        {tried && !token.trim() && "Paste an Admin API access token."}
+      </FieldError>
+      <Hint>
+        Use a token from an existing custom app. Pasted tokens can’t renew
+        automatically.
+      </Hint>
+      <button
+        className="text-wz-accent-2 self-start text-[13px] hover:underline"
+        onClick={() => pick(undefined)}
+        type="button"
+      >
+        Use a Shopify app instead
+      </button>
+    </div>
+  );
+}
+
+function AppInput({
+  id,
+  appQuery,
+  apps,
+  app,
+  selected,
+  selectApp,
+  busy,
+  adding,
+  clientId,
+  setClientId,
+  secret,
+  setSecret,
+  appError,
+  duplicate,
+  tried,
+}: Pick<
+  ConnectFields,
+  | "id"
+  | "appQuery"
+  | "apps"
+  | "app"
+  | "selected"
+  | "selectApp"
+  | "busy"
+  | "adding"
+  | "clientId"
+  | "setClientId"
+  | "secret"
+  | "setSecret"
+  | "appError"
+  | "duplicate"
+  | "tried"
+>) {
+  if (appQuery.isLoading) {
+    return <Hint>Loading Shopify apps…</Hint>;
+  }
+  if (appQuery.isError) {
+    return (
+      <div role="alert">
+        Couldn’t load Shopify apps.{" "}
+        <button
+          className="text-wz-accent-2"
+          onClick={() => appQuery.refetch()}
+          type="button"
+        >
+          Retry
+        </button>
+      </div>
     );
   }
-
   return (
-    <>
-      <SheetHeader className="gap-0.5 px-5 pt-[18px] pb-4">
-        <SheetTitle>Connect store</SheetTitle>
-        <SheetDescription>
-          Add a Shopify store to Wizdek. You can change any of this later.
-        </SheetDescription>
-      </SheetHeader>
-      <SheetBody className="gap-[22px] px-5 pt-[18px] pb-6">
-        <MethodPicker method={method} onChange={pick} />
-        {failure ? (
-          <div
-            className="wz-up flex gap-2.5 rounded-[10px] border p-3"
-            role="alert"
-            style={{
-              background: "color-mix(in srgb, var(--wz-red) 8%, transparent)",
-              borderColor: "color-mix(in srgb, var(--wz-red) 35%, transparent)",
-            }}
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-medium">Shopify app</span>
+        {adding ? (
+          <a
+            className="text-wz-accent-2 inline-flex items-center gap-1 text-[12px] hover:underline"
+            href="https://dev.shopify.com/dashboard"
+            rel="noopener noreferrer"
+            target="_blank"
           >
-            <CircleAlert
-              aria-hidden="true"
-              className="text-wz-red-2 mt-px size-4 flex-none"
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-[13px]">
-              <span className="font-medium">{failure.title}</span>
-              <span className="text-wz-fg-3 wrap-anywhere">
-                {failure.description}
-              </span>
-            </div>
-          </div>
+            Dev Dashboard <ExternalLink className="size-3" />
+          </a>
         ) : null}
-        <div className="flex flex-col gap-4">
-          {method === "token" ? null : (
-            <AppSelect appId={chosenApp} apps={apps} onChange={setAppId} />
-          )}
-          {method === "creds" ? (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={domainsId}>Shop domains</Label>
-              <Textarea
-                aria-invalid={Boolean(errors.domain)}
-                className="font-mono"
-                id={domainsId}
-                onChange={(event) => {
-                  setDomains(event.target.value);
-                  setErrors((current) => ({ ...current, domain: "" }));
-                }}
-                placeholder={"store-one.myshopify.com\nstore-two.myshopify.com"}
-                rows={4}
-                spellCheck={false}
-                value={domains}
-              />
-              <FieldError>{errors.domain}</FieldError>
-              <Hint>
-                One per line. Each store is verified on its own, so one failure
-                doesn't block the rest.
-              </Hint>
-            </div>
-          ) : (
-            <DomainField
-              error={errors.domain}
-              onChange={(value) => {
-                setDomain(value);
-                setErrors((current) => ({ ...current, domain: "" }));
-              }}
-              value={domain}
+      </div>
+      {apps.length ? (
+        <OptionSelect
+          aria-invalid={tried && !(app || adding)}
+          aria-label="Shopify app"
+          disabled={busy}
+          id={`${id}app`}
+          onValueChange={selectApp}
+          options={[
+            ...apps.map((entry) => ({
+              label: entry.name,
+              value: entry.id,
+            })),
+            { label: "+ Add another app", value: NEW_APP },
+          ]}
+          placeholder="Choose an app"
+          value={selected || null}
+        />
+      ) : null}
+      {adding ? (
+        <div className="bg-wz-inset border-wz-border flex flex-col gap-3 rounded-[10px] border p-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}client`}>Client ID</Label>
+            <Input
+              autoComplete="off"
+              id={`${id}client`}
+              maxLength={128}
+              onChange={(event) => setClientId(event.target.value)}
+              placeholder="From your app’s Settings"
+              spellCheck={false}
+              value={clientId}
             />
-          )}
-          {method === "token" ? (
+          </div>
+          {duplicate ? (
+            <button
+              className="text-wz-accent-2 text-left text-[13px] hover:underline"
+              onClick={() => selectApp(duplicate.id)}
+              type="button"
+            >
+              Already saved. Use {duplicate.name}
+            </button>
+          ) : (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={tokenId}>Admin API access token</Label>
+              <Label htmlFor={`${id}secret`}>Client secret</Label>
               <Input
-                aria-invalid={Boolean(errors.token)}
-                autoComplete="off"
-                className="h-9 font-mono"
-                id={tokenId}
-                onChange={(event) => {
-                  setToken(event.target.value);
-                  setErrors((current) => ({ ...current, token: "" }));
-                }}
-                placeholder="shpat_…"
+                autoComplete="new-password"
+                id={`${id}secret`}
+                maxLength={512}
+                onChange={(event) => setSecret(event.target.value)}
+                placeholder="Paste client secret"
                 type="password"
-                value={token}
+                value={secret}
               />
-              <FieldError>{errors.token}</FieldError>
+              <FieldError>{tried ? appError : null}</FieldError>
               <Hint>
-                Stored encrypted. Write-only — it's never shown again, only
-                replaced.
+                Wizdek saves this app before connecting. The secret is
+                encrypted.
               </Hint>
-            </div>
-          ) : null}
-          {method === "oauth" ? <RedirectUrl /> : null}
-          <EnvironmentPicker onChange={setEnvironment} value={environment} />
-          {method === "creds" ? null : (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={nameId}>
-                Display name{" "}
-                <span className="text-wz-fg-4 font-normal">Optional</span>
-              </Label>
-              <Input
-                className="h-9"
-                id={nameId}
-                maxLength={120}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Defaults to the shop name in Shopify"
-                value={name}
-              />
             </div>
           )}
         </div>
+      ) : (
+        <FieldError>{tried && !app && "Select a Shopify app."}</FieldError>
+      )}
+    </div>
+  );
+}
+
+function OrganizationChoice({
+  id,
+  oauth,
+  updateMethod,
+  app,
+  adding,
+  scopes,
+  setScopes,
+}: Pick<
+  ConnectFields,
+  "id" | "oauth" | "updateMethod" | "app" | "adding" | "scopes" | "setScopes"
+>) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[13px] font-medium">
+        App and store ownership in Shopify
+      </span>
+      <SegmentedControl
+        aria-label="Shopify organization"
+        className="w-full"
+        onValueChange={updateMethod}
+        options={[
+          { value: "creds", label: "Same organization" },
+          { value: "oauth", label: "Different organizations" },
+        ]}
+        value={oauth ? "oauth" : "creds"}
+      />
+      {oauth ? (
+        <>
+          <Hint>Connect one store at a time with Shopify approval.</Hint>
+          {adding ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}scopes`}>Access scopes</Label>
+              <Input
+                id={`${id}scopes`}
+                onChange={(event) => setScopes(event.target.value)}
+                placeholder="read_orders, read_products"
+                value={scopes}
+              />
+              <Hint>
+                Match the app’s scopes. Leave blank for Shopify-managed scopes.
+              </Hint>
+            </div>
+          ) : null}
+          {!adding && app?.scopes.length ? (
+            <Hint>Requested permissions · {app.scopes.join(", ")}</Hint>
+          ) : null}
+          <RedirectUrl />
+        </>
+      ) : (
+        <Hint>
+          Install the app on this store first. Wizdek renews access
+          automatically.
+        </Hint>
+      )}
+    </div>
+  );
+}
+
+function AdvancedFields({
+  id,
+  list,
+  name,
+  setName,
+  adding,
+  useToken,
+  appName,
+  setAppName,
+  pick,
+}: Pick<
+  ConnectFields,
+  | "id"
+  | "list"
+  | "name"
+  | "setName"
+  | "adding"
+  | "useToken"
+  | "appName"
+  | "setAppName"
+  | "pick"
+>) {
+  return (
+    <details className="border-wz-line-2 border-t pt-3 text-[13px]">
+      <summary className="text-wz-fg-3 cursor-pointer font-medium">
+        Advanced
+      </summary>
+      <div className="mt-3 flex flex-col gap-3">
+        {list.length <= 1 ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}name`}>Display name</Label>
+            <Input
+              id={`${id}name`}
+              maxLength={120}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Use the Shopify store name"
+              value={name}
+            />
+          </div>
+        ) : null}
+        {adding && !useToken ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}app-name`}>App name in Wizdek</Label>
+            <Input
+              id={`${id}app-name`}
+              maxLength={80}
+              minLength={2}
+              onChange={(event) => setAppName(event.target.value)}
+              placeholder="Use the shop name"
+              value={appName}
+            />
+          </div>
+        ) : null}
+        {useToken ? null : (
+          <button
+            className="text-wz-accent-2 self-start hover:underline"
+            onClick={() => pick("token")}
+            type="button"
+          >
+            Use an existing Admin API token
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function SubmitLabel({
+  phase,
+  oauth,
+  list,
+}: Pick<ConnectFields, "phase" | "oauth" | "list">) {
+  if (phase === "busy") {
+    return (
+      <>
+        <LoaderCircle className="size-4 animate-spin" />
+        {oauth ? "Opening Shopify…" : "Verifying…"}
+      </>
+    );
+  }
+  if (phase === "done") {
+    return (
+      <>
+        <Check className="size-4" />
+        Connected
+      </>
+    );
+  }
+  if (oauth) {
+    return (
+      <>
+        Continue to Shopify <ExternalLink className="size-4" />
+      </>
+    );
+  }
+  return list.length > 1 ? `Connect ${list.length} stores` : "Connect store";
+}
+function ConnectForm(props: FormProps) {
+  const fields = useConnect(props);
+  const {
+    organization,
+    id,
+    submit,
+    busy,
+    useToken,
+    environment,
+    setEnvironment,
+    failure,
+    app,
+    appQuery,
+    duplicate,
+  } = fields;
+  const { onClose } = props;
+  return (
+    <>
+      <SheetHeader className="gap-1 px-5 pt-[18px] pb-4">
+        <SheetTitle>Connect store</SheetTitle>
+        <SheetDescription>Connect to {organization?.name}.</SheetDescription>
+      </SheetHeader>
+      <SheetBody className="gap-4 px-5 pt-[18px] pb-6">
+        <form
+          id={id}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <fieldset
+            className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0"
+            disabled={busy}
+          >
+            <DomainInput {...fields} />
+            {useToken ? (
+              <TokenInput {...fields} />
+            ) : (
+              <>
+                <AppInput {...fields} />
+                <OrganizationChoice {...fields} />
+              </>
+            )}
+            <EnvironmentPicker onChange={setEnvironment} value={environment} />
+            <AdvancedFields {...fields} />
+          </fieldset>
+        </form>
       </SheetBody>
+      {failure ? (
+        <div
+          className="bg-wz-subtle text-wz-red-2 flex max-h-32 gap-2 overflow-auto px-5 py-3 text-[13px]"
+          role="alert"
+        >
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0">
+            <strong>{failure.title}</strong>
+            <p className="m-0 mt-1 wrap-anywhere whitespace-pre-line">
+              {failure.description}
+            </p>
+            {app && !useToken ? (
+              <a
+                className="text-wz-fg-2 underline"
+                href="/stores/apps"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Manage Shopify apps
+              </a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <SheetFooter className="bg-wz-subtle border-wz-active p-4">
         <Button
           className="h-9 px-3.5"
-          disabled={phase !== "idle"}
+          disabled={busy}
           onClick={onClose}
           variant="secondary"
         >
           Cancel
         </Button>
         <Button
-          aria-busy={phase !== "idle"}
-          className="h-9 min-w-[212px] px-3.5"
-          disabled={method !== "token" && apps.length === 0}
-          onClick={submit}
+          aria-busy={busy}
+          className="h-9 min-w-0 px-3.5"
+          disabled={
+            busy ||
+            (!useToken &&
+              (appQuery.isLoading || appQuery.isError || Boolean(duplicate)))
+          }
+          form={id}
+          type="submit"
         >
-          {buttonContent}
+          <SubmitLabel {...fields} />
         </Button>
       </SheetFooter>
     </>

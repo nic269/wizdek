@@ -63,7 +63,8 @@ const TOKEN_MODES: {
     value: "EXPIRING",
   },
   {
-    description: "Simplest. Token stays valid until the app is uninstalled.",
+    description:
+      "Only for eligible older apps. New apps require expiring tokens.",
     label: "Non-expiring offline tokens",
     value: "NON_EXPIRING",
   },
@@ -766,7 +767,7 @@ const NoApps = ({
       </Button>
     ) : (
       <p className="text-wz-fg-4 m-0 text-[12.5px]">
-        Only Owners can register apps.
+        Ask a store manager to register an app.
       </p>
     )}
   </section>
@@ -806,8 +807,8 @@ export function ShopifyAppsPanel() {
         <StoresTabs appCount={apps.data?.length} current="apps" />
         {permissionsLoading || canManage ? null : (
           <ReadOnlyBanner>
-            You can see the registered apps but not change them. Ask an Owner
-            for the <strong>Manage Shopify stores</strong> permission.
+            You can view registered apps. Ask an Owner for the{" "}
+            <strong>Manage Shopify stores</strong> permission.
           </ReadOnlyBanner>
         )}
         {apps.isError ? (

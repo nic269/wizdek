@@ -131,7 +131,7 @@ export const requestShopifyToken = async ({
   }
 
   const now = Date.now();
-  return {
+  const result = {
     accessToken,
     accessTokenExpiresAt: expiryFrom(body?.expires_in, now),
     grant,
@@ -139,4 +139,25 @@ export const requestShopifyToken = async ({
     refreshTokenExpiresAt: expiryFrom(body?.refresh_token_expires_in, now),
     scopes: scopesFrom(body?.scope),
   };
+  const needsPair =
+    params.expiring === "1" ||
+    grant === "refresh-token" ||
+    Boolean(result.refreshToken) ||
+    (grant !== "client-credentials" && Boolean(result.accessTokenExpiresAt));
+  if (
+    (needsPair &&
+      !(
+        result.accessTokenExpiresAt &&
+        result.refreshToken &&
+        result.refreshTokenExpiresAt
+      )) ||
+    (grant === "client-credentials" && !result.accessTokenExpiresAt)
+  ) {
+    throw new ShopifyOAuthError({
+      ...failure,
+      code: "incomplete_token_response",
+      description: "Shopify returned incomplete token renewal details.",
+    });
+  }
+  return result;
 };

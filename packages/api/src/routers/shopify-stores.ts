@@ -83,27 +83,9 @@ const applyEnvironment = async (
   return getStore(scopeOf(store));
 };
 
-/** Applies the environment and the name chosen on connect. */
-const applyConnectChoices = async (
-  store: ShopifyStoreRecord,
-  {
-    environment,
-    name,
-  }: { environment?: StoreEnvironment | undefined; name?: string | undefined },
-  actorId: string
-) => {
-  const placed = await applyEnvironment(store, environment, actorId);
-  if (!name || (placed.nameCustomized && placed.name === name)) {
-    return placed;
-  }
-  await renameStore(scopeOf(placed), name, actorId);
-  return getStore(scopeOf(placed));
-};
-
 export const shopifyStoresRouter = {
   beginOAuth: os.shopifyStores.beginOAuth.handler(
     async ({ context, input }) => {
-      const { environment, name, ...connection } = input;
       const user = await requireManager(context.headers, input.organizationId);
       const redirectUrl = new URL(
         SHOPIFY_OAUTH_CALLBACK_PATH,
@@ -111,7 +93,7 @@ export const shopifyStoresRouter = {
       ).toString();
       const result = await withShopifyErrors(() =>
         beginOAuthConnection({
-          ...connection,
+          ...input,
           actorId: user.id,
           redirectUri: redirectUrl,
         })
@@ -121,13 +103,7 @@ export const shopifyStoresRouter = {
           authorizeUrl: result.authorizeUrl,
           installLink: result.installLink,
           redirectUrl,
-          store: toPublicStore(
-            await applyConnectChoices(
-              result.store,
-              { environment, name },
-              user.id
-            )
-          ),
+          store: toPublicStore(result.store),
         },
       };
     }
@@ -173,38 +149,28 @@ export const shopifyStoresRouter = {
   ),
   connectClientCredentials: os.shopifyStores.connectClientCredentials.handler(
     async ({ context, input }) => {
-      const { environment, ...connection } = input;
       const user = await requireManager(context.headers, input.organizationId);
       const results = await withShopifyErrors(() =>
-        connectClientCredentialsStores({ ...connection, actorId: user.id })
+        connectClientCredentialsStores({ ...input, actorId: user.id })
       );
       return {
-        data: await Promise.all(
-          results.map(async (result) => ({
-            error: result.ok ? null : result.error,
-            ok: result.ok,
-            shopDomain: result.shopDomain,
-            store: result.ok
-              ? toPublicStore(
-                  await applyEnvironment(result.store, environment, user.id)
-                )
-              : null,
-          }))
-        ),
+        data: results.map((result) => ({
+          error: result.ok ? null : result.error,
+          ok: result.ok,
+          shopDomain: result.shopDomain,
+          store: result.ok ? toPublicStore(result.store) : null,
+        })),
       };
     }
   ),
   connectStaticToken: os.shopifyStores.connectStaticToken.handler(
     async ({ context, input }) => {
-      const { environment, name, ...connection } = input;
       const user = await requireManager(context.headers, input.organizationId);
       const store = await withShopifyErrors(() =>
-        connectStaticTokenStore({ ...connection, actorId: user.id })
+        connectStaticTokenStore({ ...input, actorId: user.id })
       );
       return {
-        data: toPublicStore(
-          await applyConnectChoices(store, { environment, name }, user.id)
-        ),
+        data: toPublicStore(store),
       };
     }
   ),

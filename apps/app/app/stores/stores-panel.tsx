@@ -62,7 +62,7 @@ const useQueryState = () => {
   const current = searchParams.toString();
   const [params, setParams] = useState(() => new URLSearchParams(current));
   // Follows navigations to this page, such as the sidebar's add button
-  // opening ?connect=token again after the drawer was closed.
+  // opening ?connect=auto again after the drawer was closed.
   const [seen, setSeen] = useState(current);
   if (current !== seen) {
     setSeen(current);
@@ -165,9 +165,9 @@ const EmptyStores = ({
         </Button>
       ) : undefined
     }
-    description="Connect a store to run GraphQL against it, build flows and receive webhooks. It takes about a minute with an access token."
+    description="Connect a store to run GraphQL against it, build flows and receive webhooks."
     icon={<StoreIcon />}
-    note={canManage ? undefined : "Only Owners can connect stores."}
+    note={canManage ? undefined : "Ask a store manager to connect a store."}
     title="No stores connected yet"
   />
 );
@@ -318,7 +318,7 @@ const useStoresUrl = () => {
   const openConnect = (preset: ConnectPreset) =>
     update((next) => {
       next.delete("store");
-      next.set("connect", preset.method ?? "token");
+      next.set("connect", preset.method ?? "auto");
       for (const [key, value] of [
         ["shop", preset.shop],
         ["environment", preset.environment],
@@ -496,6 +496,7 @@ export function StoresPanel() {
         store={open}
       />
       <ConnectStoreDrawer
+        key={organizationId}
         onClose={closeConnect}
         onConnected={async (storeIds) => {
           setFreshIds(new Set(storeIds));

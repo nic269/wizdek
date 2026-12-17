@@ -8,9 +8,11 @@ import {
   LoadingState,
   notifyAction,
 } from "@repo/design-system";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useActiveOrganization } from "../../../lib/active-organization";
+import { queryKeys } from "../../../lib/queries";
 
 interface Candidate {
   organizationId: string;
@@ -41,7 +43,8 @@ const candidatesFrom = (error: unknown): Candidate[] => {
 
 export function OAuthCallback() {
   const router = useRouter();
-  const { organizations } = useActiveOrganization();
+  const { organizations, setOrganizationId } = useActiveOrganization();
+  const queryClient = useQueryClient();
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(true);
@@ -63,7 +66,16 @@ export function OAuthCallback() {
             success: "Store connected",
           });
         }
-        await request;
+        const { data } = await request;
+        setOrganizationId(data.organizationId);
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.stores(data.organizationId),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["shopify-apps", data.organizationId],
+          }),
+        ]);
         router.replace("/stores");
       } catch (cause) {
         const options = candidatesFrom(cause);
@@ -74,7 +86,7 @@ export function OAuthCallback() {
         setIsCompleting(false);
       }
     },
-    [router]
+    [router, setOrganizationId, queryClient]
   );
 
   useEffect(() => {

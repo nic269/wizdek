@@ -106,7 +106,7 @@ const useAddLinks = (
       ),
       stores: when(
         can("stores:manage"),
-        "/stores?connect=token",
+        "/stores?connect=auto",
         "Connect a store"
       ),
     };

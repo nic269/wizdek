@@ -223,6 +223,10 @@ export const connectStoreWithToken = async ({
   await page.goto("/stores/new");
   const drawer = page.getByRole("dialog", { name: "Connect store" });
   await drawer.getByLabel("Shop domain", { exact: true }).fill(shopDomain);
+  await drawer.getByText("Advanced", { exact: true }).click();
+  await drawer
+    .getByRole("button", { name: "Use an existing Admin API token" })
+    .click();
   await drawer.getByLabel("Admin API access token").fill(accessToken);
   await drawer.getByRole("button", { name: "Connect store" }).click();
   await expect(drawer).toHaveCount(0);
