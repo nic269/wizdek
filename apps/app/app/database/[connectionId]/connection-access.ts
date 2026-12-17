@@ -26,13 +26,9 @@ export const requireConnectionAccess = async (connectionId: string) => {
           userId: session.user.id,
         })
       : Promise.resolve(false);
-  const [canRead, canManage, canBackup] = await Promise.all([
-    can("read"),
-    can("manage"),
-    can("backup"),
-  ]);
+  const canRead = await can("read");
   if (!(connection && canRead)) {
     notFound();
   }
-  return { canBackup, canManage };
+  return { can, organizationId: connection.organizationId };
 };

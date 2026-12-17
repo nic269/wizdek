@@ -4,6 +4,7 @@ export type DatabaseAuditAction =
   | "database.connection.created"
   | "database.connection.updated"
   | "database.connection.deleted"
+  | "database.query.requested"
   | "database.backup.started"
   | "database.backup.downloaded"
   | "database.backup.deleted";

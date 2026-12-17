@@ -13,3 +13,4 @@ export {
 } from "./engines";
 export * from "./errors";
 export { redactSecrets } from "./redact";
+export * from "./sql-console";

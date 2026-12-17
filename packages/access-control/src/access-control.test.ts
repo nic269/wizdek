@@ -78,6 +78,8 @@ describe("access-control policy", () => {
       "databases:read",
       "databases:manage",
       "databases:backup",
+      "databases:query",
+      "databases:write",
     ];
 
     expect(keysOf("Owner")).toEqual(expect.arrayContaining(databaseKeys));

@@ -51,6 +51,8 @@ const TARGETS: Record<string, string | ((metadata: Metadata) => string)> = {
   "database.connection.created": "name",
   "database.connection.deleted": "name",
   "database.connection.updated": "name",
+  "database.query.requested": (metadata) =>
+    `${text(metadata, "name")} · ${metadata.write ? "Write" : "Read only"}`,
   "flow.activated": (metadata) =>
     `${text(metadata, "flowName")} · ${text(metadata, "shopDomain")}`,
   "flow.created": "name",

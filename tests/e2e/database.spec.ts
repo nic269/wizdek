@@ -177,3 +177,109 @@ test("the sidebar's add button reopens the add-connection drawer after it was cl
     await expect(page).toHaveURL(DATABASE_URL_PATTERN);
   }
 });
+
+test("SQL editor previews a table and requires confirmation to write", async ({
+  isMobile,
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const suffix = createTestSuffix(testInfo);
+  await signUp({
+    email: `sql-owner-${suffix}@example.com`,
+    name: "SQL Owner",
+    page,
+  });
+  await createOrganization({ name: `SQL ${suffix}`, page });
+  await page.goto("/database/new");
+  const drawer = page.getByRole("dialog");
+  await drawer.getByLabel("Name", { exact: true }).fill("SQL sandbox");
+  await drawer.getByLabel("Connection URL").fill(databaseUrl());
+  await drawer.getByRole("button", { name: "Test connection" }).click();
+  await drawer
+    .getByRole("button", { name: "Save connection" })
+    .click({ timeout: 30_000 });
+  await page
+    .getByRole("button", { name: "SQL editor" })
+    .click({ timeout: 30_000 });
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await expect(run).toBeVisible({ timeout: 30_000 });
+  const enterSql = async (statement: string) => {
+    if (isMobile) {
+      await page.getByLabel("SQL statement").fill(statement);
+    } else {
+      await page
+        .getByTestId("code-editor")
+        .locator(".view-lines")
+        .click({ timeout: 60_000 });
+      // Desktop Chrome emulates Windows, including Monaco's shortcut keys.
+      await page.keyboard.press("Control+A");
+      await page.keyboard.press("Backspace");
+      await expect(run).toBeDisabled();
+      await page.keyboard.insertText(statement);
+      await expect(run).toBeEnabled();
+    }
+  };
+  const table = `qa_${suffix.replaceAll("-", "_")}`;
+  const create = `CREATE TABLE "${table}" AS SELECT 1 AS id, 'hello SQL' AS note`;
+  await enterSql(create);
+  await run.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "read-only" })
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Write", exact: true }).click();
+  const review = page.getByRole("button", { name: "Review SQL" });
+  await review.click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("SQL sandbox");
+  await expect(confirm).toContainText(create);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await review.click();
+  await confirm.getByRole("button", { name: "Run with write access" }).click();
+  await expect(run).toBeVisible();
+  if (isMobile) {
+    await page.getByRole("tab", { name: "Tables", exact: true }).click();
+  }
+  await page.getByLabel("Filter tables").fill(table);
+  await page
+    .getByRole("button", { name: `Columns of ${table}` })
+    .click({ timeout: 10_000 });
+  await expect(page.getByText("integer", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `Preview public.${table}` }).click();
+  const grid = page.getByRole("table", { name: "Query results" });
+  await expect(grid).toContainText("hello SQL");
+  await expect(
+    grid.getByRole("columnheader", { name: "id integer" })
+  ).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("table-preview.png") });
+  await expect(page.getByRole("tab", { name: "Read only" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await grid.getByText("hello SQL").click();
+  await expect(page.getByRole("dialog")).toContainText("hello SQL");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await enterSql("SELECT generate_series(1, 80) AS number");
+  if (isMobile) {
+    await run.click();
+  } else {
+    await page.keyboard.press("ControlOrMeta+Enter");
+  }
+  await page
+    .getByRole("button", { name: "Next rows" })
+    .click({ timeout: 10_000 });
+  await expect(grid.getByText("80", { exact: true }).first()).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth
+    )
+  ).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("sql-editor.png") });
+  await enterSql(`DROP TABLE "${table}"`);
+  await page.getByRole("tab", { name: "Write", exact: true }).click();
+  await review.click();
+  await confirm.getByRole("button", { name: "Run with write access" }).click();
+  await expect(page.getByLabel("SQL output")).toContainText("DROP completed");
+  await page.getByRole("button", { name: "Back to connection" }).click();
+  await expect(page.getByRole("button", { name: "Back up now" })).toBeVisible();
+});

@@ -8,18 +8,23 @@ import {
   deleteConnection,
   listBackups,
   listConnections,
+  listDatabaseTables,
   requesterNamesOf,
+  runDatabaseQuery,
   startBackup,
   testConnectionUrl,
   updateConnection,
 } from "@repo/database-tools";
 import { removeGrantsOf } from "@repo/functions";
 import { getStorageProvider } from "@repo/storage";
+import { tableSchema } from "../contracts/databases";
+import { ApiError } from "../errors";
 import { getJobProvider } from "../jobs";
 import {
   requireBackupPermission,
   requireConnectionPermission,
   requireOrganizationAccess,
+  requireOrganizationPermission,
 } from "./authz";
 import { withDatabaseErrors } from "./database-errors";
 import { os } from "./implementer";
@@ -77,7 +82,69 @@ const scopeOf = (connection: DatabaseConnectionRecord) => ({
   organizationId: connection.organizationId,
 });
 
+const requireSqlAccess = async (
+  headers: Headers,
+  input: {
+    connectionId: string;
+    connectionVersion: string;
+    confirmWriteTo?: string | undefined;
+  }
+) => {
+  const { connection, user } = await requireConnectionPermission(
+    headers,
+    input.connectionId,
+    "read"
+  );
+  const authorize = (action: string) =>
+    requireOrganizationPermission(
+      user.id,
+      connection.organizationId,
+      "databases",
+      action
+    );
+  await authorize("query");
+  if (input.confirmWriteTo !== undefined) {
+    await authorize("write");
+  }
+  if (
+    connection.updatedAt.toISOString() !== input.connectionVersion ||
+    (input.confirmWriteTo !== undefined &&
+      input.confirmWriteTo !== connection.name)
+  ) {
+    throw new ApiError(
+      "CONFLICT",
+      "The connection changed. Reload and check the target before running SQL.",
+      409
+    );
+  }
+  return { connection, user };
+};
+
 export const databaseConnectionsRouter = {
+  tables: os.databaseConnections.tables.handler(async ({ context, input }) => {
+    const { connection } = await requireSqlAccess(context.headers, input);
+    const catalog = await withDatabaseErrors(() =>
+      listDatabaseTables(connection)
+    );
+    return {
+      data: {
+        ...catalog,
+        tables: catalog.tables.map((row) => tableSchema.parse(row)),
+      },
+    };
+  }),
+  query: os.databaseConnections.query.handler(async ({ context, input }) => {
+    const { connection, user } = await requireSqlAccess(context.headers, input);
+    const data = await withDatabaseErrors(() =>
+      runDatabaseQuery({
+        actorId: user.id,
+        connection,
+        sql: input.sql,
+        write: input.confirmWriteTo !== undefined,
+      })
+    );
+    return { data };
+  }),
   check: os.databaseConnections.check.handler(async ({ context, input }) => {
     const { connection } = await requireConnectionPermission(
       context.headers,

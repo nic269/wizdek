@@ -29,6 +29,12 @@ export const PERMISSION_CATALOG = [
     label: "Run and download database backups",
     module: "databases",
   },
+  {
+    action: "query",
+    label: "Browse tables and run read-only SQL",
+    module: "databases",
+  },
+  { action: "write", label: "Run SQL with write access", module: "databases" },
   // Function source can hold hard-coded credentials and a run executes code
   // with internet access, so functions also stay out of the Viewer preset.
   { action: "read", label: "View functions and runs", module: "functions" },

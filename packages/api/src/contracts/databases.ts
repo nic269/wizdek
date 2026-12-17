@@ -73,7 +73,60 @@ export const databaseConnectionTestSchema = z.object({
   sslMode: z.string().nullable(),
 });
 
+export const tableSchema = z.object({
+  schema: z.string(),
+  name: z.string(),
+  kind: z.string(),
+  columns: z.array(
+    z.object({
+      name: z.string(),
+      type: z.string(),
+      keyPosition: z.number().nullable(),
+    })
+  ),
+});
+
+const queryResultSchema = z.object({
+  command: z.string(),
+  elapsedMs: z.number(),
+  fields: z.array(z.object({ dataTypeId: z.number(), name: z.string() })),
+  rowCount: z.number().nullable(),
+  rows: z.array(z.array(z.string().nullable())),
+  truncated: z.boolean(),
+});
+
+const consoleInput = connectionIdInput.extend({
+  connectionVersion: z.iso.datetime(),
+});
+
 export const databaseConnectionsContract = {
+  tables: apiContract
+    .route({
+      method: "POST",
+      operationId: "databaseConnections.tables",
+      path: "/api/databases/connections/{connectionId}/tables",
+      summary: "List accessible tables, views, columns and primary keys",
+    })
+    .input(consoleInput)
+    .output(
+      dataEnvelope(
+        z.object({ tables: z.array(tableSchema), truncated: z.boolean() })
+      )
+    ),
+  query: apiContract
+    .route({
+      method: "POST",
+      operationId: "databaseConnections.query",
+      path: "/api/databases/connections/{connectionId}/query",
+      summary: "Execute one SQL statement on a saved database connection",
+    })
+    .input(
+      consoleInput.extend({
+        sql: z.string().trim().min(1).max(100_000),
+        confirmWriteTo: z.string().min(1).max(100).optional(),
+      })
+    )
+    .output(dataEnvelope(queryResultSchema)),
   check: apiContract
     .route({
       method: "POST",

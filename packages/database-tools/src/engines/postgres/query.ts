@@ -25,7 +25,8 @@ const connect = async (
   let lastError: unknown;
   for (const [index, ssl] of attempts.entries()) {
     const client = new pg.Client({
-      application_name: "wizdek-functions",
+      application_name:
+        limits.grid || limits.readOnly ? "wizdek-sql" : "wizdek-functions",
       connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
       database: target.databaseName,
       host: target.host,
@@ -64,16 +65,26 @@ const connect = async (
 const runStatement = (
   client: pg.Client,
   statement: QueryStatement,
-  budget: { bytes: number; rows: number }
+  budget: { bytes: number; rows: number },
+  grid: boolean
 ): Promise<QueryResult> =>
   new Promise((resolve, reject) => {
     const rows: unknown[] = [];
     let truncated = false;
     // Always the extended protocol, which refuses several statements in one
-    // text, so a statement's kind is what its first word says. The driver
+    // text. PostgreSQL itself enforces read-only transactions. The driver
     // supports `queryMode`; its type definitions do not list it yet.
-    const config: pg.QueryConfig & { queryMode: "extended" } = {
+    const config: pg.QueryConfig & {
+      queryMode: "extended";
+      rowMode?: "array";
+    } = {
       queryMode: "extended",
+      ...(grid
+        ? {
+            rowMode: "array" as const,
+            types: { getTypeParser: () => (value: string) => value },
+          }
+        : {}),
       text: statement.sql,
       values: [...statement.params],
     };
@@ -82,7 +93,7 @@ const runStatement = (
       if (truncated) {
         return;
       }
-      const size = JSON.stringify(row)?.length ?? 0;
+      const size = Buffer.byteLength(JSON.stringify(row));
       if (budget.rows <= 0 || budget.bytes - size < 0) {
         truncated = true;
         return;
@@ -135,21 +146,23 @@ export const queryPostgres = async (
     );
   }
   const budget = { bytes: limits.maxBytes, rows: limits.maxRows };
-  const inTransaction = statements.length > 1;
+  const inTransaction = limits.readOnly || statements.length > 1;
   // Ending the connection fails the statement in progress.
   const deadline = setTimeout(() => {
     client.end().catch(() => undefined);
   }, limits.timeoutMs + CALL_GRACE_MS);
   try {
     if (inTransaction) {
-      await client.query("BEGIN");
+      await client.query(limits.readOnly ? "BEGIN READ ONLY" : "BEGIN");
     }
     const results: QueryResult[] = [];
     for (const statement of statements) {
-      results.push(await runStatement(client, statement, budget));
+      results.push(
+        await runStatement(client, statement, budget, Boolean(limits.grid))
+      );
     }
     if (inTransaction) {
-      await client.query("COMMIT");
+      await client.query(limits.readOnly ? "ROLLBACK" : "COMMIT");
     }
     return results;
   } catch (error) {

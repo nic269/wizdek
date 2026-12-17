@@ -6,7 +6,7 @@
 | [Connecting Shopify stores](./stores.md) | Choosing a connection method, registering an app, store status |
 | [GraphQL console](./graphql-console.md) | Using the console, permissions, what is audited, limits |
 | [Flows](./flows.md) | Building and running flows, templates, step reference, run statuses, limits |
-| [Database tools](./database.md) | Saving database connections, backing up PostgreSQL, restoring by hand, client setup |
+| [Database tools](./database.md) | Saved connections, table explorer, SQL editor, PostgreSQL backups, manual restore and client setup |
 | [Functions](./functions.md) | Writing and running functions, packages, the HTTP trigger, schedules, variables, the `wizdek` helpers, limits |
 | [Decision 0001: Toolkit architecture](./decisions/0001-toolkit-architecture.md) | The accepted product and technical decisions, with rationale |
 | [Decision 0002: Store enumeration](./decisions/0002-organization-store-enumeration.md) | Why stores are entered by domain rather than imported from a Shopify organization |

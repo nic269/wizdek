@@ -1,6 +1,6 @@
 # Database tools
 
-The **Database** page holds tools that work directly on a database. Today there is one: backing up a PostgreSQL database to a file you can download and restore. A typical use is taking a backup of a production database before deploying a release that migrates it.
+The **Database** page lets you browse PostgreSQL tables and views, run SQL, and back up a database to a file you can download and restore.
 
 Everything starts from a **connection**: a database URL saved, encrypted, for the organization.
 
@@ -11,8 +11,10 @@ Everything starts from a **connection**: a database URL saved, encrypted, for th
 | `databases:read` | Seeing connections and their backup history |
 | `databases:manage` | Adding, editing and deleting connections |
 | `databases:backup` | Starting backups, downloading and deleting backup files |
+| `databases:query` | Browsing tables and running read-only SQL with `databases:read` |
+| `databases:write` | Running SQL with write access, in addition to both read and query permissions |
 
-Owners and Admins have all three. Members and Viewers have none, because a connection reaches production data and a backup file contains all of it. Give someone access with a custom role under **Settings → Access**.
+Owners and Admins have all five permissions by default. Members and Viewers have none, because a connection reaches production data and a backup file contains all of it. Give someone access with a custom role under **Settings → Access**.
 
 ## Supported databases
 
@@ -34,6 +36,20 @@ The toolkit connects once to check the URL and reads the server version. A URL t
 Only `sslmode` is read from the URL's query string. Other parameters, such as `schema` or `connection_limit` from a URL written for an ORM, are ignored, so a `DATABASE_URL` copied from an application's environment usually works as is.
 
 **`localhost` means the machine the toolkit's API runs on.** A URL like `postgresql://postgres:postgres@localhost:5432/evisu_oms` works when you run the toolkit on your own computer and the database, or a tunnel to it, is there too. A deployed toolkit cannot reach your computer; use a host the deployed API can reach.
+
+## Browsing data and running SQL
+
+Open **Database → your connection → SQL editor**. Use the connection switcher to change targets. Switching connections starts a fresh editor. SQL and results are held in the current view only.
+
+- Filter by schema or table name. Expand the arrow to see column types and primary keys. Click the table or view name to run an editable preview of 100 rows, ordered by primary key when available. The curved arrow restores your previous SQL.
+- Run one statement at a time with **Run** or **Cmd/Ctrl + Enter**. PostgreSQL enforces a [read-only transaction](https://www.postgresql.org/docs/current/sql-set-transaction.html) by default, including for data-changing CTEs. Each run opens a new session. Session management, multi-statement scripts and COPY streams are unavailable.
+- For a change, choose **Write → Review SQL**, verify the host, database, role, environment and SQL, then choose **Run with write access**. Each successful statement commits immediately. The editor returns to read-only mode. If the connection drops, verify the outcome before retrying a write.
+- Results include elapsed time, row count and up to 1,000 rows or 2 MiB of row data. Page through the returned rows or click a value to inspect and copy it. The display limit does not limit rows changed. Use a WHERE clause or an explicit LIMIT as appropriate. The statement timeout is 30 seconds.
+- The catalog shows up to 5,000 accessible relations or 5 MiB of metadata and omits system schemas. Refresh it after changes made elsewhere.
+
+**Access scope.** SQL permissions apply across the organization's saved connections. Grant them only to trusted operators. Queries run as the role in the saved URL. Use a least-privilege role, especially where functions or extensions can have external effects. A read-only transaction does not isolate those effects. Write access can change or remove any data and schema objects that role controls. The audit event `database.query.requested` records the actor, connection, environment and access mode before execution. It excludes SQL text and cell values and does not prove that a statement committed.
+
+**Existing workspaces.** Run `pnpm db:sync-roles` as part of the release to pick up the new system permissions. Custom roles remain opt-in.
 
 ## Backing up
 

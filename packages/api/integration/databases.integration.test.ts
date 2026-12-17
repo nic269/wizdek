@@ -29,6 +29,7 @@ const {
   call,
   cleanup,
   createActor,
+  createActorWithPermissions,
   createOrganization,
   request,
   responseBodies,
@@ -205,6 +206,116 @@ describe("database tools API", () => {
     );
     expect(mysql.status).toBe(422);
     expect(mysql.json.error.details.reason).toBe("UNSUPPORTED_ENGINE");
+  });
+
+  it("checks SQL permissions, target version and write confirmation separately", async () => {
+    const path = `/api/databases/connections/${connectionId}`;
+    const {
+      json: { data: connection },
+    } = await call(owner, "GET", path);
+    const input = { connectionVersion: connection.updatedAt, sql: "SELECT 1" };
+    const reader = await createActorWithPermissions(owner.organizationId, [
+      { module: "databases", action: "read" },
+      { module: "databases", action: "query" },
+    ]);
+    const manager = await createActorWithPermissions(owner.organizationId, [
+      { module: "databases", action: "read" },
+      { module: "databases", action: "manage" },
+    ]);
+    for (const resource of ["query", "tables"]) {
+      const url = `${path}/${resource}`;
+      expect((await call(null, "POST", url, input)).status).toBe(401);
+      expect((await call(outsider, "POST", url, input)).status).toBe(404);
+      expect((await call(member, "POST", url, input)).status).toBe(403);
+      expect((await call(manager, "POST", url, input)).status).toBe(403);
+      expect((await call(reader, "POST", url, input)).status).toBe(200);
+    }
+    const run = (actor: Actor, params: object) =>
+      call(actor, "POST", `${path}/query`, { ...input, ...params });
+    expect(
+      (await run(reader, { confirmWriteTo: connection.name })).status
+    ).toBe(403);
+    expect(
+      (await run(owner, { confirmWriteTo: "Different target" })).status
+    ).toBe(409);
+    expect(
+      (await run(owner, { connectionVersion: new Date(0).toISOString() }))
+        .status
+    ).toBe(409);
+    expect(
+      (await run(reader, { sql: "CREATE TABLE blocked (i int)" })).status
+    ).toBe(422);
+    expect(
+      (
+        await run(owner, {
+          sql: "SELECT 1; SELECT 2",
+          confirmWriteTo: connection.name,
+        })
+      ).status
+    ).toBe(422);
+  });
+
+  it("browses tables, enforces read-only CTEs and retains exact, ordered cells", async () => {
+    const path = `/api/databases/connections/${connectionId}`;
+    const {
+      json: { data: connection },
+    } = await call(owner, "GET", path);
+    const version = { connectionVersion: connection.updatedAt };
+    const run = (sql: string, write = false) =>
+      call(owner, "POST", `${path}/query`, {
+        ...version,
+        sql,
+        ...(write ? { confirmWriteTo: connection.name } : {}),
+      });
+    const created = await run(
+      'CREATE TABLE "Test Items" (id bigint PRIMARY KEY, note text)',
+      true
+    );
+    expect(created.json.data).toMatchObject({ command: "CREATE", rows: [] });
+    const catalog = await call(owner, "POST", `${path}/tables`, version);
+    expect(catalog.json.data.tables).toContainEqual({
+      schema: "public",
+      name: "Test Items",
+      kind: "Table",
+      columns: [
+        { name: "id", type: "bigint", keyPosition: 1 },
+        { name: "note", type: "text", keyPosition: null },
+      ],
+    });
+    const inserted = await run(
+      `INSERT INTO "Test Items" VALUES (9007199254740993, 'private value')`,
+      true
+    );
+    expect(inserted.json.data.rowCount).toBe(1);
+    const blocked = await run(
+      'WITH gone AS (DELETE FROM "Test Items" RETURNING *) SELECT * FROM gone'
+    );
+    expect(blocked.json.error.message).toContain("read-only");
+    const updated = await run(
+      'UPDATE "Test Items" SET note = NULL RETURNING id, note AS id',
+      true
+    );
+    expect(updated.json.data).toMatchObject({
+      command: "UPDATE",
+      rowCount: 1,
+      rows: [["9007199254740993", null]],
+    });
+    const data = await run(
+      '/* check */ SELECT id, note, 1.2300::numeric FROM "Test Items"'
+    );
+    expect(data.json.data.rows).toEqual([["9007199254740993", null, "1.2300"]]);
+    const many = await run("SELECT generate_series(1, 1001)");
+    expect(many.json.data.rows).toHaveLength(1000);
+    expect(many.json.data.truncated).toBe(true);
+    const audit = await prisma.auditLog.findMany({
+      where: { targetId: connectionId, action: "database.query.requested" },
+    });
+    expect(
+      audit.some(({ metadata }) =>
+        JSON.stringify(metadata).includes('"write":true')
+      )
+    ).toBe(true);
+    expect(JSON.stringify(audit)).not.toContain("private value");
   });
 
   it("backs up in the background and serves the archive to an owner", async () => {

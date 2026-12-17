@@ -249,7 +249,7 @@ const DatabaseNotices = ({
               <Button onClick={onAdd}>Add connection</Button>
             ) : undefined
           }
-          description="Add a Postgres connection to keep backups you can restore with pg_restore."
+          description="Add a PostgreSQL connection to explore data, run SQL and take backups."
           icon={<Database />}
           note={
             canManage
@@ -371,7 +371,7 @@ export function DatabaseView({
               </Button>
             ) : null
           }
-          description="Postgres connections and their backups. Backups are kept until you delete them."
+          description="Browse tables, run SQL and manage backups for your PostgreSQL connections."
           title="Database"
         />
         <PhoneConnectionField
@@ -393,6 +393,7 @@ export function DatabaseView({
           <ConnectionSection
             canBackup={canBackup}
             canManage={canManage}
+            canQuery={can("databases:query")}
             connection={current}
             key={current.id}
             onChecked={setChecked}

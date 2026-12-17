@@ -30,10 +30,14 @@ export interface QueryStatement {
 }
 
 export interface QueryLimits {
+  /** Preserve column order, duplicate names and exact text representations. */
+  grid?: boolean;
   /** Bytes of rows kept across all statements, about. */
   maxBytes: number;
   /** Rows kept across all statements. */
   maxRows: number;
+  /** Ask PostgreSQL to enforce read-only access for the entire transaction. */
+  readOnly?: boolean;
   /** The server cancels a statement that runs longer; the whole call ends soon after. */
   timeoutMs: number;
 }

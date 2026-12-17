@@ -64,6 +64,8 @@ export const PERMISSION_GROUPS = [
       { key: "databases:read", label: "View connections" },
       { key: "databases:manage", label: "Manage connections" },
       { key: "databases:backup", label: "Run and download backups" },
+      { key: "databases:query", label: "Browse tables and run read-only SQL" },
+      { key: "databases:write", label: "Run SQL with write access" },
     ],
   },
   {

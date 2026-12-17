@@ -9,10 +9,12 @@ import {
   LoaderCircle,
   PencilLine,
   SkeletonRows,
+  SquareCode,
   TriangleAlert,
   toast,
 } from "@repo/design-system";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatDuration } from "../lib/format";
 import { BackupsTable, useTick } from "./backups-table";
@@ -243,6 +245,7 @@ const DownAlert = ({
 export function ConnectionSection({
   canBackup,
   canManage,
+  canQuery,
   connection,
   onChecked,
   onEdit,
@@ -253,6 +256,7 @@ export function ConnectionSection({
 }: {
   canBackup: boolean;
   canManage: boolean;
+  canQuery: boolean;
   connection: DatabaseConnection;
   onChecked: (connection: DatabaseConnection) => void;
   onEdit: () => void;
@@ -319,6 +323,17 @@ export function ConnectionSection({
             variant="ghost"
           >
             <PencilLine aria-hidden="true" />
+          </Button>
+        ) : null}
+        {canQuery ? (
+          <Button
+            className="h-9 max-sm:w-full"
+            nativeButton={false}
+            render={<Link href={`/database/${connection.id}/query`} />}
+            variant="secondary"
+          >
+            <SquareCode aria-hidden="true" />
+            SQL editor
           </Button>
         ) : null}
         {canBackup ? (
