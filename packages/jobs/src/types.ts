@@ -16,6 +16,8 @@ export interface JobDefinition<TPayload extends JobPayload = JobPayload> {
    */
   heartbeatSeconds?: number;
   name: string;
+  /** Idle interval for durable queue workers, in seconds. */
+  pollingIntervalSeconds?: number;
   /** `attempts` counts the first try. */
   retry?: { attempts: number; delayMs: number };
   /** Run at most one job per `concurrencyKey` at a time, in order. */

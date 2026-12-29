@@ -60,11 +60,18 @@ export const registerJobs = (target: JobQueueProvider): void => {
       registry: builtInRegistry,
     })
   );
-  target.register(createFlowScheduleJob(target));
-  target.register(createDatabaseBackupJob());
-  target.register(createFunctionScheduleJob());
+  target.register({
+    ...createFlowScheduleJob(target),
+    pollingIntervalSeconds: 10,
+  });
+  target.register({ ...createDatabaseBackupJob(), pollingIntervalSeconds: 5 });
+  target.register({
+    ...createFunctionScheduleJob(),
+    pollingIntervalSeconds: 10,
+  });
   target.register({
     name: SHOPIFY_MAINTENANCE_JOB,
+    pollingIntervalSeconds: 60,
     retry: { attempts: 3, delayMs: 60_000 },
     timeoutSeconds: 3600,
     handler: async (_, { signal }) => {
@@ -81,6 +88,7 @@ export const registerJobs = (target: JobQueueProvider): void => {
       await runOrganizationMaintenance();
     },
     name: ORGANIZATION_MAINTENANCE_JOB,
+    pollingIntervalSeconds: 60,
   });
 };
 

@@ -206,7 +206,10 @@ export const createPgBossJobProvider = (
       definition.name,
       {
         localConcurrency: definition.workerConcurrency ?? 1,
-        pollingIntervalSeconds: options.pollingIntervalSeconds ?? 2,
+        pollingIntervalSeconds:
+          options.pollingIntervalSeconds ??
+          definition.pollingIntervalSeconds ??
+          2,
       },
       async (jobs) => {
         for (const job of jobs) {
