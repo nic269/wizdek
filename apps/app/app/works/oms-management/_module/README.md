@@ -13,6 +13,8 @@ OMS management is a native route of `apps/app`, sharing the Wizdek shell, login 
 - Append `?profile=staging` or `?profile=production` to keep environment selection in each tab.
 - Old `/oms` bookmarks redirect to the native route; `/oms/e/<profile>` retains the selected profile.
 
+The page supplies the sidebar with enabled connections from its catalog. The catalog stays fresh for 30 seconds and refreshes after edits. Visible pages renew identity every 10 minutes and on focus, with the first focus check immediate and repeated focus checks grouped within 30 seconds. Recent operations refresh every 15 seconds during execution and every 2 minutes otherwise. With Auto-refresh enabled, the workflow list and selected detail each refresh every 10 seconds while showing a running workflow and every minute otherwise. Manual refresh remains available.
+
 ## Module boundary
 
 All OMS server logic, connections, SQL, policy, snapshots/audits, components and tests live under this route's `_module` folder. Route handlers live beside it under `api/`. Shared integration is limited to the generic Wizdek auth adapter, design-system components and declarative navigation. No OMS model is added to Wizdek's database or another feature package.

@@ -138,6 +138,8 @@ A job definition can ask to run one job at a time per `concurrencyKey` (`serialP
 
 `packages/api/src/jobs.ts` owns the process-wide provider (`getJobProvider`) and the list of registered jobs (`registerJobs`). `apps/api/src/index.ts` starts the provider before serving and stops it on `SIGTERM` and `SIGINT`, which aborts running handlers and waits for them. Set `JOBS_WORKER_ENABLED=false` on a process that should enqueue jobs but not run them.
 
+Idle workers check flow runs every 2 seconds, database backups every 5 seconds, flow and function schedules every 10 seconds, and both maintenance queues every 60 seconds. These intervals affect pickup latency, leaving cron expressions, retries and concurrency unchanged. A provider-wide polling interval overrides the job setting for integration tests.
+
 pg-boss keeps its tables in its own `pgboss` schema, outside Prisma's migrations. `prisma migrate reset` leaves it in place; drop the schema explicitly for a clean local queue. [Decision 0004](./decisions/0004-durable-jobs-on-pg-boss.md) records the mapping, what was tested, and the behaviours worth knowing.
 
 Background Shopify requests use `requestWithRetry` on the store client (`packages/shopify/src/admin/throttle.ts`). It remembers the cost bucket each store last reported and holds a request until the bucket, refilling at its restore rate, can cover the expected cost. A `THROTTLED` answer is waited out and retried, since that request was not executed. Network failures and 5xx answers are retried up to three times with backoff, unless the caller passes `retryUncertain: false` for a mutation that is not safe to repeat. Bucket state is per process; contention from another process is absorbed by the `THROTTLED` path.
