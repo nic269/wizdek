@@ -17,6 +17,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Actor, PublicProfile, TargetRef } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
+import { workflowInterval } from "../lib/polling";
 import { request } from "./management-app";
 import { ErrorNotice, RunStatusPill, refreshView } from "./oms-ui";
 import { useWorkflowActions } from "./workflow-actions";
@@ -70,7 +71,11 @@ export function WorkflowRunDetailPanel({
       return result.data;
     },
     queryKey: queryKey(actor.id, target, "configured", "log", { id: runId }),
-    refetchInterval: autoRefresh ? 10_000 : false,
+    refetchInterval: (current) =>
+      workflowInterval(
+        autoRefresh,
+        current.state.data?.pages.map((page) => page.run)
+      ),
   });
   const [level, setLevel] = useState<"ALL" | "ERROR" | "WARN">("ALL");
   const [contextOpen, setContextOpen] = useState(false);

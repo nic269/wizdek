@@ -5,9 +5,9 @@ import type {
   AppShellSection,
   AppShellTone,
 } from "@repo/design-system";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { flowState } from "../flows/flow-labels";
 import { lastRunLine } from "../functions/functions-list";
 import { useSavedQueryGroups } from "../graphql/saved-queries-sidebar";
@@ -18,6 +18,11 @@ import {
   isRunFailed,
   latestRunPerFlow,
 } from "../lib/attention";
+import {
+  type OmsConnection,
+  sidebarConnections,
+  sidebarConnectionsKey,
+} from "../lib/oms-connections";
 import { usePermissions } from "../lib/permissions";
 import {
   isRunActive,
@@ -43,23 +48,10 @@ const STORE_DOTS: Record<Store["status"], AppShellTone> = {
   RECONNECT_REQUIRED: "amber",
 };
 
-/** The OMS connections the signed-in operator can open, from the Works module. */
-interface OmsConnection {
-  enabled: boolean;
-  hasApi: boolean;
-  id: string;
-  name: string;
-  safetyClass: "production" | "staging" | string;
-}
-const useOmsConnections = () => {
-  const client = useQueryClient();
-  useEffect(() => {
-    const refresh = () =>
-      client.invalidateQueries({ queryKey: ["shell", "oms-connections"] });
-    window.addEventListener("oms-connections-changed", refresh);
-    return () => window.removeEventListener("oms-connections-changed", refresh);
-  }, [client]);
+const useOmsConnections = (userId: string, path: string) => {
   return useQuery({
+    enabled: !path.startsWith("/works/oms-management"),
+    staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const response = await fetch("/works/oms-management/api/profiles", {
         cache: "no-store",
@@ -70,9 +62,9 @@ const useOmsConnections = () => {
         return null;
       }
       const data = (await response.json()) as { profiles: OmsConnection[] };
-      return data.profiles.filter(({ enabled }) => enabled);
+      return sidebarConnections(data.profiles);
     },
-    queryKey: ["shell", "oms-connections"],
+    queryKey: sidebarConnectionsKey(userId),
     retry: false,
   });
 };
@@ -147,7 +139,7 @@ export const useSidebarSections = (userId: string): AppShellSection[] => {
     organizationId,
     onFunctions && can("functions:read")
   ).data;
-  const omsConnections = useOmsConnections().data;
+  const omsConnections = useOmsConnections(userId, path).data;
   const openProfile = path.startsWith("/works") ? params.get("profile") : null;
   const connections = useDatabaseConnections(
     organizationId,

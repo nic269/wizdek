@@ -15,13 +15,18 @@ import {
 } from "@repo/design-system";
 import {
   QueryClient,
+  QueryClientContext,
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import {
+  sidebarConnections,
+  sidebarConnectionsKey,
+} from "../../../../lib/oms-connections";
 import type { Actor, PublicProfile } from "../lib/contracts";
 import {
   MANAGEMENT_ROOT,
@@ -114,6 +119,7 @@ export function ManagementApp({
   profileId?: string | undefined;
   section?: ManagementSection;
 }) {
+  const shell = useContext(QueryClientContext);
   // Keep target data isolated from the rest of Wizdek's query cache.
   const [client] = useState(
     () =>
@@ -135,6 +141,7 @@ export function ManagementApp({
         client={client}
         profileId={profileId}
         section={section}
+        shell={shell}
       />
     </QueryClientProvider>
   );
@@ -142,11 +149,13 @@ export function ManagementApp({
 function ManagementContent({
   adding,
   client,
+  shell,
   profileId,
   section,
 }: {
   adding: boolean;
   client: QueryClient;
+  shell: QueryClient | undefined;
   profileId?: string | undefined;
   section: ManagementSection;
 }) {
@@ -171,37 +180,40 @@ function ManagementContent({
         signal,
       }),
     queryKey: ["oms-catalog"],
+    staleTime: 30_000,
   });
   const profile = catalog.data?.profiles.find((p) => p.id === profileId);
-  // The app sidebar lists the connections too; tell it when they change.
   useEffect(() => {
-    if (catalog.dataUpdatedAt) {
-      window.dispatchEvent(new Event("oms-connections-changed"));
+    if (shell && catalog.data) {
+      const key = sidebarConnectionsKey(catalog.data.actor.id);
+      void shell.cancelQueries({ queryKey: key });
+      shell.setQueryData(key, sidebarConnections(catalog.data.profiles));
     }
-  }, [catalog.dataUpdatedAt]);
+  }, [shell, catalog.data]);
+  const actorId = catalog.data?.actor.id;
   useEffect(() => {
     let active = true;
+    let lastFocus = Number.NEGATIVE_INFINITY;
+    let deferred: number | undefined;
+    let pending = false;
     const expire = () => {
       setExpired(true);
       client.clear();
     };
     window.addEventListener("oms-session-expired", expire);
     const renew = async () => {
-      if (document.visibilityState !== "visible") {
+      if (!actorId || document.visibilityState !== "visible" || pending) {
         return;
       }
+      pending = true;
+      window.clearTimeout(deferred);
       try {
         const response = await fetch("/api/identity", {
           cache: "no-store",
           credentials: "same-origin",
         });
         const identity = response.ok ? await response.json() : null;
-        if (
-          active &&
-          (!identity ||
-            (catalog.data?.actor.id &&
-              identity.user.id !== catalog.data.actor.id))
-        ) {
+        if (active && (!identity || identity.user.id !== actorId)) {
           setExpired(true);
           client.clear();
         }
@@ -210,18 +222,36 @@ function ManagementContent({
           setExpired(true);
           client.clear();
         }
+      } finally {
+        pending = false;
       }
+    };
+    // Verify the first return immediately. Keep one trailing check so a
+    // session change during a burst of focus events cannot go unnoticed.
+    const onFocus = () => {
+      if (document.visibilityState !== "visible" || !actorId) {
+        return;
+      }
+      window.clearTimeout(deferred);
+      const remaining = lastFocus + 30_000 - Date.now();
+      if (remaining > 0) {
+        deferred = window.setTimeout(onFocus, remaining);
+        return;
+      }
+      lastFocus = Date.now();
+      renew();
     };
     renew();
     const timer = setInterval(renew, 600_000);
-    window.addEventListener("focus", renew);
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       clearInterval(timer);
-      window.removeEventListener("focus", renew);
+      window.clearTimeout(deferred);
+      window.removeEventListener("focus", onFocus);
       window.removeEventListener("oms-session-expired", expire);
     };
-  }, [client, catalog.data?.actor.id]);
+  }, [client, actorId]);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (dirty) {

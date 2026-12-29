@@ -30,6 +30,7 @@ import { Textarea } from "@repo/design-system/components/ui/textarea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { PublicProfile } from "../lib/contracts";
+import { operationInterval } from "../lib/polling";
 import { request } from "./management-app";
 import { ErrorNotice, FormField, Panel, WritesNote } from "./oms-ui";
 import { formatLogDate } from "./workflow-types";
@@ -337,7 +338,9 @@ export function OperationHistory({ profile }: { profile: PublicProfile }) {
         { signal }
       ),
     queryKey: ["oms-operations", profile.id, profile.revision],
-    refetchInterval: 15_000,
+    staleTime: 30_000,
+    refetchInterval: (current) =>
+      operationInterval(current.state.data?.operations),
   });
   async function reconcile(id: string) {
     setError("");

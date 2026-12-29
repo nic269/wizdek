@@ -228,3 +228,33 @@ test("reports download failures without a fake successful download", async ({
     page.getByRole("button", { name: "Download Original" })
   ).toBeEnabled();
 });
+
+test("coalesces repeated focus checks and renews again after the cooldown", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.clock.install();
+  const checks: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/identity") {
+      checks.push(request.url());
+    }
+  });
+  const renewed = page.waitForResponse("**/api/identity");
+  await page.goto("/works/oms-management/debug-logs?profile=stage");
+  await renewed;
+  await expect(page.getByLabel("Module", { exact: true })).toBeVisible();
+  const focus = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const first = page.waitForResponse("**/api/identity");
+  await focus();
+  await first;
+  await focus();
+  await focus();
+  await page.clock.fastForward(15_000);
+  expect(checks).toHaveLength(2);
+  const next = page.waitForResponse("**/api/identity");
+  await page.clock.fastForward(16_000);
+  await next;
+  expect(checks).toHaveLength(3);
+});

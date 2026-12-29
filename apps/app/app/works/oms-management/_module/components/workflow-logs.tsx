@@ -20,6 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import type { Actor, PublicProfile, TargetRef } from "../lib/contracts";
 import { queryKey } from "../lib/contracts";
+import { workflowInterval } from "../lib/polling";
 import { LogFilters, type LogFilterValues } from "./log-filters";
 import { request } from "./management-app";
 import { ErrorNotice, RunStatusPill, refreshView } from "./oms-ui";
@@ -189,7 +190,8 @@ export function WorkflowLogs({
       ...filters,
       ...cursors[page],
     }),
-    refetchInterval: autoRefresh ? 10_000 : false,
+    refetchInterval: (query) =>
+      workflowInterval(autoRefresh, query.state.data?.rows),
   });
   const options = useQuery({
     queryFn: async ({ signal }) => {
@@ -210,6 +212,7 @@ export function WorkflowLogs({
       }
       return result.data;
     },
+    staleTime: 60_000,
     queryKey: queryKey(actor.id, target, "configured", "log-options"),
   });
   const runs = list.data?.rows ?? [];
@@ -265,7 +268,7 @@ export function WorkflowLogs({
               />
               Auto-refresh
               <span className="text-wz-fg-6 text-[12.5px] tabular-nums">
-                10s
+                10s active · 1m idle
               </span>
             </label>
           }
