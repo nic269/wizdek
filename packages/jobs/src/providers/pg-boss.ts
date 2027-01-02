@@ -123,6 +123,7 @@ export const createPgBossJobProvider = (
   const boss = new PgBoss({
     connectionString: options.connectionString,
     max: options.poolSize ?? 4,
+    warningSlowQuerySeconds: 1,
     schema: options.schema ?? "pgboss",
     ...(options.monitorIntervalSeconds
       ? { monitorIntervalSeconds: options.monitorIntervalSeconds }
@@ -137,8 +138,18 @@ export const createPgBossJobProvider = (
   let started = false;
   let releaseTimer: NodeJS.Timeout | undefined;
 
-  // pg-boss reports background failures here; without a listener an error
-  // event would crash the process.
+  // pg-boss warning payloads can include SQL and parameter values.
+  boss.on("warning", ({ data }) => {
+    if (data && "elapsed" in data && typeof data.elapsed === "number") {
+      console.warn(
+        JSON.stringify({
+          message: "jobs.slow_query",
+          durationMs: Math.round(data.elapsed * 1000),
+          pool: boss.getDb().poolCounts?.(),
+        })
+      );
+    }
+  });
   boss.on("error", (error) => {
     console.error("jobs.pgboss_error", error);
   });

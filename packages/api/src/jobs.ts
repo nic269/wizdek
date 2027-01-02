@@ -1,5 +1,6 @@
 import { purgeExpiredAuditLogs } from "@repo/auth/access-control";
 import { deleteDueOrganizations } from "@repo/auth/organizations";
+import { purgeExpiredRateLimits } from "@repo/database";
 import {
   BACKUP_TIMEOUT_SECONDS,
   createDatabaseBackupJob,
@@ -125,6 +126,7 @@ export const runOrganizationMaintenance = async (now = new Date()) => {
       now,
     }),
     purgeExpiredAuditLogs(now),
+    purgeExpiredRateLimits(),
   ]);
   if (organizations.failed.length > 0) {
     console.error("organizations.deletion_failed", {

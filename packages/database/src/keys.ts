@@ -6,6 +6,8 @@ export const keys = () =>
     emptyStringAsUndefined: true,
     runtimeEnv: process.env,
     server: {
+      DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).optional(),
+      DATABASE_SLOW_MS: z.coerce.number().int().positive().default(500),
       DATABASE_URL: z.string().url(),
     },
     skipValidation: process.env.SKIP_ENV_VALIDATION === "true",

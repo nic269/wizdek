@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { prisma } from "@repo/database";
+import { prisma, purgeExpiredRateLimits } from "@repo/database";
 import { afterEach, describe, expect, it } from "vitest";
 import { consumeRateLimit } from "../src/rate-limit";
 
@@ -39,6 +39,26 @@ describe("PostgreSQL API rate limit", () => {
       allowed: true,
       retryAfterSeconds: 60,
     });
+  });
+
+  it("bounds each cleanup and keeps current windows", async () => {
+    const fresh = createKey();
+    const stale = Array.from({ length: 501 }, createKey);
+    await consumeRateLimit(fresh, rule);
+    await prisma.apiRateLimit.createMany({
+      data: stale.map((key) => ({
+        key,
+        count: 1,
+        windowStartedAt: new Date(0),
+      })),
+    });
+    expect(await purgeExpiredRateLimits()).toBe(500);
+    expect(
+      await prisma.apiRateLimit.count({ where: { key: { in: stale } } })
+    ).toBe(1);
+    expect(
+      await prisma.apiRateLimit.findUnique({ where: { key: fresh } })
+    ).not.toBeNull();
   });
 
   it("counts concurrent calls atomically", async () => {
