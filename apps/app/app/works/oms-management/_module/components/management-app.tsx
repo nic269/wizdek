@@ -23,16 +23,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { useContext, useEffect, useState } from "react";
-import {
-  sidebarConnections,
-  sidebarConnectionsKey,
-} from "../../../../lib/oms-connections";
 import type { Actor, PublicProfile } from "../lib/contracts";
 import {
   MANAGEMENT_ROOT,
   type ManagementSection,
   managementHref,
 } from "../lib/navigation";
+import {
+  sidebarConnections,
+  sidebarConnectionsKey,
+} from "../lib/oms-connections";
 import { BusinessTools } from "./business-tools";
 import { ConnectionEditor } from "./connection-editor";
 import { ConnectionSwitcher, EnvironmentPill } from "./connection-switcher";

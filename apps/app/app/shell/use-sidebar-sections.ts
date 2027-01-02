@@ -18,11 +18,6 @@ import {
   isRunFailed,
   latestRunPerFlow,
 } from "../lib/attention";
-import {
-  type OmsConnection,
-  sidebarConnections,
-  sidebarConnectionsKey,
-} from "../lib/oms-connections";
 import { usePermissions } from "../lib/permissions";
 import {
   isRunActive,
@@ -38,6 +33,11 @@ import {
   resourceBySlug,
   useResourceCounts,
 } from "../shopify/metafields/resources";
+import {
+  type OmsConnection,
+  sidebarConnections,
+  sidebarConnectionsKey,
+} from "../works/oms-management/_module/lib/oms-connections";
 import { environmentShort, type SectionExtras, shellSections } from "./nav";
 
 type Store = NonNullable<ReturnType<typeof useStores>["data"]>[number];

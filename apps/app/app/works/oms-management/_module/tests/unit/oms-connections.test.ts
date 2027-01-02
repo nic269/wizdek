@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { sidebarConnections, sidebarConnectionsKey } from "./oms-connections";
+import {
+  sidebarConnections,
+  sidebarConnectionsKey,
+} from "../../lib/oms-connections";
 
 it("limits the shared navigation cache to enabled connections and the current operator", () => {
   const item = {

@@ -134,6 +134,7 @@ export class ClientRegistry {
     }
     entry.leases += 1;
     entry.touched = Date.now();
+    const start = performance.now();
     let client: PoolClient;
     try {
       client = await entry.pool.connect();
@@ -141,12 +142,26 @@ export class ClientRegistry {
       this.returnLease(entry);
       throw error;
     }
+    const acquired = performance.now();
     let released = false;
     return {
       client,
       release: () => {
         if (!released) {
           released = true;
+          const held = performance.now() - acquired;
+          if (acquired - start >= 500 || held >= 500) {
+            console.warn(
+              JSON.stringify({
+                message: "oms.slow_lease",
+                waitMs: Math.round(acquired - start),
+                heldMs: Math.round(held),
+                poolWaiting: entry.pool.waitingCount,
+                poolIdle: entry.pool.idleCount,
+                poolTotal: entry.pool.totalCount,
+              })
+            );
+          }
           client.release();
           this.returnLease(entry);
         }
