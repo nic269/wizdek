@@ -33,7 +33,7 @@
     "test:integration": "dotenv -e .env -- turbo run test:integration",
     "test:unit": "dotenv -e .env -- turbo run test:unit",
     "ui:gen": "pnpm --filter @repo/design-system gen-components",
-    "upgrade:deps": "pnpm up --latest -r && pnpm up --latest"
+    "upgrade:deps": "pnpm update --recursive --no-save && pnpm peers check && pnpm db:generate"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

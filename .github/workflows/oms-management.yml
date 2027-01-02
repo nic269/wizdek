@@ -33,6 +33,7 @@ jobs:
           node-version: 26.13.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm peers check
       - run: pnpm --filter @repo/database generate
       - run: pnpm boundaries
       - run: pnpm --filter @repo/app check:oms-isolation
