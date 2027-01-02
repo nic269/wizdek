@@ -1,4 +1,5 @@
 import { appConfig } from "@repo/config";
+import { prisma } from "@repo/database";
 import { sendMail } from "@repo/mail";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,7 +9,12 @@ import {
 } from "./auth-options";
 
 vi.mock("@repo/database", () => ({
-  prisma: {},
+  prisma: {
+    user: {
+      findUnique: vi.fn().mockResolvedValue({ email: "user@example.com" }),
+    },
+    verification: { deleteMany: vi.fn() },
+  },
 }));
 
 vi.mock("better-auth/adapters/prisma", () => ({
@@ -90,6 +96,22 @@ describe("auth options", () => {
         to: "user@example.com",
       })
     );
+  });
+
+  it("discards a reset issued while the account email was changing", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      ...user,
+      email: "changed@example.com",
+    } as never);
+    await createAuthOptions(env).emailAndPassword?.sendResetPassword?.({
+      token: "stale",
+      url: "https://example.test/reset",
+      user,
+    });
+    expect(prisma.verification.deleteMany).toHaveBeenCalledWith({
+      where: { identifier: "reset-password:stale", value: user.id },
+    });
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   it("exposes Better Auth callbacks for reset and verification emails", async () => {

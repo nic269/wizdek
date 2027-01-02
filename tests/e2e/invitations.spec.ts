@@ -59,6 +59,26 @@ test("owner can invite a member who signs up and accepts access", async ({
     await expect(memberPage).toHaveURL(DASHBOARD_URL_PATTERN);
     await expectActiveOrganization(memberPage, organizationName);
 
+    await page.reload();
+    const members = page.getByRole("region", { name: "Members", exact: true });
+    const search = members.getByLabel("Find a member");
+    const owner = members.getByText(ownerEmail, { exact: true });
+    await expect(owner).toBeVisible();
+    await search.fill(memberEmail.toUpperCase());
+    await expect(
+      page.getByText("Invited Member", { exact: true })
+    ).toBeVisible();
+    await expect(owner).toHaveCount(0);
+    await search.fill("nobody-matches-this");
+    await expect(
+      members.getByText("No members match", { exact: false })
+    ).toBeVisible();
+    await search.clear();
+    await expect(owner).toBeVisible();
+    await expect(
+      page.getByText("Invited Member", { exact: true })
+    ).toBeVisible();
+
     // The used link now says so instead of offering to accept again.
     await memberPage.goto(inviteUrl);
     await expect(

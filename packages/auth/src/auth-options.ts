@@ -21,7 +21,7 @@ interface AuthEmailInput {
   user: User;
 }
 
-const useAppAuthOrigin = (url: string, appUrl: string) => {
+const withAppAuthOrigin = (url: string, appUrl: string) => {
   const generatedUrl = new URL(url);
   return new URL(
     `${generatedUrl.pathname}${generatedUrl.search}${generatedUrl.hash}`,
@@ -99,9 +99,23 @@ export const createAuthOptions = (
       ...(features.passwordReset
         ? {
             sendResetPassword: async (data) => {
+              // A lookup can race an email change before Better Auth issues the reset.
+              const recipient = await prisma.user.findUnique({
+                where: { id: data.user.id },
+                select: { email: true },
+              });
+              if (recipient?.email !== data.user.email) {
+                await prisma.verification.deleteMany({
+                  where: {
+                    value: data.user.id,
+                    identifier: `reset-password:${data.token}`,
+                  },
+                });
+                return;
+              }
               await sendPasswordResetEmail({
                 ...data,
-                url: useAppAuthOrigin(data.url, env.NEXT_PUBLIC_APP_URL),
+                url: withAppAuthOrigin(data.url, env.NEXT_PUBLIC_APP_URL),
               });
             },
           }
@@ -116,7 +130,7 @@ export const createAuthOptions = (
             sendVerificationEmail: async (data) => {
               await sendEmailVerificationEmail({
                 ...data,
-                url: useAppAuthOrigin(data.url, env.NEXT_PUBLIC_APP_URL),
+                url: withAppAuthOrigin(data.url, env.NEXT_PUBLIC_APP_URL),
               });
             },
           }

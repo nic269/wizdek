@@ -47,7 +47,8 @@ const readOpenInvitations = async (organizationId: string) => {
       });
     open.push(
       ...page.data.filter(
-        ({ status }) => status === "PENDING" || status === "EXPIRED"
+        ({ status, role }) =>
+          Boolean(role) && (status === "PENDING" || status === "EXPIRED")
       )
     );
     cursor = page.pageInfo.nextCursor;
@@ -258,7 +259,7 @@ const InvitationRow = ({
     >
       <span className="truncate font-medium">{invitation.email}</span>
       <span className="truncate text-[13px] max-sm:hidden">
-        {invitation.role?.name ?? "Member"}
+        {invitation.role?.name ?? invitation.roleNameSnapshot ?? "Member"}
       </span>
       <span className="text-wz-fg-4 truncate text-[13px] max-sm:hidden">
         {invitation.invitedBy?.name ?? "A former member"}

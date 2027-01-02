@@ -39,15 +39,6 @@ const SAVED_MS = 1500;
 
 const isOwner = (member: Member) => member.role?.name === "Owner";
 
-const matches = (member: Member, query: string) => {
-  const needle = query.trim().toLowerCase();
-  return (
-    !needle ||
-    member.user.name.toLowerCase().includes(needle) ||
-    member.user.email.toLowerCase().includes(needle)
-  );
-};
-
 const RoleCell = ({
   canEdit,
   member,
@@ -279,8 +270,13 @@ export function MembersTable({
   roles: readonly Role[];
 }) {
   const queryClient = useQueryClient();
-  const members = useMembers(organizationId, true);
+  const [search, setSearch] = useState("");
+  const members = useMembers(organizationId, search);
   const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({
@@ -290,7 +286,7 @@ export function MembersTable({
         queryKey: peopleKeys.roles(organizationId),
       }),
     ]);
-  const shown = (members.data ?? []).filter((member) => matches(member, query));
+  const shown = members.data ?? [];
   return (
     <SettingsCard labelledBy="members-title">
       <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
@@ -300,12 +296,14 @@ export function MembersTable({
         {members.data ? (
           <span className="text-wz-fg-4 text-[13px] tabular-nums">
             {members.data.length}
+            {members.hasNextPage ? "+" : ""}
           </span>
         ) : null}
         <span className="flex-1" />
         <SearchInput
           aria-label="Find a member"
           className="h-[30px] w-[220px]"
+          maxLength={320}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Find a member"
           value={query}
@@ -345,6 +343,16 @@ export function MembersTable({
                 you={member.user.id === currentUserId}
               />
             ))}
+            {members.hasNextPage ? (
+              <Button
+                disabled={members.isFetchingNextPage}
+                onClick={() => void members.fetchNextPage()}
+                type="button"
+                variant="outline"
+              >
+                {members.isFetchingNextPage ? "Loading…" : "Load more members"}
+              </Button>
+            ) : null}
             {members.isSuccess && shown.length === 0 ? (
               <div className="border-wz-line-1 text-wz-fg-4 border-t p-4">
                 No members match “{query.trim()}”.

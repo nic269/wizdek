@@ -108,11 +108,13 @@ vi.mock("@repo/jobs", () => ({
 
 const mockRateLimitCount = (count: number) => {
   vi.mocked(prisma.$queryRaw).mockImplementation(((
-    query: TemplateStringsArray
+    query: TemplateStringsArray,
+    _key: string,
+    now: Date
   ) =>
     Promise.resolve(
       query.join("").includes("api_rate_limit")
-        ? [{ count, windowStartedAt: new Date() }]
+        ? [{ count, windowStartedAt: now }]
         : [{ "?column?": 1 }]
     )) as never);
 };
@@ -564,6 +566,7 @@ describe("api app", () => {
     } as never);
     vi.mocked(hasPermission).mockResolvedValue(true);
     vi.mocked(createInvitation).mockResolvedValue({
+      replacement: null,
       invitation: {
         email: "member@example.com",
         expiresAt: new Date("2030-01-01T00:00:00.000Z"),
@@ -656,6 +659,7 @@ describe("api app", () => {
 
   it("binds invitation acceptance to the authenticated user", async () => {
     vi.mocked(getCurrentSession).mockResolvedValue({
+      session: { id: "session-1" },
       user: { email: "member@example.com", id: "user-1" },
     } as never);
     vi.mocked(acceptInvitation).mockResolvedValue({
@@ -672,6 +676,7 @@ describe("api app", () => {
 
     expect(response.status).toBe(200);
     expect(acceptInvitation).toHaveBeenCalledWith({
+      sessionId: "session-1",
       token: "a".repeat(43),
       userEmail: "member@example.com",
       userId: "user-1",
@@ -704,6 +709,7 @@ describe("api app", () => {
     } as never);
     vi.mocked(hasPermission).mockResolvedValue(true);
     vi.mocked(createRole).mockResolvedValue({
+      updatedAt: new Date(),
       _count: { memberships: 0 },
       description: null,
       id: "role-1",

@@ -157,10 +157,11 @@ model Membership {
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role         Role?        @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  role         Role?        @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: NoAction)
 
   @@unique([userId, organizationId])
   @@index([organizationId])
+  @@index([organizationId, status, createdAt, id])
   @@map("membership")
 }
 
@@ -179,6 +180,7 @@ model Role {
   invitations  Invitation[]
 
   @@unique([organizationId, name])
+  @@unique([organizationId, id])
   @@map("role")
 }
 
@@ -204,6 +206,9 @@ model Invitation {
   status         InvitationStatus @default(PENDING)
   invitedById    String?
   expiresAt      DateTime
+  deliveryUntil  DateTime?
+  deliveryHash   String?
+  roleNameSnapshot String?
   acceptedAt     DateTime?
   revokedAt      DateTime?
   createdAt      DateTime         @default(now())
@@ -211,7 +216,7 @@ model Invitation {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invitedBy    User?        @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
-  role         Role?        @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  role         Role?        @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: NoAction)
 
   @@index([organizationId, email])
   @@index([status, expiresAt])
@@ -340,6 +345,7 @@ model ApiRateLimit {
   count           Int
   windowStartedAt DateTime
 
+  @@index([windowStartedAt, key])
   @@map("api_rate_limit")
 }
 

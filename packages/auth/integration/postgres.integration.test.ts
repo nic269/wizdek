@@ -5,6 +5,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { updateMemberRole } from "../src/access-control";
 import { acceptInvitation, hashInvitationToken } from "../src/invitations";
 
+const sessionFor = async (userId: string) =>
+  (
+    await prisma.session.create({
+      data: { userId, token: randomUUID(), expiresAt: new Date("2035-01-01") },
+    })
+  ).id;
+
 const organizationIds: string[] = [];
 const userIds: string[] = [];
 
@@ -203,6 +210,7 @@ describe("PostgreSQL organization integrity", () => {
         now: new Date("2029-01-01T00:00:00.000Z"),
         token,
         userEmail: user.email,
+        sessionId: await sessionFor(user.id),
         userId: user.id,
       })
     ).rejects.toMatchObject({ code: "INVITATION_EXPIRED" });
@@ -240,6 +248,7 @@ describe("PostgreSQL organization integrity", () => {
       now: new Date("2029-01-01T00:00:00.000Z"),
       token,
       userEmail: owner.email,
+      sessionId: await sessionFor(owner.id),
       userId: owner.id,
     });
 
@@ -277,6 +286,7 @@ describe("PostgreSQL organization integrity", () => {
       now: new Date("2029-01-01T00:00:00.000Z"),
       token,
       userEmail: user.email,
+      sessionId: await sessionFor(user.id),
       userId: user.id,
     });
 

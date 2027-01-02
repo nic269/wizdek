@@ -2,7 +2,7 @@
 
 import { apiClient } from "@repo/api/client";
 import { cn, hueFromId, initialsOf } from "@repo/design-system";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 export type Member = Awaited<
@@ -12,7 +12,7 @@ export type Role = Awaited<
   ReturnType<typeof apiClient.organizations.roles.list>
 >["data"][number];
 
-/** Reads every page of a cursor list; members and roles stay small. */
+/** Reads every page of a cursor list; used for role selectors. */
 const readAll = async <Item,>(
   load: (
     cursor: string | null
@@ -33,18 +33,19 @@ export const peopleKeys = {
   roles: (organizationId: string | null) => ["roles", organizationId],
 } as const;
 
-export const useMembers = (organizationId: string | null, enabled: boolean) =>
-  useQuery({
-    enabled: Boolean(organizationId) && enabled,
-    queryFn: () =>
-      readAll((cursor) =>
-        apiClient.organizations.members.list({
-          ...(cursor ? { cursor } : {}),
-          limit: 100,
-          organizationId: organizationId ?? "",
-        })
-      ),
-    queryKey: peopleKeys.members(organizationId),
+export const useMembers = (organizationId: string, search: string) =>
+  useInfiniteQuery({
+    queryKey: [...peopleKeys.members(organizationId), search],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      apiClient.organizations.members.list({
+        ...(pageParam ? { cursor: pageParam } : {}),
+        ...(search ? { search } : {}),
+        limit: 25,
+        organizationId,
+      }),
+    getNextPageParam: (page) => page.pageInfo.nextCursor,
+    select: (result) => result.pages.flatMap((page) => page.data),
   });
 
 export const useRoles = (organizationId: string | null, enabled: boolean) =>

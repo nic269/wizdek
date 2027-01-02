@@ -41,6 +41,7 @@ export const invitationsRouter = {
     try {
       const organization = await acceptInvitation({
         token: input.token,
+        sessionId: session.session.id,
         userEmail: session.user.email,
         userId: session.user.id,
       });
@@ -88,6 +89,7 @@ export const invitationsRouter = {
     try {
       const organization = await acceptInvitation({
         invitationId: input.invitationId,
+        sessionId: session.session.id,
         userEmail: session.user.email,
         userId: session.user.id,
       });

@@ -46,6 +46,10 @@ describe("invitation service", () => {
       data: { status: "EXPIRED" },
       where: {
         expiresAt: { lte: expect.any(Date) },
+        OR: [
+          { deliveryUntil: null },
+          { deliveryUntil: { lte: expect.any(Date) } },
+        ],
         organizationId: "org-1",
         status: "PENDING",
       },
@@ -137,7 +141,7 @@ describe("invitation service", () => {
         findFirst: vi
           .fn()
           .mockResolvedValueOnce(null)
-          .mockResolvedValueOnce({ id: "invite-1" }),
+          .mockResolvedValueOnce({ id: "invite-1", tokenHash: "old" }),
         update: vi.fn().mockImplementation(({ data }) => ({
           email: "user@example.com",
           id: "invite-1",
@@ -168,7 +172,7 @@ describe("invitation service", () => {
       data: expect.objectContaining({
         tokenHash: hashInvitationToken(result.token),
       }),
-      where: { id: "invite-1" },
+      where: { id: "invite-1", status: "PENDING", tokenHash: "old" },
     });
   });
 
@@ -241,6 +245,7 @@ describe("invitation service", () => {
 
     await expect(
       acceptInvitation({
+        sessionId: "session-1",
         now: new Date("2029-01-01T00:00:00.000Z"),
         token: "token",
         userEmail: "other@example.com",
@@ -271,6 +276,7 @@ describe("invitation service", () => {
 
     await expect(
       acceptInvitation({
+        sessionId: "session-1",
         now: new Date("2029-01-01T00:00:00.000Z"),
         token: "token",
         userEmail: "invited@example.com",
@@ -303,6 +309,7 @@ describe("invitation service", () => {
         }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "session-1" }]),
       membership: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         upsert: vi.fn().mockResolvedValue({ id: "membership-1" }),
@@ -314,6 +321,7 @@ describe("invitation service", () => {
 
     await expect(
       acceptInvitation({
+        sessionId: "session-1",
         now: new Date("2029-01-01T00:00:00.000Z"),
         token: "token",
         userEmail: "INVITED@example.com",

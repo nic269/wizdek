@@ -9,6 +9,7 @@ import {
 } from "@repo/auth/access-control";
 import {
   createInvitation,
+  finishDelivery,
   listInvitations,
   revokeInvitation,
 } from "@repo/auth/invitations";
@@ -149,15 +150,17 @@ const createOrganizationInvitation =
     );
 
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
-    const { invitation, organizationName, token } = await createInvitation({
-      email: input.email,
-      expiresAt,
-      invitedById: user.id,
-      organizationId: input.organizationId,
-      ...(input.roleId ? { roleId: input.roleId } : {}),
-    }).catch((error: unknown) => {
-      throw toInvitationApiError(error);
-    });
+    const { invitation, organizationName, token, replacement } =
+      await createInvitation({
+        deferDelivery: true,
+        email: input.email,
+        expiresAt,
+        invitedById: user.id,
+        organizationId: input.organizationId,
+        ...(input.roleId ? { roleId: input.roleId } : {}),
+      }).catch((error: unknown) => {
+        throw toInvitationApiError(error);
+      });
     const acceptUrl = new URL(
       `/invite/${token}`,
       keys().NEXT_PUBLIC_APP_URL
@@ -178,12 +181,22 @@ const createOrganizationInvitation =
       });
     }
 
+    if (replacement) {
+      await finishDelivery(
+        invitation.id,
+        token,
+        delivery === "sent",
+        replacement
+      ).catch((error: unknown) => {
+        throw toInvitationApiError(error);
+      });
+    }
     return {
       data: {
         acceptUrl,
         delivery,
         email: invitation.email,
-        expiresAt: invitation.expiresAt,
+        expiresAt: replacement?.expiresAt ?? invitation.expiresAt,
         id: invitation.id,
         status: "PENDING" as const,
       },
@@ -281,6 +294,7 @@ const listOrganizationMembers = os.organizations.members.list.handler(
     );
     const page = await requireValidPage(
       listMembers({
+        ...(input.search ? { search: input.search } : {}),
         ...(input.cursor ? { cursor: input.cursor } : {}),
         limit: input.limit,
         organizationId: input.organizationId,

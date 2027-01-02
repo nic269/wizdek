@@ -120,6 +120,17 @@ describe("members and invitations", () => {
     });
     const membersPath = `/api/organizations/${organization.id}/members`;
 
+    const record = await prisma.user.findUniqueOrThrow({
+      where: { id: member.userId },
+    });
+    const filtered = await call(
+      owner,
+      "GET",
+      `${membersPath}?limit=1&search=${encodeURIComponent(record.email.toUpperCase())}`
+    );
+    expect(filtered.status).toBe(200);
+    expect(filtered.json.data).toMatchObject([{ id: membership.id }]);
+    expect(filtered.json.pageInfo.nextCursor).toBeNull();
     expect((await call(member, "GET", membersPath)).status).toBe(200);
     expect(
       (await call(owner, "DELETE", `${membersPath}/${membership.id}`)).status

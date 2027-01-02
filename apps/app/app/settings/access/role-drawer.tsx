@@ -140,7 +140,11 @@ const RoleForm = ({
         permissions: permissionsFromKeys(keys),
       };
       return editing
-        ? apiClient.organizations.roles.update({ ...body, roleId: editing.id })
+        ? apiClient.organizations.roles.update({
+            ...body,
+            expectedUpdatedAt: editing.updatedAt,
+            roleId: editing.id,
+          })
         : apiClient.organizations.roles.create(body);
     },
   });
@@ -164,6 +168,7 @@ const RoleForm = ({
     try {
       await apiClient.organizations.roles.delete({
         organizationId,
+        expectedUpdatedAt: editing.updatedAt,
         roleId: editing.id,
       });
       onSaved();

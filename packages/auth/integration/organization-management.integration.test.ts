@@ -15,6 +15,7 @@ import {
   acceptInvitation,
   createInvitation,
   declineInvitation,
+  finishDelivery,
   hashInvitationToken,
   listInvitations,
   listInvitationsForEmail,
@@ -31,6 +32,13 @@ import {
   updateOrganization,
 } from "../src/organizations";
 import { findPasswordResetEmail } from "../src/password-reset";
+
+const sessionFor = async (userId: string) =>
+  (
+    await prisma.session.create({
+      data: { userId, token: randomUUID(), expiresAt: new Date("2035-01-01") },
+    })
+  ).id;
 
 const organizationIds: string[] = [];
 const userIds: string[] = [];
@@ -363,6 +371,7 @@ describe("invitations", () => {
       acceptInvitation({
         invitationId: invitation.id,
         userEmail: stranger.email,
+        sessionId: await sessionFor(stranger.id),
         userId: stranger.id,
       })
     ).rejects.toMatchObject({ code: "INVITATION_EMAIL_MISMATCH" });
@@ -370,6 +379,7 @@ describe("invitations", () => {
       acceptInvitation({
         invitationId: invitation.id,
         userEmail: invitee.email,
+        sessionId: await sessionFor(invitee.id),
         userId: invitee.id,
       })
     ).resolves.toMatchObject({ id: organization.id });
@@ -684,5 +694,204 @@ describe("organization", () => {
     await expect(
       prisma.organization.findUnique({ where: { id: organization.id } })
     ).resolves.not.toBeNull();
+  });
+});
+
+describe("workspace access integrity", () => {
+  it("enforces organization ownership on invitation and membership role references", async () => {
+    const a = await createOrganization();
+    const b = await createOrganization();
+    await expect(
+      prisma.membership.update({
+        where: { id: a.memberMembership.id },
+        data: { roleId: b.roles.Member.id },
+      })
+    ).rejects.toMatchObject({ code: "P2003" });
+    await expect(
+      prisma.invitation.create({
+        data: {
+          email: a.owner.email,
+          organizationId: a.organization.id,
+          roleId: b.roles.Viewer.id,
+          expiresAt: new Date(Date.now() + 60_000),
+          tokenHash: randomUUID(),
+        },
+      })
+    ).rejects.toMatchObject({ code: "P2003" });
+  });
+  it("serializes role edits and prevents stale deletes and orphaned invitations", async () => {
+    const { owner, organization } = await createOrganization();
+    const scope = { actorId: owner.id, organizationId: organization.id };
+    const permissions = [{ action: "read", module: "members" }] as const;
+    const role = await createRole({
+      ...scope,
+      name: "Support",
+      permissions: [...permissions],
+    });
+    const edit = {
+      ...scope,
+      roleId: role.id,
+      expectedUpdatedAt: role.updatedAt.toISOString(),
+    };
+    const edits = await Promise.allSettled(
+      ["Support A", "Support B"].map((name) =>
+        updateRole({ ...edit, name, permissions: [...permissions] })
+      )
+    );
+    expect(edits.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(edits.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { code: "ROLE_CHANGED" },
+    });
+    await expect(deleteRole(edit)).rejects.toMatchObject({
+      code: "ROLE_CHANGED",
+    });
+    const { invitation } = await createInvitation({
+      organizationId: organization.id,
+      invitedById: owner.id,
+      email: "pending@example.com",
+      roleId: role.id,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await expect(
+      deleteRole({ ...scope, roleId: role.id })
+    ).rejects.toMatchObject({ code: "ROLE_IN_USE" });
+    await revokeInvitation({ ...scope, invitationId: invitation.id });
+    await deleteRole({ ...scope, roleId: role.id });
+    await expect(
+      restoreInvitation({ ...scope, invitationId: invitation.id })
+    ).rejects.toMatchObject({ code: "INVITATION_NOT_PENDING" });
+  });
+  it("preserves a delivered link on failure and rejects an obsolete delivery or revoked session", async () => {
+    const { owner, organization } = await createOrganization();
+    const user = await createUser("recipient");
+    const expiresAt = new Date(Date.now() + 60_000);
+    const { invitation, token } = await createInvitation({
+      organizationId: organization.id,
+      invitedById: owner.id,
+      email: user.email,
+      expiresAt,
+    });
+    const scope = {
+      actorId: owner.id,
+      organizationId: organization.id,
+      invitationId: invitation.id,
+      expiresAt,
+      deferDelivery: true,
+    };
+    const failed = await renewInvitation(scope);
+    await expect(
+      finishDelivery(invitation.id, failed.token, false, { expiresAt })
+    ).rejects.toMatchObject({ code: "INVITATION_DELIVERY_FAILED" });
+    expect(
+      (
+        await prisma.invitation.findUniqueOrThrow({
+          where: { id: invitation.id },
+        })
+      ).tokenHash
+    ).toBe(hashInvitationToken(token));
+    const first = await renewInvitation(scope);
+    const last = await renewInvitation(scope);
+    await expect(
+      finishDelivery(invitation.id, first.token, true, { expiresAt })
+    ).rejects.toMatchObject({ code: "INVITATION_NOT_PENDING" });
+    await finishDelivery(invitation.id, last.token, true, { expiresAt });
+    const account = {
+      userEmail: user.email,
+      userId: user.id,
+      sessionId: await sessionFor(user.id),
+    };
+    await expect(acceptInvitation({ ...account, token })).rejects.toMatchObject(
+      { code: "INVITATION_NOT_FOUND" }
+    );
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: false },
+    });
+    await expect(
+      acceptInvitation({ ...account, invitationId: invitation.id })
+    ).rejects.toMatchObject({ code: "INVITATION_SESSION_INVALID" });
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: true },
+    });
+    await prisma.session.delete({ where: { id: account.sessionId } });
+    await expect(
+      acceptInvitation({ ...account, token: last.token })
+    ).rejects.toMatchObject({ code: "INVITATION_SESSION_INVALID" });
+    await expect(
+      acceptInvitation({
+        ...account,
+        sessionId: await sessionFor(user.id),
+        token: last.token,
+      })
+    ).resolves.toMatchObject({ id: organization.id });
+  });
+  it("cannot reactivate an expired invite after a newer invite supersedes it", async () => {
+    const { organization, owner } = await createOrganization();
+    const scope = {
+      organizationId: organization.id,
+      email: "replace@example.test",
+      invitedById: owner.id,
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    const old = await createInvitation(scope);
+    await prisma.invitation.update({
+      where: { id: old.invitation.id },
+      data: {
+        status: "EXPIRED",
+        expiresAt: new Date(0),
+        createdAt: new Date(0),
+      },
+    });
+    const request = {
+      actorId: owner.id,
+      organizationId: organization.id,
+      invitationId: old.invitation.id,
+      expiresAt: scope.expiresAt,
+      deferDelivery: true,
+    };
+    const send = await renewInvitation(request);
+    await createInvitation(scope);
+    await expect(
+      finishDelivery(old.invitation.id, send.token, true, {
+        expiresAt: scope.expiresAt,
+      })
+    ).rejects.toMatchObject({ code: "INVITATION_NOT_PENDING" });
+    await expect(renewInvitation(request)).rejects.toMatchObject({
+      code: "INVITATION_NOT_PENDING",
+    });
+  });
+  it("invalidates reset links upon an email change", async () => {
+    const user = await createUser("reset");
+    const token = randomUUID();
+    await prisma.verification.create({
+      data: {
+        identifier: `reset-password:${token}`,
+        value: user.id,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    expect(await findPasswordResetEmail(token)).toBe(user.email);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { email: `new-${user.email}` },
+    });
+    expect(await findPasswordResetEmail(token)).toBeNull();
+  });
+  it("searches the complete member list without loading every page", async () => {
+    const { organization, member } = await createOrganization();
+    const page = { organizationId: organization.id, limit: 1 };
+    const first = await listMembers(page);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await listMembers({
+      ...page,
+      cursor: first.nextCursor ?? "",
+    });
+    expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+    expect(
+      (await listMembers({ ...page, search: member.email.toUpperCase() }))
+        .items[0]?.user.id
+    ).toBe(member.id);
+    expect((await listMembers({ ...page, search: "%" })).items).toHaveLength(0);
   });
 });

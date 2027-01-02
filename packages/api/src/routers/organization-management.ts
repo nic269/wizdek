@@ -7,6 +7,7 @@ import {
   updateRole,
 } from "@repo/auth/access-control";
 import {
+  finishDelivery,
   InvitationError,
   renewInvitation,
   restoreInvitation,
@@ -30,6 +31,8 @@ import { os } from "./implementer";
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const invitationErrorStatus = {
+  INVITATION_DELIVERY_FAILED: 502,
+  INVITATION_SESSION_INVALID: 401,
   INVITATION_EMAIL_MISMATCH: 403,
   INVITATION_EXPIRED: 410,
   INVITATION_NOT_FOUND: 404,
@@ -60,9 +63,10 @@ const accessErrors = {
     409,
     "The Owner role changed concurrently. Please retry.",
   ],
+  ROLE_CHANGED: [409, "This role has changed. Reload it before trying again."],
   ROLE_IN_USE: [
     409,
-    "Move the members with this role to another role before deleting it.",
+    "Reassign members and revoke pending invitations for this role before deleting it.",
   ],
   ROLE_NOT_FOUND: [404, "Role not found in this organization."],
   SELF_REMOVAL: [409, "You can't remove yourself from the organization."],
@@ -202,6 +206,7 @@ export const renewOrganizationInvitation =
     const renewed = await mapErrors(
       () =>
         renewInvitation({
+          deferDelivery: input.send,
           actorId: user.id,
           expiresAt,
           invitationId: input.invitationId,
@@ -231,6 +236,16 @@ export const renewOrganizationInvitation =
             error instanceof Error ? error.message : "Unknown mail error",
         });
       }
+      await mapErrors(
+        () =>
+          finishDelivery(
+            input.invitationId,
+            renewed.token,
+            delivery === "sent",
+            { expiresAt }
+          ),
+        toInvitationApiError
+      );
     }
     return {
       data: {
@@ -321,6 +336,9 @@ export const roleEditing = {
         deleteRole({
           actorId: user.id,
           organizationId: input.organizationId,
+          ...(input.expectedUpdatedAt
+            ? { expectedUpdatedAt: input.expectedUpdatedAt }
+            : {}),
           roleId: input.roleId,
         }),
       toAccessApiError
@@ -348,6 +366,9 @@ export const roleEditing = {
           name: input.name,
           organizationId: input.organizationId,
           permissions: input.permissions,
+          ...(input.expectedUpdatedAt
+            ? { expectedUpdatedAt: input.expectedUpdatedAt }
+            : {}),
           roleId: input.roleId,
           ...(input.description ? { description: input.description } : {}),
         }),

@@ -213,6 +213,7 @@ describe("access control service", () => {
     expect(transaction.membership.count).toHaveBeenCalledWith({
       where: {
         id: { not: "member-1" },
+        user: { status: "ACTIVE", emailVerified: true },
         organizationId: "org-1",
         role: { isSystem: true, name: "Owner" },
         status: "ACTIVE",

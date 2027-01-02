@@ -1,8 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
+import { authFeatureConfig } from "@repo/config";
 import { type Prisma, prisma, syncSystemRoles } from "@repo/database";
 import { cursorDate, decodeCursor, type PageInput, toPage } from "./pagination";
 
 export type InvitationErrorCode =
+  | "INVITATION_DELIVERY_FAILED"
+  | "INVITATION_SESSION_INVALID"
   | "INVITATION_NOT_FOUND"
   | "INVITATION_NOT_PENDING"
   | "INVITATION_EXPIRED"
@@ -34,6 +37,7 @@ export const listInvitations = async (input: PageInput) => {
     data: { status: "EXPIRED" },
     where: {
       expiresAt: { lte: new Date() },
+      OR: [{ deliveryUntil: null }, { deliveryUntil: { lte: new Date() } }],
       organizationId: input.organizationId,
       status: "PENDING",
     },
@@ -45,6 +49,7 @@ export const listInvitations = async (input: PageInput) => {
       email: true,
       expiresAt: true,
       id: true,
+      roleNameSnapshot: true,
       invitedBy: { select: { name: true } },
       role: { select: { id: true, name: true } },
       status: true,
@@ -106,10 +111,106 @@ const invitationRoleId = async (
   return roles.Member.id;
 };
 
+// Older rows may still appear in invitation history after a new invite is created.
+async function requireLatestInvitation(
+  tx: Prisma.TransactionClient,
+  id: string,
+  organizationId: string
+) {
+  const latest = await tx.$queryRaw<{ id: string }[]>`
+    SELECT other.id FROM invitation target
+    JOIN invitation other ON other."organizationId"=target."organizationId"
+      AND lower(other.email)=lower(target.email)
+    WHERE target.id=${id} AND target."organizationId"=${organizationId}
+    ORDER BY other."createdAt" DESC, other.id DESC LIMIT 1
+  `;
+  if (latest[0]?.id !== id) {
+    throw new InvitationError(
+      "INVITATION_NOT_PENDING",
+      "This invitation was replaced. Refresh and use the latest one."
+    );
+  }
+}
+
+const clearDelivery = { deliveryHash: null, deliveryUntil: null };
+const reserve = (hash: string) => ({
+  deliveryHash: hash,
+  deliveryUntil: new Date(Date.now() + 600_000),
+});
+
+// Only the latest in-flight send may replace a delivered link. No network I/O holds a DB connection.
+export async function finishDelivery(
+  id: string,
+  token: string,
+  delivered: boolean,
+  replacement: { expiresAt: Date; roleId?: string; invitedById?: string }
+) {
+  const hash = hashInvitationToken(token);
+  const now = new Date();
+  if (replacement.expiresAt <= now) {
+    throw new InvitationError("INVITATION_EXPIRED", "Invitation has expired.");
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const target = await tx.invitation.findUnique({
+      where: { id },
+      select: { organizationId: true },
+    });
+    if (!target) {
+      throw new InvitationError(
+        "INVITATION_NOT_FOUND",
+        "Invitation not found."
+      );
+    }
+    await requireLatestInvitation(tx, id, target.organizationId);
+    const changed = await tx.invitation.updateMany({
+      where: {
+        id,
+        status: { in: ["PENDING", "EXPIRED"] },
+        deliveryHash: hash,
+        deliveryUntil: { gt: now },
+        roleId: { not: null },
+      },
+      data: delivered
+        ? {
+            ...clearDelivery,
+            ...replacement,
+            status: "PENDING",
+            tokenHash: hash,
+          }
+        : clearDelivery,
+    });
+    if (changed.count && !delivered) {
+      await tx.auditLog.create({
+        data: {
+          action: "invitation.resend_failed",
+          organizationId: target.organizationId,
+          targetType: "Invitation",
+          targetId: id,
+          actorId: replacement.invitedById ?? null,
+        },
+      });
+    }
+    return changed;
+  });
+  if (!result.count) {
+    throw new InvitationError(
+      "INVITATION_NOT_PENDING",
+      "This invitation changed. Refresh and try again."
+    );
+  }
+  if (!delivered) {
+    throw new InvitationError(
+      "INVITATION_DELIVERY_FAILED",
+      "Email delivery failed. The previous link was not replaced. Use Copy link to share a new one."
+    );
+  }
+}
+
 export const createInvitation = async (input: {
   organizationId: string;
   email: string;
   invitedById: string;
+  deferDelivery?: boolean;
   expiresAt: Date;
   /** Defaults to Member. */
   roleId?: string;
@@ -126,7 +227,7 @@ export const createInvitation = async (input: {
       const roleId = await invitationRoleId(transaction, input);
 
       const pending = await transaction.invitation.findFirst({
-        select: { id: true },
+        select: { id: true, tokenHash: true },
         where: {
           email,
           organizationId: input.organizationId,
@@ -140,10 +241,17 @@ export const createInvitation = async (input: {
         roleId,
         tokenHash: hashInvitationToken(token),
       };
+      const deferred = Boolean(pending && input.deferDelivery);
       const created = pending
         ? await transaction.invitation.update({
-            data,
-            where: { id: pending.id },
+            data: deferred
+              ? reserve(data.tokenHash)
+              : { ...data, ...clearDelivery },
+            where: {
+              id: pending.id,
+              status: "PENDING",
+              tokenHash: pending.tokenHash,
+            },
           })
         : await transaction.invitation.create({
             data: { ...data, email, organizationId: input.organizationId },
@@ -164,15 +272,40 @@ export const createInvitation = async (input: {
         },
       });
 
-      return { invitation: created, organizationName: organization.name };
+      return {
+        invitation: created,
+        organizationName: organization.name,
+        replacement: deferred
+          ? {
+              roleId,
+              invitedById: input.invitedById,
+              expiresAt: input.expiresAt,
+            }
+          : null,
+      };
     });
 
-  const result = await persistInvitation().catch((error: unknown) => {
-    if (!isUniqueConstraintError(error)) {
+  const result = await persistInvitation()
+    .catch((error: unknown) => {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+      return persistInvitation();
+    })
+    .catch((error: unknown) => {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2025"
+      ) {
+        throw new InvitationError(
+          "INVITATION_NOT_PENDING",
+          "Invitation changed. Refresh and try again."
+        );
+      }
       throw error;
-    }
-    return persistInvitation();
-  });
+    });
 
   return { ...result, token };
 };
@@ -190,7 +323,7 @@ export const revokeInvitation = (input: {
 }) =>
   prisma.$transaction(async (transaction) => {
     const result = await transaction.invitation.updateMany({
-      data: { revokedAt: new Date(), status: "REVOKED" },
+      data: { ...clearDelivery, revokedAt: new Date(), status: "REVOKED" },
       where: {
         id: input.invitationId,
         organizationId: input.organizationId,
@@ -221,6 +354,7 @@ export const revokeInvitation = (input: {
  * the new token is only known to the caller, who copies or emails it.
  */
 export const renewInvitation = async (input: {
+  deferDelivery?: boolean;
   actorId: string;
   expiresAt: Date;
   invitationId: string;
@@ -232,6 +366,8 @@ export const renewInvitation = async (input: {
       select: {
         email: true,
         id: true,
+        tokenHash: true,
+        roleId: true,
         organization: { select: { name: true } },
         role: { select: { name: true } },
       },
@@ -247,14 +383,40 @@ export const renewInvitation = async (input: {
         "Pending invitation not found."
       );
     }
-    await transaction.invitation.update({
-      data: {
-        expiresAt: input.expiresAt,
-        status: "PENDING",
-        tokenHash: hashInvitationToken(token),
+    if (!invitation.roleId) {
+      throw new InvitationError(
+        "INVITATION_ROLE_INVALID",
+        "Choose a current role and invite this person again."
+      );
+    }
+    await requireLatestInvitation(
+      transaction,
+      invitation.id,
+      input.organizationId
+    );
+    const hash = hashInvitationToken(token);
+    const changed = await transaction.invitation.updateMany({
+      data: input.deferDelivery
+        ? reserve(hash)
+        : {
+            ...clearDelivery,
+            expiresAt: input.expiresAt,
+            status: "PENDING",
+            tokenHash: hash,
+          },
+      where: {
+        id: invitation.id,
+        tokenHash: invitation.tokenHash,
+        roleId: invitation.roleId,
+        status: { in: ["PENDING", "EXPIRED"] },
       },
-      where: { id: invitation.id },
     });
+    if (!changed.count) {
+      throw new InvitationError(
+        "INVITATION_NOT_PENDING",
+        "Invitation changed. Refresh and try again."
+      );
+    }
     await transaction.auditLog.create({
       data: {
         action: "invitation.renewed",
@@ -288,12 +450,18 @@ export const restoreInvitation = (input: {
   organizationId: string;
 }) =>
   prisma.$transaction(async (transaction) => {
+    await requireLatestInvitation(
+      transaction,
+      input.invitationId,
+      input.organizationId
+    );
     const result = await transaction.invitation.updateMany({
       data: { revokedAt: null, status: "PENDING" },
       where: {
         expiresAt: { gt: input.now ?? new Date() },
         id: input.invitationId,
         organizationId: input.organizationId,
+        roleId: { not: null },
         status: "REVOKED",
       },
     });
@@ -371,13 +539,48 @@ const invitationWhere = (key: InvitationKey) =>
     ? { tokenHash: hashInvitationToken(key.token) }
     : { id: key.invitationId };
 
-export const acceptInvitation = async (
-  input: InvitationKey & {
-    userId: string;
-    userEmail: string;
-    now?: Date;
+type Recipient = InvitationKey & {
+  userId: string;
+  sessionId: string;
+  userEmail: string;
+  now?: Date;
+};
+async function verifyRecipient(
+  transaction: Prisma.TransactionClient,
+  input: Recipient,
+  invitation: {
+    email: string;
+    roleId: string | null;
+    role: { isSystem: boolean; name: string } | null;
+  },
+  now: Date
+) {
+  if (
+    !invitation.roleId ||
+    (invitation.role?.isSystem && invitation.role.name === "Owner")
+  ) {
+    throw new InvitationError(
+      "INVITATION_ROLE_INVALID",
+      "Ask an administrator for a new invitation."
+    );
   }
-) => {
+  // Lock both records until membership is granted, including joins without a link.
+  const sessions = await transaction.$queryRaw<{ id: string }[]>`
+      SELECT s.id FROM "session" s JOIN "user" u ON u.id=s."userId"
+      WHERE s.id=${input.sessionId} AND u.id=${input.userId}
+        AND s."expiresAt" > ${now} AND u.status='ACTIVE'
+        AND lower(u.email)=${invitation.email}
+        AND (${"token" in input && !authFeatureConfig.requireEmailVerification} OR u."emailVerified")
+      FOR SHARE OF s,u`;
+  if (!sessions.length) {
+    throw new InvitationError(
+      "INVITATION_SESSION_INVALID",
+      "Sign in again to accept this invitation."
+    );
+  }
+}
+
+export const acceptInvitation = async (input: Recipient) => {
   const now = input.now ?? new Date();
   const result = await prisma.$transaction(async (transaction) => {
     const invitation = await transaction.invitation.findUnique({
@@ -388,6 +591,8 @@ export const acceptInvitation = async (
         organization: { select: { name: true, slug: true } },
         organizationId: true,
         roleId: true,
+        role: { select: { name: true, isSystem: true } },
+        tokenHash: true,
         status: true,
       },
       where: invitationWhere(input),
@@ -412,6 +617,7 @@ export const acceptInvitation = async (
       const transition = await transaction.invitation.updateMany({
         data: { status: "EXPIRED" },
         where: {
+          tokenHash: invitation.tokenHash,
           expiresAt: { lte: now },
           id: invitation.id,
           status: "PENDING",
@@ -438,9 +644,16 @@ export const acceptInvitation = async (
       );
     }
 
+    await verifyRecipient(transaction, input, invitation, now);
     const transition = await transaction.invitation.updateMany({
-      data: { acceptedAt: now, status: "ACCEPTED" },
-      where: { id: invitation.id, status: "PENDING" },
+      data: { ...clearDelivery, acceptedAt: now, status: "ACCEPTED" },
+      where: {
+        id: invitation.id,
+        tokenHash: invitation.tokenHash,
+        roleId: invitation.roleId,
+        expiresAt: { gt: now },
+        status: "PENDING",
+      },
     });
     if (transition.count === 0) {
       throw new InvitationError(
@@ -537,8 +750,13 @@ export const declineInvitation = async (input: {
   }
   await prisma.$transaction(async (transaction) => {
     const transition = await transaction.invitation.updateMany({
-      data: { status: "DECLINED" },
-      where: { id: invitation.id, status: "PENDING" },
+      data: { ...clearDelivery, status: "DECLINED" },
+      where: {
+        id: invitation.id,
+        tokenHash: hashInvitationToken(input.token),
+        expiresAt: { gt: now },
+        status: "PENDING",
+      },
     });
     if (transition.count === 0) {
       throw new InvitationError(

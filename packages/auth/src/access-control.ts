@@ -2,6 +2,7 @@ import {
   normalizePermissions,
   type PermissionInput,
 } from "@repo/access-control";
+import { authFeatureConfig } from "@repo/config";
 import { type Prisma, prisma } from "@repo/database";
 import { isRetryableTransactionConflict } from "@repo/database/transaction-conflicts";
 import { cursorDate, decodeCursor, type PageInput, toPage } from "./pagination";
@@ -15,6 +16,7 @@ export type AccessControlErrorCode =
   | "OWNER_CANNOT_BE_REMOVED"
   | "OWNER_ROLE_REQUIRES_OWNER"
   | "OWNER_UPDATE_CONFLICT"
+  | "ROLE_CHANGED"
   | "ROLE_IN_USE"
   | "ROLE_NOT_FOUND"
   | "SELF_REMOVAL"
@@ -75,6 +77,12 @@ const requireRemainingOwner = async (
     where: {
       id: { not: input.membershipId },
       organizationId: input.organizationId,
+      user: {
+        status: "ACTIVE",
+        ...(authFeatureConfig.requireEmailVerification
+          ? { emailVerified: true }
+          : {}),
+      },
       role: { isSystem: true, name: OWNER_ROLE_NAME },
       status: "ACTIVE",
     },
@@ -156,6 +164,7 @@ export { PaginationCursorError } from "./pagination";
 
 /** A role as the API answers it; only active members count as its members. */
 const ROLE_SELECT = {
+  updatedAt: true,
   _count: {
     select: { memberships: { where: { status: "ACTIVE" as const } } },
   },
@@ -232,7 +241,9 @@ export const createRole = (input: {
     return role;
   });
 
-export const listMembers = async (input: PageInput) => {
+export const listMembers = async (input: PageInput & { search?: string }) => {
+  const needle = input.search?.trim().replace(/[\\%_]/g, "\\$&");
+  const match = { contains: needle ?? "", mode: "insensitive" as const };
   const cursor = decodeCursor(input.cursor, "members");
   const cursorCreatedAt = cursor ? cursorDate(cursor.sort) : undefined;
   const rows = await prisma.membership.findMany({
@@ -260,6 +271,7 @@ export const listMembers = async (input: PageInput) => {
     where: {
       organizationId: input.organizationId,
       status: "ACTIVE",
+      ...(needle ? { user: { OR: [{ name: match }, { email: match }] } } : {}),
       ...(cursor && cursorCreatedAt
         ? {
             OR: [
@@ -387,14 +399,16 @@ export const listAuditLogs = async (
 
 const findCustomRole = async (
   transaction: Prisma.TransactionClient,
-  input: { organizationId: string; roleId: string }
+  input: { organizationId: string; roleId: string; expectedUpdatedAt?: string }
 ) => {
+  await transaction.$queryRaw`SELECT id FROM "role" WHERE id = ${input.roleId} AND "organizationId" = ${input.organizationId} FOR UPDATE`;
   const role = await transaction.role.findFirst({
     select: {
       _count: {
         select: { memberships: { where: { status: "ACTIVE" } } },
       },
       id: true,
+      updatedAt: true,
       isSystem: true,
       name: true,
     },
@@ -405,6 +419,12 @@ const findCustomRole = async (
   }
   if (role.isSystem) {
     throw new AccessControlError("SYSTEM_ROLE_LOCKED");
+  }
+  if (
+    input.expectedUpdatedAt &&
+    input.expectedUpdatedAt !== role.updatedAt.toISOString()
+  ) {
+    throw new AccessControlError("ROLE_CHANGED");
   }
   return role;
 };
@@ -420,15 +440,19 @@ export const updateRole = (input: {
   organizationId: string;
   permissions: PermissionInput[];
   roleId: string;
+  expectedUpdatedAt?: string;
 }) =>
   prisma.$transaction(async (transaction) => {
-    await findCustomRole(transaction, input);
+    const current = await findCustomRole(transaction, input);
     const permissions = normalizePermissions(input.permissions);
     await transaction.rolePermission.deleteMany({
       where: { roleId: input.roleId },
     });
     const role = await transaction.role.update({
       data: {
+        updatedAt: new Date(
+          Math.max(Date.now(), current.updatedAt.getTime() + 1)
+        ),
         description: input.description?.trim() || null,
         name: input.name.trim(),
         permissions: { createMany: { data: permissions } },
@@ -463,12 +487,39 @@ export const deleteRole = (input: {
   actorId: string;
   organizationId: string;
   roleId: string;
+  expectedUpdatedAt?: string;
 }) =>
   prisma.$transaction(async (transaction) => {
     const role = await findCustomRole(transaction, input);
     if (role._count.memberships > 0) {
       throw new AccessControlError("ROLE_IN_USE");
     }
+    const references = {
+      organizationId: input.organizationId,
+      roleId: role.id,
+    };
+    if (
+      await transaction.invitation.findFirst({
+        where: {
+          ...references,
+          OR: [
+            { status: "PENDING", expiresAt: { gt: new Date() } },
+            { deliveryUntil: { gt: new Date() } },
+          ],
+        },
+        select: { id: true },
+      })
+    ) {
+      throw new AccessControlError("ROLE_IN_USE");
+    }
+    await transaction.membership.updateMany({
+      where: { ...references, status: "DISABLED" },
+      data: { roleId: null },
+    });
+    await transaction.invitation.updateMany({
+      where: references,
+      data: { roleId: null, roleNameSnapshot: role.name },
+    });
     await transaction.role.delete({ where: { id: role.id } });
     await transaction.auditLog.create({
       data: {
@@ -493,6 +544,7 @@ export const removeMember = (input: {
   organizationId: string;
 }) =>
   prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM membership WHERE id=${input.membershipId} AND "organizationId"=${input.organizationId} FOR UPDATE`;
     const membership = await transaction.membership.findFirst({
       select: {
         id: true,
@@ -537,6 +589,7 @@ export const restoreMember = (input: {
   organizationId: string;
 }) =>
   prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT id FROM membership WHERE id=${input.membershipId} AND "organizationId"=${input.organizationId} FOR UPDATE`;
     const membership = await transaction.membership.findFirst({
       select: {
         id: true,

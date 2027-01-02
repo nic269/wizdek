@@ -38,6 +38,7 @@ export const organizationSchema = z.object({
 });
 
 export const invitationSchema = z.object({
+  roleNameSnapshot: z.string().nullable().optional(),
   createdAt: z.date(),
   email: z.email(),
   expiresAt: z.date(),
@@ -66,6 +67,7 @@ export const renewedInvitationSchema = z.object({
 });
 
 export const roleSchema = z.object({
+  updatedAt: z.date(),
   /** Active members holding the role. */
   _count: z.object({ memberships: z.number().int().nonnegative() }),
   description: z.string().nullable(),
@@ -106,7 +108,10 @@ const invitationIdInput = organizationIdInput.extend({
 const membershipIdInput = organizationIdInput.extend({
   membershipId: z.string().min(1),
 });
-const roleIdInput = organizationIdInput.extend({ roleId: z.string().min(1) });
+const roleIdInput = organizationIdInput.extend({
+  expectedUpdatedAt: z.iso.datetime().optional(),
+  roleId: z.string().min(1),
+});
 const roleFieldsInput = {
   description: z.string().trim().max(160).optional(),
   name: z.string().trim().min(2).max(40),
@@ -316,7 +321,11 @@ export const organizationsContract = {
         path: "/api/organizations/{organizationId}/members",
         summary: "List organization members",
       })
-      .input(organizationPageInput)
+      .input(
+        organizationPageInput.extend({
+          search: z.string().trim().max(320).optional(),
+        })
+      )
       .output(paginatedDataEnvelope(memberSchema)),
     remove: apiContract
       .route({
