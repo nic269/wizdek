@@ -40,6 +40,10 @@ The auth pages and the invitation page use the split layout in `apps/app/app/(au
 
 Controls use the shadcn components in `packages/design-system/src/components/ui` instead of native elements: `Select`, `Checkbox`, `Label`, `Field`, `Textarea`, `Combobox`, `Button`, `Input`, and the rest. `OptionSelect` (`apps/app/app/lib/option-select.tsx`) wraps `Select` for a plain list of value and label options. Add a missing component with `pnpm ui:gen <component>`.
 
+The Members screen fetches 25 people at a time. Search uses the optional `search` parameter on the members endpoint and covers names and emails across the organization. Role updates and deletions from the drawer send `expectedUpdatedAt`. A stale version returns 409. Active invitations block role deletion. Older invitations keep the role name for display but cannot grant a deleted role.
+
+Invitation acceptance checks the session and current email in the membership transaction. Email changes invalidate password reset links. A resend reserves delivery for up to ten minutes. The previously delivered link remains valid until a replacement succeeds or the original expires. A failed replacement returns `INVITATION_DELIVERY_FAILED`. Copy link rotates immediately. For a first invitation, manual sharing remains available even if mail delivery fails.
+
 ## Shopify package
 
 `packages/shopify` (`@repo/shopify`) is server-only. It may import `@repo/database`, `@repo/logger` and `@repo/security`, and has no client-safe entry point.
@@ -129,6 +133,14 @@ unless introspection -> AuditLog shopify.graphql.query | shopify.graphql.mutatio
 The page lives in `apps/app/app/graphql/`. `graphql-console.tsx` renders GraphiQL with the history, Explorer and saved-queries plugins and is loaded with `ssr: false`. `use-console-fetcher.ts` builds the fetcher; its identity changes only with the store or API version, which is what makes GraphiQL reload the schema without resetting tabs. `console-storage.ts` namespaces GraphiQL's browser storage by user and organization. GraphiQL's stylesheet is imported only by the console module, and the console's own rules are scoped to its container.
 
 User-facing behaviour, permissions, audit contents and limits are in [GraphQL console](./graphql-console.md).
+
+## Database diagnostics and maintenance
+
+Back up PostgreSQL before deploying migrations. The workspace integrity migration stops if a membership or invitation refers to a role in another organization. Review the reported IDs and correct their ownership before retrying. Run migrations before starting the updated API.
+
+Prisma emits `database.slow_query` at `DATABASE_SLOW_MS` (default 500 ms), with operation, known model, pool counters and a process-wide event loop delay sample. It omits SQL and values. `DATABASE_POOL_MAX` optionally limits each Prisma pool, independently of pg-boss and OMS. The worker logs `jobs.slow_query` for slow supervision queries and OMS logs `oms.slow_lease` for acquisition or hold times of at least 500 ms. A lease may include several queries.
+
+Organization maintenance deletes at most 500 rate-limit windows older than one day per run and skips locked rows. It shares the existing hourly job and startup maintenance.
 
 ## Background jobs
 
